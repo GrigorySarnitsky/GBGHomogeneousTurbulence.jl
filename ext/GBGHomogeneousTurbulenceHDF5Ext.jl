@@ -2,7 +2,7 @@
 # docstrings live in the core modules. Loaded automatically when both GBGHomogeneousTurbulence and
 # HDF5 are present (a Julia package extension). The design (decision 75) composes the field
 # library's own persistence — `write_field`/`write_points`/`write_scheme` groups as the leaves —
-# and stores nothing derivable: physical charts, the current velocity sample, kernels, plans and
+# and stores nothing derivable: physical representations, the current velocity sample, kernels, plans and
 # every register are recomputed on read. Each group is self-describing (a type tag and a schema
 # version, checked on read), the file is opened and closed by the caller, and the storage backend
 # is the READER's choice — a checkpoint written on one backend loads on any other.

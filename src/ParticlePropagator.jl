@@ -299,7 +299,7 @@ function _advance_positions!(::Val{J}, corrected::Bool, tracers::Tracers, u, dom
   tracers.unwrapped_positions === nothing || displace!(tracers.unwrapped_positions, prediction...)
   corrected || return tracers
   # f* is evaluated at the PREDICTED positions and is a stage value, never a sample — and it must
-  # never be kept as the next step's newest sample: the two differ only at second order in the step,
+  # never be kept as the next step's newest sample: the two differ only by the predictor's error,
   # but that reuse would corrupt the recorded observable the Lagrangian statistics accumulate (never
   # approximate the thing you measure). It is written into the slot the closing deposit fills, which
   # no read reaches meanwhile. The traversal order built over the tracers serves this gather too:

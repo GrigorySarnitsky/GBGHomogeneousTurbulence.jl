@@ -4,8 +4,8 @@
 # the numerical propagator (Propagator) advances; the `Observables` are the functions of that state.
 #
 # The momentum equation is advanced as ∂û/∂t = −ℙ(ω×u)^ − ν|κ|²û (+ forcing), ω×u the Lamb vector, with the viscous term
-# integrated exactly through the integrating factor ℰ = exp(-ν|k|²Δt) (built here, applied in
-# Propagator). This module owns the nonlinear-term assembly and the integrating factor;
+# integrated exactly through the integrating factor ℰ = exp((A − ν|κ|²)Δt), A the steady linear-forcing
+# rate where there is one (its coefficients given here, the factor applied in Propagator). This module owns the nonlinear-term assembly and the integrating factor;
 # everything diagonal-in-Fourier is a GBGPeriodicFields operator.
 
 """
@@ -86,7 +86,7 @@ struct FlowConditions{VF<:AbstractForcing, SF<:AbstractForcing}
 
   # The guards live in the INNER constructor so that no construction path skips them — the docstring
   # advertises the plain positional form alongside the keyword one, and both must honour the same
-  # contract (the auto-generated positional form once bypassed all three; a run built through it
+  # contract (the auto-generated positional form once bypassed the guards; a run built through it
   # could carry ν ≤ 0, Sc ≤ 0, or one mutable forcing driving both fields, and each failed far from
   # the call that caused it).
   function FlowConditions(viscosity::Float64, schmidt::Float64, velocity_forcing::VF,
@@ -197,8 +197,8 @@ end
 
 # Does this forcing define a method the run cannot call — one written to an earlier, shorter form of the function?
 # `add_forcing_source!` gained the stage field and the diffusivity, `prepare_forcing!` the forcing's
-# evolving state. The arity is the whole question, so the method table is enumerated exactly as the
-# rate probe does it, and for the same reason: `which` resolves a call, not a definition.
+# evolving state. The arity is the whole question, so the method table is enumerated rather than
+# asked through `which`, which resolves a call, not a definition.
 function _defines_outdated_method(f, forcing, arguments::Int)
   overrides = false
   callable = false

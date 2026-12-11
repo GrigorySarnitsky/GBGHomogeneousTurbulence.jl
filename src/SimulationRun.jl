@@ -727,8 +727,8 @@ end
 
 
 # A derived ν is solved from the run's stationary ε. A forcing that holds k or ε, or takes its strength
-# from that state, agrees with it by construction (a second, conflicting statement is refused in
-# `_design_state`); one that holds neither — a band, a fixed rate, a stated stochastic strength —
+# from that state, agrees with it by construction (a second, conflicting statement is refused by
+# `_require_one_source`); one that holds neither — a band, a fixed rate, a stated stochastic strength —
 # leaves ν calibrated against a state the run may not reach, and this names it at construction.
 _warn_derived_viscosity_forcing_mismatch(vf::VarianceRescaling, design) =
   (@warn "Simulation (derived viscosity): ν was calibrated for the whole-field stationary state " *
@@ -861,19 +861,6 @@ directly, `κ_max_η` derives it from the grid. Pass one, not both."))
                                            (; variance = scalar.variance, design.turnover_time,
                                               box_time = design.box_time)) :
                       NoForcing())
-  # The scalar's resolution check — AFTER `FlowConditions`, whose guard validates `schmidt > 0`
-  # first (the √Sc below would turn a negative Sc into an unnamed DomainError otherwise).
-  # The velocity's criterion does not cover it. ν was derived or supplied
-  # against the VELOCITY cutoff κ_max·η, but a scalar at Sc > 1 lives
-  # down to the finer Batchelor scale η_B = η/√Sc, so the same grid resolves it worse by √Sc and
-  # `scalar_dissipation` then measures a truncated field. Both modes know ν and the stationary ε
-  # estimate here, so the actual κ_max·η_B is computable and is CHECKED rather than left to a
-  # docstring bullet the reader may skip. The floor is the same 1.5 the docstring calls
-  # well-resolved for the velocity — below it the scalar is clearly under-resolved, and the warning
-  # carries the measured numbers and the remedies. A warning, never an error: the value stays legal
-  # (a deliberately under-resolved scalar is a legitimate experiment), it just cannot be silent.
-
-
   if state === nothing
     state = ResolvedFields(domain; scalar = carries_scalar)
     random_solenoidal_velocity_spectral!(state.velocity_spectral, domain, k_design;
@@ -882,6 +869,17 @@ directly, `κ_max_η` derives it from the grid. Pass one, not both."))
       random_scalar_spectral!(state.scalar_spectral, domain, scalar.variance; peak_shell, rng)
   end
   state = _with_forcing_states(state, conditions, domain)
+  # The scalar's resolution check — AFTER `FlowConditions`, whose guard validates `schmidt > 0`
+  # first (the √Sc below would turn a negative Sc into an unnamed DomainError otherwise).
+  # The velocity's criterion does not cover it. ν was derived or supplied
+  # against the VELOCITY cutoff κ_max·η, but a scalar at Sc > 1 lives
+  # down to the finer Batchelor scale η_B = η/√Sc, so the same grid resolves it worse by √Sc and
+  # `scalar_dissipation` then measures a truncated field. ν and an ε are known here, so the actual
+  # κ_max·η_B is computable and is CHECKED rather than left to a
+  # docstring bullet the reader may skip. The floor is the same 1.5 the docstring calls
+  # well-resolved for the velocity — below it the scalar is clearly under-resolved, and the warning
+  # carries the measured numbers and the remedies. A warning, never an error: the value stays legal
+  # (a deliberately under-resolved scalar is a legitimate experiment), it just cannot be silent.
   if carries_scalar
     # The predicted stationary ε where there is one; the seeded field's own ε where nothing is predicted.
     ε_check = ε !== nothing ? ε : _seeded_dissipation(state, domain, ν)
@@ -1157,15 +1155,14 @@ function advance!(sim::Simulation; dt = nothing)
     throw(ArgumentError("this run was built with `shortened_first_steps = true`, which chooses " *
                         "the timestep itself while the particle scheme starts, and a fixed `dt` " *
                         "was given: drop `dt`, or build the run without `shortened_first_steps`"))
+  Δt = dt === nothing ? cfl_timestep(sim) : Float64(dt)
   # A step must be positive whichever route set it: the particle step already refuses a non-positive
   # one, and the fields would silently no-op on `dt = 0` and integrate backwards on a negative one,
-  # so the front door checks it for every run.
-  Δt = dt === nothing ? cfl_timestep(sim) : Float64(dt)
-  # Whichever route set it. Checking only the explicit `dt` left the ADAPTIVE branch — the default
-  # one — unguarded: a negative `cfl` yields a negative Δt every step, and the integrating factor and
-  # the RK stages are algebraically fine with it, so nothing throws, nothing goes NaN, and the run
-  # marches BACKWARDS in time. A zero `cfl` freezes the clock while the step counter keeps climbing,
-  # so a loop gated on the step count runs forever accumulating no simulated time.
+  # so `advance!` checks it for every run. The adaptive route needs it as much as an explicit `dt`:
+  # a negative `cfl` yields a negative Δt every step, and the integrating factor and the RK stages
+  # are algebraically fine with it, so nothing throws, nothing goes NaN, and the run marches
+  # BACKWARDS in time. A zero `cfl` freezes the clock while the step counter keeps climbing, so a
+  # loop gated on the step count runs forever accumulating no simulated time.
   (isfinite(Δt) && Δt > 0) ||
     throw(ArgumentError("the timestep must be positive and finite, got $Δt" *
                         (dt === nothing ? " from the adaptive CFL rule (check `cfl`)" : "")))
@@ -1403,14 +1400,15 @@ function run!(callback, sim::Simulation; dt = nothing)
 end
 
 
-# Stationarity detector. Warm-up completes when the running dissipation ``ε(t)`` — and, for a forced
-# scalar, the scalar variance ``⟨φ²⟩(t)`` — stop drifting. ε (equivalently enstrophy) is used rather
-# than the kinetic energy ``k(t)``, which is clamped flat by constant-energy forcing and under
-# fixed-injection forcing overshoots, then wanders slowly about its mean; the small scales settle last, so a flat ε is the strict indicator. Flatness
-# is a two-half-window mean comparison over a trailing window in eddy-turnover units. The strict gate
-# is the velocity-derivative skewness S(t) (≈0 for a random-phase field, →−0.5 for a developed
-# cascade): a flat S with |S| ≥ skewness_floor marks real turbulence. The transform-heavy skewness is
-# sampled only at the storage cadence.
+# Stationarity detector. Warm-up completes when the running dissipation ε(t) — and, for a forced
+# scalar, the scalar variance ⟨φ²⟩(t) — stop drifting. ε (equivalently enstrophy) is used rather
+# than the kinetic energy k(t), which is clamped flat by constant-energy forcing and under
+# fixed-injection forcing overshoots, then wanders slowly about its mean. The small scales settle
+# last, so a flat ε is the stricter indicator. Flatness is a two-half-window mean comparison over a
+# trailing window in eddy-turnover units. The optional further gate is the velocity-derivative
+# skewness S(t) (≈0 for a random-phase field, →−0.5 for a developed cascade): a flat S with
+# |S| ≥ skewness_floor marks real turbulence. The transform-heavy skewness is sampled only at the
+# storage cadence.
 mutable struct StationarityMonitor
   min_turnovers::Float64        # do not test before this (past the start-up overshoot)
   window_turnovers::Float64     # trailing window for the flatness test

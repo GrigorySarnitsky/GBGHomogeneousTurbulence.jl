@@ -157,8 +157,8 @@ end
 
 # Standard normal noise drawn on the HOST, so a seed gives the same field on every backend (decision
 # 107, which extends the forcing's rule of decision 90 to every draw). On the CPU the drawn
-# array IS the noise field's storage; on a device it is moved into a device field. The first form saved
-# a field-sized copy on the CPU (2026-10-01) and reaches no raw storage.
+# array IS the noise field's storage; on a device it is moved into a device field. Wrapping the drawn
+# array saves a field-sized copy on the CPU (2026-10-01), and no raw storage is handed out.
 function _host_noise(rng, T, domain, ::Val{R}) where {R}
   host = randn(rng, T, field_physical_shape(domain.grid, Val(R))...)
   drawn = R == 0 ? ScalarFieldPhysical(host, domain.grid; layout = domain.layout) :

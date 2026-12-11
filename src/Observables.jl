@@ -565,10 +565,10 @@ integral_length(û, domain::FixedDomain) = integral_length(energy_spectrum(û, d
 function integral_length(spectrum::NamedTuple{(:wavenumbers, :energy)})
   κ, E = spectrum
   # Both sums run where the spectrum lives — no scalar indexing, so a spectrum left on a device
-  # works unchanged. The κ = 0 shell is excluded from the numerator by the branch rather than by
-  # skipping an index, which a fused broadcast cannot do.
-  # Excluding the κ = 0 shell, as the numerator does. Testing `sum(E)` instead let a field whose
-  # energy is entirely in the mean flow pass the emptiness guard and return a meaningless zero.
+  # works unchanged. The κ = 0 shell is excluded from both sums by the branch rather than by
+  # skipping an index, which a fused broadcast cannot do. Excluding it from the denominator too
+  # matters: testing `sum(E)` would let a field whose energy is entirely in the mean flow pass the
+  # emptiness guard and return a meaningless zero.
   total = sum(broadcast((k, e) -> k > 0 ? e : zero(e), κ, E))
   weighted = sum(broadcast((k, e) -> k > 0 ? e / k : zero(e), κ, E))
   # A field with no energy has no integral scale, and 0/0 would hand back a silent NaN that then

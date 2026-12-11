@@ -1,6 +1,7 @@
 # SimulationDomain — the discretized, periodic, cubic box a run lives on: the grid, the real–Fourier
-# layout, the transform plans, the spectral multipliers, and the lazy per-mode kernels (|k|² and the
-# dealias mask — compressed symbols, never materialized as arrays; decision 38).
+# layout, the transform plans, the spectral multipliers, and the lazy per-mode kernels (|κ|² and the
+# dealias mask — compressed symbols, not materialized as arrays unless `HouLi(materialized = true)`
+# asks for its mask; decision 38).
 # Reusable and read-only; precision and backend enter here (element_type / array_family) and flow
 # everywhere from here. The concrete frame is `FixedDomain` (fixed, orthogonal, unsheared); a sheared
 # (Rogallo) frame is deferred (ARCHITECTURE §7). Field-sized allocators (new_vector_field_spectral, …) build
@@ -277,7 +278,7 @@ struct FixedDomain{G, L, TP, M, SK, UK, D, DS, SF}
   layout::L
   transform_plans::TP              # ONE rank-blind plan pair (PF decision 76) — every field, every rank
   multipliers::M
-  squared_wavenumber_kernel::SK    # |k|² as a lazy RadialKernel — the Dirichlet-energy weight for `weighted_inner`
+  squared_wavenumber_kernel::SK    # |κ|² as a lazy RadialKernel — the Dirichlet-energy weight for `weighted_inner`
   unit_kernel::UK                  # the constant-1 weight, same lazy form — lets a variance join a fused multi-weight reduction
   dealias::D                       # isotropic low-pass kernel (compressed, per-mode), built by `dealiasing`
   dealiasing::DS                   # the DealiasingStrategy that built `dealias` (TwoThirds / HouLi / PhaseShift)
@@ -318,8 +319,8 @@ function FixedDomain(; grid_points_per_axis::Integer, side_length::Real,
   # occupies no field (the stored |κ|² arrays this frame once carried are gone with PF's decision 60).
   squared_wavenumber_kernel = radial_kernel(identity, multipliers)
   # The constant-1 symbol under the same lazy form, so a whole-field variance can ride the SAME
-  # fused traversal as its weighted siblings (inner(f, f) == weighted_inner(f, unit), verified
-  # against the backend). A named function, not a closure: the kernel's type is then a constant
+  # fused traversal as its weighted siblings (inner(f, f) and weighted_inner(f, unit) agree to
+  # rounding, not bitwise). A named function, not a closure: the kernel's type is then a constant
   # across constructions, which keeps every downstream specialization stable.
   unit_kernel = radial_kernel(_unit_symbol, multipliers)
   dealias = _build_dealias(dealiasing, multipliers, N, L, T)
@@ -558,11 +559,12 @@ function Base.show(io::IO, strategy::HouLi)
   print(io, "HouLi(", join(parts, ", "), ")")
 end
 
-# The grid (size, extent, element type — the library's spelling) and the array family, which a run
-# checks a state against before adopting it (a tracer set against the array family alone), and
-# the dealiasing strategy, which decides what assembly scratch a generator is built with. The REPL
-# form adds the resolved wavenumber the strategy leaves — the one number the resolution checks
-# (``\kappa_{\max}\eta``) read a strategy through — beside the grid and strategy it derives from.
+# The one-line form carries what a run refuses on: the grid (size, extent, element type — the
+# library's spelling) and the array family, which a run checks a state against before adopting it
+# (and a tracer set against the array family alone), and the dealiasing strategy, which decides
+# what assembly scratch a generator is built with. The REPL form adds the resolved wavenumber the
+# strategy leaves — the one number the resolution checks (κ_max·η) read a strategy through —
+# beside the grid and strategy it derives from.
 Base.show(io::IO, domain::FixedDomain) =
   print(io, "FixedDomain(", domain.grid, ", ", domain.dealiasing, ", ", nameof(domain.array_family), ")")
 

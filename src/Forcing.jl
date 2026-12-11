@@ -1,8 +1,8 @@
 # Forcing — the interchangeable energy-injection strategies, concrete `AbstractForcing` subtypes that act
-# on the time step in one of two ways:
+# on the time step in one of three ways:
 #
 #   * `steady_linear_rate` — for a forcing whose rate is linear in the field AND STEADY IN TIME: return
-#     a per-mode A(k) folded into the integrating factor, so the linear operator becomes A(k) - D|k|².
+#     a per-mode A(κ) folded into the integrating factor, so the linear operator becomes A(κ) − D|κ|².
 #     Exact, and free. BOTH words are load-bearing: the exponent is ∫A dt, so a rate that varies over
 #     the step is integrated by a left-endpoint rectangle rule — local error O(Δt²), and the whole
 #     iteration collapses to FIRST order however good the scheme is. It is handed no field, so
@@ -381,8 +381,8 @@ add_forcing_source!(::AbstractForcing, forcing_state, N̂, field, domain::FixedD
                     diffusivity::Real) = N̂
 
 
-# An annular shell band-pass kernel for shells `lowest ≤ |k| ≤ highest` (integer shells of 2π/L).
-# The shell arguments are validated HERE, once for all four band forcings, so the thrown message
+# An annular shell band-pass kernel for shells lowest ≤ |κ| ≤ highest (integer shells of 2π/L).
+# The shell arguments are validated HERE, once for every band forcing, so the thrown message
 # names the argument the caller typed — the backend's own guard fires on the padded band edges
 # ("band edges must satisfy 0 <= low", with our −0.5 padding visible), which reads as internals.
 function _check_shells(lowest::Integer, highest::Real)
@@ -921,7 +921,8 @@ end
 
 # The box Reynolds number from whichever keyword was given. The Taylor form is solved for Re_box from
 # Re_λ = k̃(Re_box)·√((20/3)·Re_box) by bisection in log Re_box: the right side increases with Re_box
-# whenever d ln k̃/d ln Re_box > −½, and the bracket is widened until it holds the root.
+# whenever d ln k̃/d ln Re_box > −½. The bracket is fixed at Re_box ∈ [1e-6, 1e12], and a target
+# whose root lies outside it is refused.
 function _box_reynolds(k̃_of, reynolds_box, reynolds_taylor, who)
   (reynolds_box === nothing) == (reynolds_taylor === nothing) &&
     throw(ArgumentError("$who: give exactly one Reynolds number, `reynolds_box` or `reynolds_taylor`"))
@@ -1054,8 +1055,9 @@ function add_forcing_source!(forcing::VarianceController, forcing_state, N̂, fi
     weighted_inner(field, (domain.unit_kernel, forcing.band, domain.squared_wavenumber_kernel))
   whole_variance = factor * whole                                        # k, the quantity held
   band_variance = factor * band                                          # k_band, the forced band
-  # ε = D⟨|∇f|²⟩ = D·⟨f, |κ|²f⟩, the field's own dissipation at this stage. The factor is the same
-  # convention `target` carries — ½ for the velocity, 1 for the scalar.
+  # ε = 2·factor·D⟨|∇f|²⟩ = 2·factor·D·⟨f, |κ|²f⟩, the field's own dissipation at this stage: ν⟨|∇u|²⟩
+  # for the velocity, 2ϰ⟨|∇φ|²⟩ for the scalar. The factor is the same convention `target` carries —
+  # ½ for the velocity, 1 for the scalar.
   dissipation = 2 * factor * diffusivity * dirichlet
   restoring = forcing.gain * (whole_variance - forcing.target) / forcing.turnover_time
   # One home for the empty-band clamp: the combinator ConstantPower shares. The controller's
@@ -1067,9 +1069,9 @@ function add_forcing_source!(forcing::VarianceController, forcing_state, N̂, fi
 end
 
 function ConstantPower(domain::FixedDomain; injection_rate::Real, lowest_shell::Integer = 1, highest_shell::Real = 2)
-  # No materialized indicator: it existed only to fill the integrating-factor rate array, and this
-  # forcing no longer uses that route. The lazy kernel is convolved against directly, so a
-  # `ConstantPower` run now carries NO field-scale storage of its own — two arrays fewer.
+  # No materialized indicator: this forcing adds a stage source rather than an integrating-factor
+  # rate, and the lazy band kernel is convolved against directly, so a `ConstantPower` run carries
+  # no field-scale storage of its own.
   return ConstantPower(_shell_band(domain, lowest_shell, highest_shell),
                        _real_type(domain)(injection_rate),
                        Int(lowest_shell), _shell_bound(highest_shell))
@@ -1265,7 +1267,7 @@ end
 
 
 # The draw scratch of one kind of forced field, and the scale that makes a drawn increment stationary.
-# A unit-variance real draw on the companion carries mean square NC over the whole grid; the band keeps
+# A unit-variance real draw on the companion has mean square 1 per component; the band keeps
 # the fraction M/N³ of it (M the band's lattice modes, counted once here), and the transverse projection
 # keeps two components of three, so E⟨ξ,ξ⟩ = 2M/N³ for the velocity and M/N³ for the scalar. Dividing by
 # its square root is what the expectation, rather than each draw's realized norm, sets — the realized
@@ -1492,7 +1494,7 @@ _takes_design(d::DeferredForcing{StochasticOU}) = d.parameters.forcing_variance 
 _takes_design(d::DeferredForcing{Linear}) = d.parameters.rate === nothing
 
 
-# Operator-free keyword constructors: hold the keywords now and build the forcing once the domain
+# Domain-free keyword constructors: hold the keywords now and build the forcing once the domain
 # exists (via `DeferredForcing`), so a case can name its forcing before the grid is built —
 # `ConstantPower(injection_rate = 0.1)`, or `ConstantPower()` for the run to supply the rate.
 Linear(; rate::Union{Nothing, Real} = nothing, lowest_shell::Integer = 1, highest_shell::Real = 2) =
@@ -1571,7 +1573,6 @@ Base.show(io::IO, state::StochasticOUState) =
   print(io, "StochasticOUState(", state.process, ", ", state.draws,
         state.draws == 1 ? " draw" : " draws", ")")
 
-# The closure has no readable form; the display says what the value is waiting for.
 # The keywords a run fills, per strategy — so only those `nothing`s read "from the run"; any other
 # `nothing` (a controller's `turnover_time`) is the strategy's own default and prints as given. The
 # member of an either-or pair that was not given is left out rather than printed as `nothing`.

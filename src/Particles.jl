@@ -139,9 +139,10 @@ struct Tracers{PSX, S, UP}
 end
 
 
-# The two forms, given `positions` or a `number_of_particles` to seed, are ONE method, not two: they are distinguished by which keyword is supplied, and
-# Julia dispatches on positional arguments only. Hence the explicit either/or check, which also gives
-# a better error than a missing-keyword one would.
+# The two forms (given `positions`, or a `number_of_particles` to seed) are ONE method, not two.
+# They are told apart by which keyword is supplied, since Julia dispatches on positional arguments
+# only. Hence the explicit either/or check, which also gives a better error than a missing-keyword
+# one would.
 function Tracers(domain::FixedDomain; interpolation_scheme, positions = nothing,
                  number_of_particles = nothing, unwrapped::Bool = false,
                  rng = Random.default_rng())
@@ -453,7 +454,8 @@ function trail_capacity end
 
 _capacity(trail::ParticleTrail) = length(trail.values)
 
-# The slot of the sample `offset` steps back from the newest (`offset <= 0`, already checked).
+# The slot `offset` steps from the newest: `offset <= 0` for a stored sample (the caller has checked
+# it against the trail's fill), `offset = 1` for the slot the next sample is written into.
 _slot(trail::ParticleTrail, offset::Integer) = mod1(trail.newest + offset, _capacity(trail))
 
 # The storage the next sample is written into. On a full trail the oldest sample is retired first,
