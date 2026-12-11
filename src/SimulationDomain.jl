@@ -376,9 +376,7 @@ function _build_dealias(strategy::HouLi, multipliers, N, L, ::Type{T}) where {T}
 end
 
 
-# Internal: the array type and element type are read off the multipliers' axis arrays — O(N) vectors
-# that live on the domain's backend — so every scratch buffer lands on the same backend (CPU/GPU), the
-# The element type is the grid's own — PF's family-taking constructors state that contract — and
+# Internal: the element type is the grid's own — PF's family-taking constructors state that contract — and
 # the backend is the stored family, so no borrowed array stands witness for either (the
 # `_reference`/`_blank` composition this replaces read a multipliers axis vector off-label; PF
 # decision 74 closed it at the source).
