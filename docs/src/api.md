@@ -2,7 +2,7 @@
 
 The package is an umbrella module (`GBGHomogeneousTurbulence`) assembled from submodules. The pages
 below start from `SimulationRun`, which a user builds first; the others follow in dependency
-order, each using those before it. The umbrella re-exports the public surface of every submodule,
+order, none using a later one. The umbrella re-exports the public surface of every submodule,
 so `using GBGHomogeneousTurbulence` brings all of it into scope.
 
 - [GBGHomogeneousTurbulence](api/GBGHomogeneousTurbulence.md): the top-level module and public re-export surface.

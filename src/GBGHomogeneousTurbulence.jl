@@ -42,11 +42,16 @@ Tools for simulating homogeneous isotropic turbulence on three-dimensional perio
 velocity field and a single passive scalar, each optionally forced, sampled along particle
 trajectories. It has these submodules:
 
+- [`SimulationRun`](@ref GBGHomogeneousTurbulence.SimulationRun) — the run layer, checkpointing
+  ([`write_simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.write_simulation)) once `HDF5` is loaded.
+
 - [`SimulationDomain`](@ref GBGHomogeneousTurbulence.SimulationDomain) — the discretized box.
+
+- [`Observables`](@ref GBGHomogeneousTurbulence.Observables) — the measured quantities.
 
 - [`State`](@ref GBGHomogeneousTurbulence.State) — the evolving fields.
 
-- [`Observables`](@ref GBGHomogeneousTurbulence.Observables) — the measured quantities.
+- [`Particles`](@ref GBGHomogeneousTurbulence.Particles) — the Lagrangian tracers.
 
 - [`Cache`](@ref GBGHomogeneousTurbulence.Cache) — the observables cache.
 
@@ -56,13 +61,8 @@ trajectories. It has these submodules:
 
 - [`Propagator`](@ref GBGHomogeneousTurbulence.Propagator) — the integrating-factor time-steppers.
 
-- [`Particles`](@ref GBGHomogeneousTurbulence.Particles) — the Lagrangian tracers.
-
 - [`ParticlePropagator`](@ref GBGHomogeneousTurbulence.ParticlePropagator) — the schemes that
   advance the tracers.
-
-- [`SimulationRun`](@ref GBGHomogeneousTurbulence.SimulationRun) — the run layer, checkpointing
-  ([`write_simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.write_simulation)) once `HDF5` is loaded.
 
 Statistics over the flow and its samples are the caller's analysis:
 [`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl) supplies the field

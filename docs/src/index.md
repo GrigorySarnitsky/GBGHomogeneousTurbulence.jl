@@ -101,12 +101,13 @@ dealiased by the default ``2/3`` rule (other strategies are available).
 
 ## Components
 
-The run layer leads; the others are in dependency order, each using the ones above it. The
+The run layer leads; the others are in dependency order, none using one below it. The
 [API overview](api.md) follows the same order.
 
 - [`SimulationRun`](api/SimulationRun.md): the ergonomic run layer — `Simulation`, and the
-  Courant–Friedrichs–Lewy (CFL) adaptive loop ([`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) / [`run!`](@ref GBGHomogeneousTurbulence.SimulationRun.run!) / [`warmup!`](@ref GBGHomogeneousTurbulence.SimulationRun.warmup!)) that drives it. Read the state through `sim.state`, the deposited observables through
-  `sim.cache`.
+  Courant–Friedrichs–Lewy (CFL) adaptive loop ([`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) / [`run!`](@ref GBGHomogeneousTurbulence.SimulationRun.run!) / [`warmup!`](@ref GBGHomogeneousTurbulence.SimulationRun.warmup!)) that drives it. Read the state through `sim.state`, and through `sim.cache` the observables
+  the last *iteration* (one advance of the run; the notation page's vocabulary gives its full
+  anatomy) left at its end.
 - [`SimulationDomain`](api/SimulationDomain.md): the discretized periodic box a run lives on — the
   [`FixedDomain`](@ref GBGHomogeneousTurbulence.SimulationDomain.FixedDomain), its choice of [`DealiasingStrategy`](@ref GBGHomogeneousTurbulence.SimulationDomain.DealiasingStrategy), and the scratch-field allocators.
 - [`Observables`](api/Observables.md): the measured functions of state — the energy and dissipation
@@ -119,9 +120,8 @@ The run layer leads; the others are in dependency order, each using the ones abo
 - [`Particles`](api/Particles.md): the Lagrangian particles — today the massless tracer — with
   field sampling along their trajectories, a selectable interpolation scheme, and the trail of a
   quantity's last few samples, for its time derivative there.
-- [`Cache`](api/Cache.md): the [`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache) — where each *iteration* (one advance of the
-  run; the notation page's vocabulary gives its full anatomy) leaves the observables it produced,
-  read through checked reads that serve the deposited value or throw. Nothing is ever recomputed on
+- [`Cache`](api/Cache.md): the [`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache) — where each iteration leaves the observables it
+  produced, read through checked reads that serve the deposited value or throw. Nothing is ever recomputed on
   a read.
 - [`Forcing`](api/Forcing.md): the interchangeable energy-injection strategies under [`AbstractForcing`](@ref GBGHomogeneousTurbulence.Forcing.AbstractForcing),
   chosen independently for the velocity and the scalar.

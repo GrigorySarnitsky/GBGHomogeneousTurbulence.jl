@@ -2,8 +2,8 @@
 # generator (the equations of motion with their conditions and assembly scratch), the scheme, the
 # spectral state (û, φ̂), the observables cache, and any tracers;
 # `advance!`/`run!`/`warmup!` own the time loop (CFL-adaptive, or fixed-step via `dt`). It holds no physics or numerics of its
-# own — it wires the pieces of SimulationDomain/State/Generator/Observables/Forcing/Propagator/Particles
-# so a case is a few lines to set up and run, warm-up included, while every piece stays reachable for a
+# own — it wires the pieces of SimulationDomain/Observables/State/Particles/Cache/Forcing/Generator/
+# Propagator/ParticlePropagator so a case is a few lines to set up and run, warm-up included, while every piece stays reachable for a
 # hand-run loop.
 #
 # The observables cache is deposit-driven (no recompute anywhere): `advance!` runs `step!`, then the
