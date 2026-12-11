@@ -58,41 +58,41 @@ Each concern is its own file (`docs/ARCHITECTURE.md` §4). Physics concerns take
 the Mori–Zwanzig lens — the *dynamics* (the generator / RHS) and its *observables* (the measured
 functions of state); realization / infrastructure concerns are named by their job.
 
+- `SimulationRun` — the ergonomic run layer (`Simulation` + `run!` / `warmup!` / `advance!`).
 - `SimulationDomain` — the discretised periodic box a run lives on: the reusable, read-only frame
   (`FixedDomain` — grid, transform plans, spectral multipliers, dealiasing strategy, scratch allocators).
+- `Observables` — the measured functions of state (energy and dissipation diagnostics of flow and
+  scalar, the spectrum-derived quantities, the CFL `max_speed`, the field-valued vorticity
+  recovery, …). The MZ *observables*; an observable with a cached value is one generic — the field
+  method measures, the cache method serves the deposit (decision 46).
 - `State` — the evolving fields a run advances (`ResolvedFields` — the velocity `û` and scalar `φ̂` in
   spectral representation, the single source of truth, plus each forcing's evolving state in its
   `modeled` slot) and the random initial conditions. The
   physical representations are recovered by the source-preserving four-argument form of PF's
   `to_physical!` at the consuming sites; the vorticity by `Observables.vorticity_physical!` (decision 47).
-- `Observables` — the measured functions of state (energy and dissipation diagnostics of flow and
-  scalar, the spectrum-derived quantities, the CFL `max_speed`, the field-valued vorticity
-  recovery, …). The MZ *observables*; an observable with a cached value is one generic — the field
-  method measures, the cache method serves the deposit (decision 46).
-- `Cache` — the observables cache (`ObservablesCache`): the storage the iteration deposits
-  its observables into at its end (no-recompute — the checked accessors serve the deposited value or
-  throw; a slot doubles as its producer's stage register). The design is `docs/src/observables_cache.md`.
-- `Generator` — the Navier–Stokes RHS (rotational form) + scalar advection + the exact integrating
-  factor, gathered into `ResolvedGenerator` (conditions + assembly scratch) behind the protocol
-  `prepare!` / `velocity_rhs!` / `scalar_rhs!` / `velocity_integrating_factor` /
-  `scalar_integrating_factor` / `finalize!`.
-  The MZ *generator*.
-- `Forcing` — pluggable energy-injection strategies (`AbstractForcing`).
-- `Propagator` — pluggable integrating-factor schemes (`AbstractIntegrator`) and the per-step scratch
-  (`IntegratorBuffers`). Every scheme's exit re-imposes the two linear constraints the discretisation
-  does not hold by construction: divergence-free (`helmholtz_projection!`, decision 61) and the
-  reality condition on the self-conjugate planes (`reality_projection!`, decision 88 — a forcing
-  proportional to the field amplifies its round-off violation until the flow dies).
 - `Particles` — the Lagrangian particles as state and as a place to measure: the trajectory state
   (`Tracers`), field sampling at it, and the `ParticleTrail` — the last few time-labelled samples of
   one quantity, with its time derivative along the trajectories (decision 121). *Particle* names
   anything true of the whole deferred ladder, *tracer* only the massless kind (decision 51). The
   package never hands out or works on the bare storage of the field library's point values.
+- `Cache` — the observables cache (`ObservablesCache`): the storage the iteration deposits
+  its observables into at its end (no-recompute — the checked accessors serve the deposited value or
+  throw; a slot doubles as its producer's stage register). The design is `docs/src/observables_cache.md`.
+- `Forcing` — pluggable energy-injection strategies (`AbstractForcing`).
+- `Generator` — the Navier–Stokes RHS (rotational form) + scalar advection + the exact integrating
+  factor, gathered into `ResolvedGenerator` (conditions + assembly scratch) behind the protocol
+  `prepare!` / `velocity_rhs!` / `scalar_rhs!` / `velocity_integrating_factor` /
+  `scalar_integrating_factor` / `finalize!`.
+  The MZ *generator*.
+- `Propagator` — pluggable integrating-factor schemes (`AbstractIntegrator`) and the per-step scratch
+  (`IntegratorBuffers`). Every scheme's exit re-imposes the two linear constraints the discretisation
+  does not hold by construction: divergence-free (`helmholtz_projection!`, decision 61) and the
+  reality condition on the self-conjugate planes (`reality_projection!`, decision 88 — a forcing
+  proportional to the field amplifies its round-off violation until the flow dies).
 - `ParticlePropagator` — the pluggable trajectory integrators (`AbstractParticleIntegrator`: `Heun`,
   `AB`, `ABM`) and the particle step, held apart from the trajectory state as `Propagator` is from
   `State` (decisions 50 and 121). A scheme owns no storage: it integrates over the trail of the
   velocity at the particles that the observables cache keeps.
-- `SimulationRun` — the ergonomic run layer (`Simulation` + `run!` / `warmup!` / `advance!`).
 
 Include order: `SimulationDomain → Observables → State → Particles → Cache → Forcing → Generator →
 Propagator → ParticlePropagator → SimulationRun`. Cross-module access only through explicit `using ..Module: name` — never a

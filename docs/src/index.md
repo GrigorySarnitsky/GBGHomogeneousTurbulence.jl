@@ -101,9 +101,12 @@ dealiased by the default ``2/3`` rule (other strategies are available).
 
 ## Components
 
-Listed in build order — each module uses the ones above it. The
-[API overview](api.md) lists the same surface in *reading* order, leading with the run layer.
+The run layer leads; the others are in dependency order, each using the ones above it. The
+[API overview](api.md) follows the same order.
 
+- [`SimulationRun`](api/SimulationRun.md): the ergonomic run layer — `Simulation`, and the
+  Courant–Friedrichs–Lewy (CFL) adaptive loop ([`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) / [`run!`](@ref GBGHomogeneousTurbulence.SimulationRun.run!) / [`warmup!`](@ref GBGHomogeneousTurbulence.SimulationRun.warmup!)) that drives it. Read the state through `sim.state`, the deposited observables through
+  `sim.cache`.
 - [`SimulationDomain`](api/SimulationDomain.md): the discretized periodic box a run lives on — the
   [`FixedDomain`](@ref GBGHomogeneousTurbulence.SimulationDomain.FixedDomain), its choice of [`DealiasingStrategy`](@ref GBGHomogeneousTurbulence.SimulationDomain.DealiasingStrategy), and the scratch-field allocators.
 - [`Observables`](api/Observables.md): the measured functions of state — the energy and dissipation
@@ -113,6 +116,9 @@ Listed in build order — each module uses the ones above it. The
   observable, the vorticity recovery.
 - [`State`](api/State.md): the evolving state ([`ResolvedFields`](@ref GBGHomogeneousTurbulence.State.ResolvedFields), from which every other representation is recovered) a step
   advances, and the random initial conditions — a divergence-free velocity and a mean-zero scalar.
+- [`Particles`](api/Particles.md): the Lagrangian particles — today the massless tracer — with
+  field sampling along their trajectories, a selectable interpolation scheme, and the trail of a
+  quantity's last few samples, for its time derivative there.
 - [`Cache`](api/Cache.md): the [`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache) — where each *iteration* (one advance of the
   run; the notation page's vocabulary gives its full anatomy) leaves the observables it produced,
   read through checked reads that serve the deposited value or throw. Nothing is ever recomputed on
@@ -127,12 +133,6 @@ Listed in build order — each module uses the ones above it. The
   rather than assembling the physics itself.
 - [`Propagator`](api/Propagator.md): the interchangeable integrating-factor schemes under
   [`AbstractIntegrator`](@ref GBGHomogeneousTurbulence.Propagator.AbstractIntegrator).
-- [`Particles`](api/Particles.md): the Lagrangian particles — today the massless tracer — with
-  field sampling along their trajectories, a selectable interpolation scheme, and the trail of a
-  quantity's last few samples, for its time derivative there.
 - [`ParticlePropagator`](api/ParticlePropagator.md): the interchangeable particle integration
   schemes under
   [`AbstractParticleIntegrator`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AbstractParticleIntegrator).
-- [`SimulationRun`](api/SimulationRun.md): the ergonomic run layer — `Simulation`, and the
-  Courant–Friedrichs–Lewy (CFL) adaptive loop ([`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) / [`run!`](@ref GBGHomogeneousTurbulence.SimulationRun.run!) / [`warmup!`](@ref GBGHomogeneousTurbulence.SimulationRun.warmup!)) that drives it. Read the state through `sim.state`, the deposited observables through
-  `sim.cache`.
