@@ -23,7 +23,7 @@ The cache's operations:
   the number the timestep choice reads (one generic with the field reduction in `Observables`, whose
   docstring is the home).
 - [`velocity_at_particles_trail`](@ref) — the checked read of the velocity sampled along each
-  trajectory: its last few samples, the newest first.
+  trajectory: its last few samples, with their times.
 
 The field slots are filled by [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!), which
 `Propagator` owns rather than this module because it needs the scheme's scratch to recover the

@@ -208,7 +208,7 @@ A caller's own gather takes it through the `traversal` keyword of
 !!! note "One order serves every gather of the step"
     `GBGPeriodicFields` accepts any same-length order for a point set of the same count, so the one
     order built from the tracer positions is also passed to the gather at the predicted positions
-    a [`Heun`](@ref GBGHomogeneousTurbulence.ParticlePropagator.Heun) step makes; those sit a step's displacement from the tracers, well inside the
+    a predictor–corrector step makes; those sit a step's displacement from the tracers, well inside the
     tiles the order groups.
 
 # Fields

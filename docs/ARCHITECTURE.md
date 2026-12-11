@@ -578,7 +578,7 @@ Over it:
   to a run without the feature.
 - **`advance!(sim)`** owns one iteration: ``\Delta t`` from the scheme's CFL over the cached
   maximum speed (scalar arithmetic — the previous closing deposit measured it), `step!`, the closing `deposit!`,
-  the tracer advance on the sample and the deposited endpoint field, the new sample, and the
+  the tracer advance over the trail of samples, the new sample, and the
   deposit-completeness check. `run!(callback, sim)` is the loop over it, calling the stopping criterion `callback`
   once at the seeded ``t_0`` and after every iteration; its `Bool` return decides continuation —
   stopping is the caller's decision on observables, never a run option (§11 decision 43).
@@ -597,7 +597,7 @@ Over it:
   own accessor, not a forwarding method of this package). 
 - **`write_simulation` / `read_simulation`** — the HDF5 checkpoint (decision 75): one
   self-describing group fully restores the run, recursively composed of the per-object pairs
-  (`write_domain`, `write_state`, `write_tracers`, `write_forcing`) with the field library's
+  (`write_domain`, `write_state`, `write_tracers`, `write_trail`, `write_forcing`) with the field library's
   `write_field`/`write_points`/`write_scheme` groups as the leaves. Nothing derivable is stored —
   the reader rebuilds through the constructor and replays the seeding deposits — and the methods
   live in the `GBGHomogeneousTurbulenceHDF5Ext` weak-dependency extension, so the surface exists

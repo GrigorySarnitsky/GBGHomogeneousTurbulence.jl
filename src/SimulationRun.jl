@@ -181,10 +181,12 @@ tracking setting can be given to it.
 
 - `shortened_first_steps = false` — whether the run shortens its first timesteps, the fields'
   included, so that the lower-order steps a multistep scheme starts with are as accurate as its
-  later ones. The first step is sized from the dissipation rate, measured once, and the step then
-  grows back by a bounded factor per iteration — which stays the limit on its growth for the rest
-  of the run. Without it the first iterations are less accurate, and the scheme's docstring says
-  how many. A fixed `dt` then is an `ArgumentError`.
+  later ones; a one-step scheme
+  ([`Heun`](@ref GBGHomogeneousTurbulence.ParticlePropagator.Heun), `AB(1)`) is unaffected. The first step is sized from the
+  dissipation rate, measured once, and the step then grows back by a bounded factor per
+  iteration, its growth limit for the rest of the run. Without it the first iterations are less
+  accurate; the scheme's docstring says how many. Under a multistep scheme a fixed `dt` is then
+  an `ArgumentError`.
 
 - `traversal_mode = :automatic` — whether the gathers at the tracers (the velocity for the
   advance and the Lagrangian sample, and any field the caller samples) visit them in the
@@ -275,7 +277,7 @@ A `Simulation` bundles everything the next iteration needs: the [`FixedDomain`](
 assembly scratch), the chosen field integration scheme, the [`ResolvedFields`](@ref) state (the velocity
 ``\\hat{\\boldsymbol{u}}`` and passive scalar ``\\hat\\varphi`` in spectral representation), the
 [`ObservablesCache`](@ref) holding what the last iteration deposited, any [`Tracers`](@ref) with
-their integration scheme, that scheme's registers and the traversal order, the timestep settings,
+their integration scheme and the traversal order, the timestep settings,
 and a clock.
 
 Its two forms differ only in where the `FixedDomain` comes from. The *domain-building* form,
@@ -1130,17 +1132,17 @@ end
 
 Advance `sim` by one iteration in place: the timestep choice, the step, the closing
 [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) that makes the cache readable, the
-tracer advance under the run's particle integration scheme — after rebuilding the
+tracer advance — after rebuilding the
 [`ParticleTraversal`](@ref GBGHomogeneousTurbulence.Particles.ParticleTraversal) from the
 start-of-step positions under `traversal_mode = :automatic` — closed by its own deposit, and the
 clock's advance.
 
 # Arguments
 - `sim` — the [`Simulation`](@ref) to advance.
-- `dt = nothing` — pass a value to force a fixed step; `nothing` picks the adaptive step, the
-  smallest of the bounds the `Simulation` docstring states and, under `shortened_first_steps`,
-  that setting's. A step that is not positive and finite is an `ArgumentError`, and so is a fixed
-  one under that setting.
+- `dt = nothing` — a fixed step, or `nothing` for the adaptive one: the smallest of the
+  `Simulation` docstring's bounds and, under `shortened_first_steps`, that setting's. A step that is
+  not positive and finite, or too small to move the clock, is an `ArgumentError`, as is a fixed one
+  under that setting with a multistep scheme.
 
 Tracers and fields left at different times are an `ErrorException`, before anything moves.
 A velocity or scalar the step has made non-finite is an error naming the step, after the

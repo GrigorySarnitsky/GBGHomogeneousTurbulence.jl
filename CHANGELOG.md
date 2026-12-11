@@ -4,7 +4,7 @@
 
 The velocity at the particles is kept as a public trail of time-labelled samples, from which the
 Lagrangian acceleration is one call, and the particle integration schemes are the Adams family with
-a predictor–corrector member. Several names and one file format change.
+a predictor–corrector member. Several names and the file format change.
 
 - New: `ParticleTrail`, the last few samples of one quantity at the particles, each with its time.
   It is read by offset from the newest sample, `trail[0]`, `trail[-1]`, each a pair `(time, value)`;
@@ -15,7 +15,8 @@ a predictor–corrector member. Several names and one file format change.
 - New: `shortened_first_steps` on `ParticleTracking`. A multistep scheme starts on lower-order steps,
   which leave an error of third order behind; with this setting the run shortens its first timesteps
   so that the scheme's full order holds from the start.
-- Breaking: `AdamsBashforth(order = k)` is now `AB(k)`.
+- Breaking: `AdamsBashforth(order = k)` is now `AB(k)`. The order has no default: `AdamsBashforth()`
+  was order 4, and `AB()` is an error.
 - Breaking: `velocity_at_particles(cache)` is removed. `velocity_at_particles_trail(cache)` returns
   the run's trail of the velocity at the particles; the current sample is `trail[0].value`, a
   `VectorPointValues`, where the old read returned its bare array.
@@ -29,9 +30,16 @@ a predictor–corrector member. Several names and one file format change.
 - Breaking: a checkpoint with tracers written by 0.2 is refused by `read_simulation`, because it
   stored the earlier velocity samples without their times; its state and tracers are still read by
   `read_state` and `read_tracers`. A checkpoint without tracers loads as before.
+- Breaking: every group a checkpoint writes now carries schema version 3, so 0.2 refuses any file
+  written by this version, with or without tracers.
 - Breaking: the forcing states of `ResolvedFields` are two fields, `velocity_forcing_state` and
   `scalar_forcing_state`, where they were the pair `modeled`. The positional constructor takes them
   as its third and fourth arguments. A checkpoint written by 0.2 still continues its forcing.
+- `velocity_at_particles_trail` is stale only once the positions have moved. The old
+  `velocity_at_particles` was stale also after a field step; a sample is the velocity at the time
+  the positions were taken, which a later field step does not change.
+- `advance!` refuses a step that is infinite, or too small to move the clock, for every run; before,
+  only a step that was not positive was refused.
 - A run with tracers under the default `Heun` scheme holds one array of the tracers' size fewer,
   and one under a multistep scheme two fewer. Trajectories agree with 0.2 to round-off, not bit for
   bit: the corrector is applied as a correction to the predicted positions.

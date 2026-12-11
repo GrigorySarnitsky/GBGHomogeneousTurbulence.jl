@@ -337,8 +337,8 @@ scheme `scheme`, whose docstring gives the update.
 The step refuses to run, with an `ErrorException`, unless the fields have taken exactly one step
 past the tracer positions and the trail's newest sample was taken at those positions: otherwise it
 would move the tracers with a velocity from the wrong time. A `dt` that is not positive and finite,
-and a cache whose trail does not keep the number of samples `scheme` works from, are each an
-`ArgumentError`. The step also advances the cache's particles
+a cache built without tracers, and one whose trail does not keep the number of samples `scheme`
+works from, are each an `ArgumentError`. The step also advances the cache's particles
 epoch, the version of the positions, so a read of the trail throws as stale until the particle
 [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) closing the iteration adds the
 sample at the new positions.

@@ -139,7 +139,7 @@ minimal-memory schedule deliberately does not carry. The nonlinear terms therefo
 step's first stage, and §2.4 lists them as not cached — the survival test deciding, as always. The numbers and the particle sample ride the same
 schedule: the maximum speed is reduced from the just-deposited velocity for the next iteration's
 timestep choice, and the velocity at the particles is interpolated from that velocity at each particle's new
-position for the next advance's predictor.
+position for the next push.
 
 **The loop decides, then advances.** The criterion reads what it wants and answers whether the run
 continues; only then does the next iteration run. Read from the criterion's side it runs *after* each
@@ -324,19 +324,18 @@ into the velocity's. No third array exists, and the evaluation holds two vector 
 representation at once. The vorticity is deposited at the iteration's end either way, so the reuse changes the
 run's residency, not the cache's contents.
 
-The tracer scheme consumes two velocity samples per push. The first — the *velocity at the
-particles*, ``\boldsymbol{u}(t_n, \boldsymbol{X}(t_n))``, the flow velocity sampled at the tracer positions — is the
-cache's deposit from the previous closing deposit; the
-second is evaluated at ``t_{n+1}``, at a predicted position the particle never
-reaches. Both are ``M\times3`` arrays, for ``M`` tracers, interpolated with the tracer set's scheme — a Catmull–Rom
-spline by default, so the sampled velocity is continuously differentiable along a trajectory.
-
-A multistep particle integration scheme looks further back, and the cache is where those samples live: the
-velocity at the particles is kept as a *trail*, its last few samples with their times — two for
+A push integrates over the trail of the *velocity at the particles*,
+``\boldsymbol{u}(t_n, \boldsymbol{X}(t_n))`` — the flow velocity sampled at the tracer positions —
+which the cache keeps as its last few samples with their times: two for
 [`Heun`](@ref GBGHomogeneousTurbulence.ParticlePropagator.Heun), ``k`` for [`AB(k)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AB),
-``k + 1`` for [`ABM(k)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.ABM), the values the update has alive at once.
-The earlier samples cannot be refilled from the state; they are the one place the cache holds more than the
-latest deposit.
+``k + 1`` for [`ABM(k)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.ABM). The earlier samples
+cannot be refilled from the state; they are the one place the cache holds more than the latest
+deposit.
+
+A predictor–corrector scheme, `Heun` or `ABM(k)`, also evaluates the velocity at
+``t_{n+1}``, at a predicted position the particle never reaches; `AB(k)` does not. Each is an
+``M\times3`` array, for ``M`` tracers, interpolated with the tracer set's scheme — a Catmull–Rom
+spline by default, so the sampled velocity is continuously differentiable along a trajectory.
 
 ### 2.4 What it caches
 
@@ -388,11 +387,11 @@ third — a number, obtained by summing over wavenumbers without building any fi
 [`dissipation`](@ref) returns when applied to the state between iterations. It may be written with
 either form precisely because they agree in the mean.
 
-**Only one tracer sample reflects the flow.** The velocity at the particles,
-``\boldsymbol{u}(t_n, \boldsymbol{X}(t_n))``, is the velocity at each particle's own position and
-moment, and is what a Lagrangian statistic accumulates. The second, at a predicted position differing
-from the endpoint by ``\mathcal{O}(\Delta t^{2})``, exists only to give the position update its
-second-order accuracy; it belongs to no instant along the trajectory.
+**Only the trail's samples reflect the flow.** Each,
+``\boldsymbol{u}(t_{n-j}, \boldsymbol{X}(t_{n-j}))``, is the velocity at a particle's own position and
+moment, and is what a Lagrangian statistic accumulates. The velocity a predictor–corrector step
+evaluates at the predicted position differs from the endpoint by the predictor's error and exists only
+to raise the update's order; it belongs to no instant along the trajectory.
 
 ---
 
