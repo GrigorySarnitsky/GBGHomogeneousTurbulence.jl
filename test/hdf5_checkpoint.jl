@@ -306,27 +306,40 @@ end
   end
   @test field_data(restored.state.velocity_spectral) == field_data(uninterrupted.state.velocity_spectral)
   @test field_data(restored.state.scalar_spectral) == field_data(uninterrupted.state.scalar_spectral)
-  @test field_data(restored.state.modeled.velocity_forcing.process) ==
-        field_data(uninterrupted.state.modeled.velocity_forcing.process)
-  @test restored.state.modeled.scalar_forcing.draws == uninterrupted.state.modeled.scalar_forcing.draws == 8
+  @test field_data(restored.state.velocity_forcing_state.process) ==
+        field_data(uninterrupted.state.velocity_forcing_state.process)
+  @test restored.state.scalar_forcing_state.draws == uninterrupted.state.scalar_forcing_state.draws == 8
 
   # write_state / read_state carry the forcing states too, and adopting the read record continues.
   h5open(io -> write_state(io, "state", checkpointed.state), path, "w")
   record = h5open(io -> read_state(io, "state", checkpointed.domain), path, "r")
-  @test field_data(record.modeled.velocity_forcing.process) ==
-        field_data(checkpointed.state.modeled.velocity_forcing.process)
-  @test record.modeled.velocity_forcing.draws == checkpointed.state.modeled.velocity_forcing.draws
+  @test field_data(record.velocity_forcing_state.process) ==
+        field_data(checkpointed.state.velocity_forcing_state.process)
+  @test record.velocity_forcing_state.draws == checkpointed.state.velocity_forcing_state.draws
 
   # A file written before forcing states were stored has no such group; it still restores, with the
   # forcing started afresh — what that file restored to when it was written.
   h5open(path, "w") do io
     write_simulation(io, "run", checkpointed)
-    delete_object(io["run"]["state"], "modeled_velocity_forcing")
-    delete_object(io["run"]["state"], "modeled_scalar_forcing")
+    delete_object(io["run"]["state"], "velocity_forcing_state")
+    delete_object(io["run"]["state"], "scalar_forcing_state")
   end
   old = h5open(io -> read_simulation(io, "run"), path, "r")
-  @test old.state.modeled.velocity_forcing.draws == 1
+  @test old.state.velocity_forcing_state.draws == 1
   @test field_data(old.state.velocity_spectral) == field_data(checkpointed.state.velocity_spectral)
+  rm(path)
+
+  # A file of schema 2 kept the forcing states in groups of another name; its forcing continues.
+  h5open(path, "w") do io
+    write_simulation(io, "run", checkpointed)
+    HDF5.move_link(io["run"]["state"], "velocity_forcing_state", io["run"]["state"], "modeled_velocity_forcing")
+    HDF5.move_link(io["run"]["state"], "scalar_forcing_state", io["run"]["state"], "modeled_scalar_forcing")
+  end
+  earlier = h5open(io -> read_simulation(io, "run"), path, "r")
+  @test earlier.state.velocity_forcing_state.draws == checkpointed.state.velocity_forcing_state.draws
+  @test field_data(earlier.state.velocity_forcing_state.process) ==
+        field_data(checkpointed.state.velocity_forcing_state.process)
+  @test earlier.state.scalar_forcing_state.draws == checkpointed.state.scalar_forcing_state.draws
   rm(path)
 end
 
@@ -336,14 +349,14 @@ end
   ou = StochasticOU(domain; forcing_variance = 1.0, correlation_time = 0.3, seed = 5)
   sim = Simulation(domain; viscosity = 0.05, velocity_forcing = ou, rng = MersenneTwister(1))
   advance!(sim)
-  carried = sim.state.modeled.velocity_forcing
+  carried = sim.state.velocity_forcing_state
   # the carried state continues: adopted as is, not restarted
   adopted = Simulation(domain; viscosity = 0.05, velocity_forcing = ou, state = sim.state)
-  @test adopted.state.modeled.velocity_forcing === carried
+  @test adopted.state.velocity_forcing_state === carried
   # a record without a forcing state starts one
   bare = ResolvedFields(sim.state.velocity_spectral, sim.state.scalar_spectral)
   fresh = Simulation(domain; viscosity = 0.05, velocity_forcing = ou, state = bare)
-  @test fresh.state.modeled.velocity_forcing.draws == 1
+  @test fresh.state.velocity_forcing_state.draws == 1
   @test field_data(fresh.state.velocity_spectral) === field_data(sim.state.velocity_spectral)   # no copy
   # a state the forcing does not use, or one of another band, is refused by name
   @test_throws ArgumentError Simulation(domain; viscosity = 0.05, velocity_forcing = NoForcing(),

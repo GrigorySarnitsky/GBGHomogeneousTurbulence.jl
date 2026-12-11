@@ -29,6 +29,9 @@ a predictor–corrector member. Several names and one file format change.
 - Breaking: a checkpoint with tracers written by 0.2 is refused by `read_simulation`, because it
   stored the earlier velocity samples without their times; its state and tracers are still read by
   `read_state` and `read_tracers`. A checkpoint without tracers loads as before.
+- Breaking: the forcing states of `ResolvedFields` are two fields, `velocity_forcing_state` and
+  `scalar_forcing_state`, where they were the pair `modeled`. The positional constructor takes them
+  as its third and fourth arguments. A checkpoint written by 0.2 still continues its forcing.
 - A run with tracers under the default `Heun` scheme holds one array of the tracers' size fewer,
   and one under a multistep scheme two fewer. Trajectories agree with 0.2 to round-off, not bit for
   bit: the corrector is applied as a correction to the predicted positions.

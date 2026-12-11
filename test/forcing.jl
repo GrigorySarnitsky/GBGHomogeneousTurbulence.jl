@@ -258,7 +258,7 @@ GBGHomogeneousTurbulence.Forcing.add_forcing_source!(::KeptLegacyForcing, N̂, f
     random_solenoidal_velocity_spectral!(û, domain, 0.1; peak_shell = 2.0, rng = MersenneTwister(3))
     truncate_to_band!(û, domain)
     φ̂ = new_scalar_field_spectral(domain)
-    state = ResolvedFields(û, φ̂, (velocity_forcing = initial_forcing_state(ou, û, domain), scalar_forcing = nothing))
+    state = ResolvedFields(û, φ̂, initial_forcing_state(ou, û, domain))
     generator = ResolvedGenerator(domain, conditions; scalar = true)
     cache = ObservablesCache(domain; scalar = true)
     deposit!(cache, state, domain, buffers)

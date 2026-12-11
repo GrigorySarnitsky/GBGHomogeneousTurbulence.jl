@@ -66,8 +66,8 @@ functions of state); realization / infrastructure concerns are named by their jo
   recovery, …). The MZ *observables*; an observable with a cached value is one generic — the field
   method measures, the cache method serves the deposit (decision 46).
 - `State` — the evolving fields a run advances (`ResolvedFields` — the velocity `û` and scalar `φ̂` in
-  spectral representation, the single source of truth, plus each forcing's evolving state in its
-  `modeled` slot) and the random initial conditions. The
+  spectral representation, the single source of truth, plus each forcing's evolving
+  state) and the random initial conditions. The
   physical representations are recovered by the source-preserving four-argument form of PF's
   `to_physical!` at the consuming sites; the vorticity by `Observables.vorticity_physical!` (decision 47).
 - `Particles` — the Lagrangian particles as state and as a place to measure: the trajectory state

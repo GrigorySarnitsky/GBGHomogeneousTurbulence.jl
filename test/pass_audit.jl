@@ -82,8 +82,7 @@ const COUNTED = let cache = RUN.cache, trail = HT.Particles._new_trail(new_vecto
   counted
 end
 const OU_Û = counting_spectral(OU_RUN.state.velocity_spectral)
-const OU_STATE = ResolvedFields(OU_Û, nothing, (velocity_forcing = OU_RUN.state.modeled.velocity_forcing,
-                                                scalar_forcing = nothing))
+const OU_STATE = ResolvedFields(OU_Û, nothing, OU_RUN.state.velocity_forcing_state)
 
 const P = length(field_data(Û))
 const GATHER = 8 * 4^3 * 3                       # M tracers × the 4³ CatmullRom stencil × 3 components
@@ -129,7 +128,7 @@ const CONTROLLER = VarianceController(DOMAIN; target = 1.5)
 const TOTAL = VarianceRescaling(DOMAIN; target = 1.5, over = :total)
 const BAND = VarianceRescaling(DOMAIN; target = 0.5, over = :band)
 const OU = OU_RUN.generator.conditions.velocity_forcing
-const OU_PROCESS = OU_RUN.state.modeled.velocity_forcing
+const OU_PROCESS = OU_RUN.state.velocity_forcing_state
 
 # Warm each call once, so compilation and first-touch never meet a counter.
 for warm in (() -> add_forcing_source!(VELOCITY_FORCING, nothing, N̂, Û, DOMAIN, 0.05),

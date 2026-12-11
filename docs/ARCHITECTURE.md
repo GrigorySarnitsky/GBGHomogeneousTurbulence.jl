@@ -217,7 +217,7 @@ Two modules separate *what evolves* from the *frame it evolves on*.
   to this frame, so a run is CPU/GPU-agnostic and single- or double-precision by construction.
 - **`State`** owns the DNS realization of the Mori–Zwanzig State role. `ResolvedFields` is the
   record of the evolving fields in spectral representation — the velocity ``\hat{\boldsymbol{u}}`` and, when the run carries
-  one, the scalar ``\hat\varphi`` — together with the `modeled` slot holding any forcing's evolving state
+  one, the scalar ``\hat\varphi`` — together with any forcing's evolving state
   (§8), and the *single source of truth*: the physical velocity, vorticity, and
   scalar are functions of it, never independent state. No operation hangs
   on it; the generator advances it and the observables read it, both as external functions of
@@ -395,7 +395,7 @@ built; then per step `prepare_forcing!` before the stages, `add_forcing_source!`
 its steady linear part joins the viscous term in ``\mathcal{E}`` and is integrated exactly, and the
 remainder joins the explicit right-hand side, evaluated at every stage. A strategy owns whatever scratch its
 methods need; none receives the scheme's buffers (§11 decision 32). What a strategy *evolves* is not
-scratch: it lives in the `modeled` slot of `ResolvedFields`, so that one record is the whole
+scratch: it lives in `ResolvedFields` as a forcing state, so that one record is the whole
 evolving state of the run (§8's open-systems reading; §11 decisions 23 and 90).
 
 Which of the four a strategy defines is not an implementation detail: it decides whether the strategy preserves
@@ -866,7 +866,7 @@ Mori–Zwanzig decomposition, which is exact and so can carry that weight. The l
   lens carries its own caveat: whatever a model *retains* of the environment — a stochastic forcing's
   internal state, a closure's subgrid degrees of freedom — is not the environment but the finite
   *Markovian surrogate* kept on the system's own side, a *modeled* degree of freedom; so it homes as
-  the `modeled` slot on the one `State`, never a separate "environment state" — built for the
+  a field of the one `State`, never a separate "environment state" — built for the
   stochastic forcing's process (§11 decision 90).
 - **The commuting square — the modeling ideal.** With ``\Pi`` a coarse-graining and ``S`` a flow map, one
   would like ``\Pi\circ S_{\mathrm{fine}} = S_{\mathrm{coarse}}\circ\Pi``. It cannot hold pathwise: the coarse
@@ -3582,6 +3582,16 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     iteration it had half made. This entry supersedes the storage arrangements of decisions 50,
     57, 67 and 70; their reasoning — state apart from scheme, the sample an observable of the
     flow — stands.
+
+122. **(2026-12-11, user-directed) The forcing states are two named fields of `ResolvedFields`.**
+    The record kept them as one pair under the field `modeled`, a name taken from the
+    Mori–Zwanzig reading of §8 that tells a user nothing about what the field holds, which is
+    only ever the two forcing states. They are now `velocity_forcing_state` and
+    `scalar_forcing_state`, beside `velocity_spectral` and `scalar_spectral`, and the positional
+    constructor takes them as its third and fourth arguments. A later model that keeps a state
+    of its own adds a field named for it. The checkpoint's groups take the same names; a file of
+    schema 2 or earlier, which wrote `modeled_velocity_forcing` and `modeled_scalar_forcing`, is
+    still read, so its forcing continues rather than silently starting afresh.
 
 ## References
 

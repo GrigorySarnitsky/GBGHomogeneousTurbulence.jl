@@ -160,8 +160,11 @@ end
 # The state: the spectral fields, the single source of truth, and each forcing's evolving state;
 # nothing physical is stored.
 
-const FORCING_STATE_GROUPS = ((:velocity_forcing, "modeled_velocity_forcing"),
-                              (:scalar_forcing, "modeled_scalar_forcing"))
+# Each forcing state's field in the record, the group it is written to, and the group a file of
+# schema 2 or earlier kept it in, which is still read so that such a file continues its forcing.
+const FORCING_STATE_GROUPS =
+  ((:velocity_forcing_state, "velocity_forcing_state", "modeled_velocity_forcing"),
+   (:scalar_forcing_state, "scalar_forcing_state", "modeled_scalar_forcing"))
 
 # A forcing state is stored whole, which is what makes a stochastic run continue exactly (decision
 # 90): a `StochasticOU` state is its process — a field on the forcing's companion grid, written through
@@ -181,7 +184,8 @@ end
 
 # Absent from a file written before forcing states were stored (schema 1): `nothing`, which a run
 # reads as "start the forcing afresh" — exactly what such a file restored to.
-function _read_forcing_state(g, key, who)
+function _read_forcing_state(g, key, earlier_key, who)
+  haskey(g, key) || (key = earlier_key)
   haskey(g, key) || return nothing
   sg = g[key]
   a = _require_tag(sg, key, who, "GBGHomogeneousTurbulence.StochasticOUState")
@@ -196,8 +200,8 @@ function write_state(parent::HDF5.H5DataStore, name::AbstractString, state::Reso
   a["scalar"] = state.scalar_spectral !== nothing
   write_field(g, "velocity_spectral", state.velocity_spectral)
   state.scalar_spectral === nothing || write_field(g, "scalar_spectral", state.scalar_spectral)
-  for (entry, key) in FORCING_STATE_GROUPS
-    _write_forcing_state(g, key, getfield(state.modeled, entry))
+  for (entry, key, _) in FORCING_STATE_GROUPS
+    _write_forcing_state(g, key, getfield(state, entry))
   end
   return g
 end
@@ -209,9 +213,9 @@ function read_state(parent::HDF5.H5DataStore, name::AbstractString, domain::Fixe
   fields = ResolvedFields(domain; scalar)
   _load_field!(fields.velocity_spectral, g, "velocity_spectral", "read_state")
   scalar && _load_field!(fields.scalar_spectral, g, "scalar_spectral", "read_state")
-  modeled = NamedTuple{(:velocity_forcing, :scalar_forcing)}(
-    Tuple(_read_forcing_state(g, key, "read_state") for (_, key) in FORCING_STATE_GROUPS))
-  return ResolvedFields(fields.velocity_spectral, fields.scalar_spectral, modeled)
+  forcing_states = (_read_forcing_state(g, key, earlier_key, "read_state")
+                    for (_, key, earlier_key) in FORCING_STATE_GROUPS)
+  return ResolvedFields(fields.velocity_spectral, fields.scalar_spectral, forcing_states...)
 end
 
 
@@ -515,10 +519,10 @@ function read_simulation(parent::HDF5.H5DataStore, name::AbstractString; array_f
                    field_integration_scheme, cfl = a["cfl"], max_dt = a["max_dt"], particles, state)
   # The forcing states continue where they were written. The constructor started fresh ones on the
   # stored forcings; each is overwritten in place, so the run's record keeps its own objects.
-  for (entry, key) in FORCING_STATE_GROUPS
-    stored = _read_forcing_state(sg, key, "read_simulation")
+  for (entry, key, earlier_key) in FORCING_STATE_GROUPS
+    stored = _read_forcing_state(sg, key, earlier_key, "read_simulation")
     stored === nothing && continue            # a schema-1 file: the fresh start stands, as it did then
-    current = getfield(sim.state.modeled, entry)
+    current = getfield(sim.state, entry)
     (current isa StochasticOUState &&
      field_grid(current.process).grid_size == field_grid(stored.process).grid_size &&
      field_tensor_order(current.process) == field_tensor_order(stored.process)) ||

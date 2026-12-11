@@ -81,7 +81,7 @@ end
 """
     ResolvedFields(domain; scalar = false)
     ResolvedFields(velocity_spectral, scalar_spectral,
-                   modeled = (velocity_forcing = nothing, scalar_forcing = nothing))
+                   velocity_forcing_state = nothing, scalar_forcing_state = nothing)
 
 The record of what a run advances: the evolving fields in spectral representation — the single
 source of truth — and the evolving state of any forcing that carries one. The velocity, vorticity, and
@@ -99,30 +99,28 @@ The positional form wraps existing fields without copying them, which is how a s
 - `scalar = false` — `true` to carry a passive scalar.
 - `velocity_spectral`, `scalar_spectral` — existing fields in spectral representation, in the second
   form, wrapped as they are; `scalar_spectral` is `nothing` for a run without a scalar.
-- `modeled` — the forcing states, in the second form. The first form, and the second without it,
-  leave it empty; a `Simulation` fills it from its forcings, starting any forcing state the record does not already carry.
+- `velocity_forcing_state`, `scalar_forcing_state` — the forcing states, in the second form. The first form, and the second without them,
+  leave them empty; a `Simulation` fills them from its forcings, starting any forcing state the record does not already carry.
 
 # Fields
 - `velocity_spectral` — the velocity in spectral representation, ``\\hat{\\boldsymbol{u}}``.
 - `scalar_spectral` — the scalar in spectral representation, ``\\hat\\varphi``, or `nothing` when the
   run carries no passive scalar.
-- `modeled` — each forcing's evolving state:
-  `(velocity_forcing = …, scalar_forcing = …)`. A forcing's
-  [`initial_forcing_state`](@ref GBGHomogeneousTurbulence.Forcing.initial_forcing_state) creates the
-  entry and its [`prepare_forcing!`](@ref GBGHomogeneousTurbulence.Forcing.prepare_forcing!) advances it
+- `velocity_forcing_state`, `scalar_forcing_state` — each forcing's evolving state. A forcing's
+  [`initial_forcing_state`](@ref GBGHomogeneousTurbulence.Forcing.initial_forcing_state) creates
+  it and its [`prepare_forcing!`](@ref GBGHomogeneousTurbulence.Forcing.prepare_forcing!) advances it
   once per step; it is `nothing` for a forcing without one, which is every strategy but
-  [`StochasticOU`](@ref GBGHomogeneousTurbulence.Forcing.StochasticOU), whose entry is a
+  [`StochasticOU`](@ref GBGHomogeneousTurbulence.Forcing.StochasticOU), whose state is a
   [`StochasticOUState`](@ref GBGHomogeneousTurbulence.Forcing.StochasticOUState). A stochastic forcing's
   process lives here rather than in the forcing, so this record is the whole evolving state of the
   run: saving it saves everything that advances.
 """
-struct ResolvedFields{UH, PH, MD<:NamedTuple{(:velocity_forcing, :scalar_forcing)}}
+struct ResolvedFields{UH, PH, VF, SF}
   velocity_spectral::UH          # û (spectral) — the resolved velocity, the single source of truth
   scalar_spectral::PH            # φ̂ (spectral), or nothing when the run carries no scalar
-  modeled::MD                    # each forcing's evolving state (decision 23(c)), or nothing per field
+  velocity_forcing_state::VF     # the velocity forcing's evolving state (decision 23(c)), or nothing
+  scalar_forcing_state::SF       # the scalar forcing's evolving state, or nothing
 end
-
-const NO_FORCING_STATE = (velocity_forcing = nothing, scalar_forcing = nothing)
 
 # The seeders' default peak shell, which `Simulation` forwards as its own default, so the two cannot
 # drift apart. Shell 2 starts the seed near the stationary state of a band forced at shells 1–2: it
@@ -130,8 +128,8 @@ const NO_FORCING_STATE = (velocity_forcing = nothing, scalar_forcing = nothing)
 # stationary spectrum gives 0.16–0.23 L); a peak at shell √2 holds 0.94, with L₁₁ ≈ 0.29 L.
 const DEFAULT_PEAK_SHELL = 2.0
 
-ResolvedFields(velocity_spectral, scalar_spectral) =
-  ResolvedFields(velocity_spectral, scalar_spectral, NO_FORCING_STATE)
+ResolvedFields(velocity_spectral, scalar_spectral, velocity_forcing_state = nothing) =
+  ResolvedFields(velocity_spectral, scalar_spectral, velocity_forcing_state, nothing)
 
 ResolvedFields(domain::FixedDomain; scalar::Bool = false) =
   ResolvedFields(new_vector_field_spectral(domain), scalar ? new_scalar_field_spectral(domain) : nothing)
@@ -143,8 +141,8 @@ ResolvedFields(domain::FixedDomain; scalar::Bool = false) =
 function Base.show(io::IO, state::ResolvedFields)
   print(io, "ResolvedFields(û ", state.velocity_spectral)
   isnothing(state.scalar_spectral) ? print(io, ", no scalar") : print(io, ", φ̂ ", state.scalar_spectral)
-  isnothing(state.modeled.velocity_forcing) || print(io, ", velocity forcing state ", state.modeled.velocity_forcing)
-  isnothing(state.modeled.scalar_forcing) || print(io, ", scalar forcing state ", state.modeled.scalar_forcing)
+  isnothing(state.velocity_forcing_state) || print(io, ", velocity forcing state ", state.velocity_forcing_state)
+  isnothing(state.scalar_forcing_state) || print(io, ", scalar forcing state ", state.scalar_forcing_state)
   print(io, ")")
 end
 
@@ -152,8 +150,8 @@ function Base.show(io::IO, ::MIME"text/plain", state::ResolvedFields)
   print(io, "ResolvedFields")
   print(io, "\n  velocity_spectral  û  ", state.velocity_spectral)
   print(io, "\n  scalar_spectral    φ̂  ", something(state.scalar_spectral, "nothing (no scalar)"))
-  print(io, "\n  modeled            velocity forcing ", something(state.modeled.velocity_forcing, "nothing"),
-        ", scalar forcing ", something(state.modeled.scalar_forcing, "nothing"))
+  print(io, "\n  velocity_forcing_state  ", something(state.velocity_forcing_state, "nothing"))
+  print(io, "\n  scalar_forcing_state    ", something(state.scalar_forcing_state, "nothing"))
 end
 
 

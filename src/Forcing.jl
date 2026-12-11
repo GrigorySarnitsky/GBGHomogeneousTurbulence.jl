@@ -314,7 +314,7 @@ Returns `nothing` for a strategy that evolves no state of its own: the default, 
 strategy but [`StochasticOU`](@ref), which returns a
 [`StochasticOUState`](@ref) holding its random process.
 
-A run calls this once per forced field and keeps the result as the `modeled` entry of its
+A run calls this once per forced field and keeps the result as a forcing state of its
 [`ResolvedFields`](@ref GBGHomogeneousTurbulence.State.ResolvedFields), which
 [`prepare_forcing!`](@ref) advances in place every step. The strategy holds only parameters and
 scratch, so a checkpoint of the state resumes a forced run exactly.
@@ -1189,7 +1189,7 @@ order, but the forcing itself is resolved in time only step by step, so ``T_{\\m
   scalar forcing given the same seed still draw independent streams.
 
 The process lives in the run's state, not in this strategy. A run keeps it as a
-[`StochasticOUState`](@ref) — the `modeled` entry of its
+[`StochasticOUState`](@ref) — a forcing state of its
 [`ResolvedFields`](@ref GBGHomogeneousTurbulence.State.ResolvedFields) — held on a small grid of its own
 over the same box, large enough to carry the band and no larger, so the whole forcing costs a few
 kilobytes and runs no transform at the resolution of the run. A checkpoint of the state therefore
@@ -1241,8 +1241,8 @@ end
 A [`StochasticOU`](@ref) forcing's evolving state holds two things: the force itself, as a field in
 spectral representation on the forcing's companion grid, and the number of increments drawn so far.
 It is created by [`initial_forcing_state`](@ref), advanced in place every step by
-[`prepare_forcing!`](@ref), and kept by a run as the `modeled` entry of
-[`ResolvedFields`](@ref GBGHomogeneousTurbulence.State.ResolvedFields) for the forced field. There is no
+[`prepare_forcing!`](@ref), and kept by a run as the forced field's forcing state in
+[`ResolvedFields`](@ref GBGHomogeneousTurbulence.State.ResolvedFields). There is no
 reason to build one by hand.
 
 Holding the force as an ordinary field is what keeps the rest simple. The draw is made real-valued and
@@ -1388,8 +1388,8 @@ end
 # A `ResolvedFields` built by hand without the forcing's state would hand `nothing` here, and the generic
 # do-nothing method would then leave the force at zero for the whole run — refused instead.
 prepare_forcing!(::StochasticOU, ::Nothing, field, domain::FixedDomain, dt::Real) =
-  throw(ArgumentError("a StochasticOU was prepared with no forcing state: this field's `modeled` " *
-                      "entry in the `ResolvedFields` is `nothing`. Start one with " *
+  throw(ArgumentError("a StochasticOU was prepared with no forcing state: this field's forcing " *
+                      "state in the `ResolvedFields` is `nothing`. Start one with " *
                       "`initial_forcing_state(forcing, field, domain)` and pass it in the " *
                       "`ResolvedFields`, or let `Simulation` build them."))
 

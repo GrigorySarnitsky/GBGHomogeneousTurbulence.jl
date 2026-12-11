@@ -110,10 +110,10 @@ deposited_cache(sim) = (deposit_all!(sim); sim.cache)
     @alloc_below bound() add_forcing_source!(GENERATOR.conditions.velocity_forcing, nothing, N̂_VECTOR,
                                              STATE.velocity_spectral, DOMAIN, 0.05)
     @alloc_below bound() add_forcing_source!(CONTROLLER, nothing, N̂_VECTOR, STATE.velocity_spectral, DOMAIN, 0.05)
-    @alloc_below bound() add_forcing_source!(GENERATOR.conditions.scalar_forcing, STATE.modeled.scalar_forcing,
+    @alloc_below bound() add_forcing_source!(GENERATOR.conditions.scalar_forcing, STATE.scalar_forcing_state,
                                              N̂_SCALAR, STATE.scalar_spectral, DOMAIN, 0.05)
     @alloc_below bound(transforms = 2) prepare_forcing!(GENERATOR.conditions.scalar_forcing,
-                                                       STATE.modeled.scalar_forcing, STATE.scalar_spectral,
+                                                       STATE.scalar_forcing_state, STATE.scalar_spectral,
                                                        DOMAIN, 1e-3)
     @alloc_below bound() project_forcing!(RESCALING, STATE.velocity_spectral, DOMAIN)
   end

@@ -52,7 +52,7 @@ prepare_forcing!(f::SharedCounter, forcing_state, field, domain, dt::Real) = (f.
   for _ in 1:3
     advance!(sim)
   end
-  v, s = sim.state.modeled.velocity_forcing, sim.state.modeled.scalar_forcing
+  v, s = sim.state.velocity_forcing_state, sim.state.scalar_forcing_state
   @test v !== s && v.draws == 4 && s.draws == 4
   @test GBGHomogeneousTurbulence.SimulationRun.field_data(s.process) !=
         GBGHomogeneousTurbulence.SimulationRun.field_data(v.process)[:, :, :, 1]

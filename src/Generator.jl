@@ -365,12 +365,12 @@ Returns `generator`.
 """
 function prepare!(generator::ResolvedGenerator, state, domain::FixedDomain, dt::Real)
   generator.displaced_velocity_source = nothing     # a new step opens with the displaced scratch stale
-  generator.velocity_forcing_state = state.modeled.velocity_forcing
-  generator.scalar_forcing_state = state.modeled.scalar_forcing
+  generator.velocity_forcing_state = state.velocity_forcing_state
+  generator.scalar_forcing_state = state.scalar_forcing_state
   conditions = generator.conditions
-  prepare_forcing!(conditions.velocity_forcing, state.modeled.velocity_forcing, state.velocity_spectral, domain, dt)
+  prepare_forcing!(conditions.velocity_forcing, state.velocity_forcing_state, state.velocity_spectral, domain, dt)
   state.scalar_spectral === nothing ||
-    prepare_forcing!(conditions.scalar_forcing, state.modeled.scalar_forcing, state.scalar_spectral, domain, dt)
+    prepare_forcing!(conditions.scalar_forcing, state.scalar_forcing_state, state.scalar_spectral, domain, dt)
   return generator
 end
 

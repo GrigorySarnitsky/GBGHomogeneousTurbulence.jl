@@ -64,9 +64,9 @@ struct _Holder; a::Array{Float64, 3}; end
 function ledger(domain, scheme, scalar::Bool, velocity_forcing, scalar_forcing, tracers::Bool)
   conditions = FlowConditions(; viscosity = 0.1, schmidt = 1.0, velocity_forcing, scalar_forcing)
   fields = ResolvedFields(domain; scalar)
-  modeled = (velocity_forcing = initial_forcing_state(velocity_forcing, fields.velocity_spectral, domain),
-             scalar_forcing = scalar ? initial_forcing_state(scalar_forcing, fields.scalar_spectral, domain) : nothing)
-  state = ResolvedFields(fields.velocity_spectral, fields.scalar_spectral, modeled)
+  state = ResolvedFields(fields.velocity_spectral, fields.scalar_spectral,
+                         initial_forcing_state(velocity_forcing, fields.velocity_spectral, domain),
+                         scalar ? initial_forcing_state(scalar_forcing, fields.scalar_spectral, domain) : nothing)
   owners = Any[state, ObservablesCache(domain; scalar), ResolvedGenerator(domain, conditions; scalar),
                allocate_buffers(scheme, domain; scalar)]
   if tracers
@@ -666,7 +666,7 @@ end   # claims from the one register (audit_ops.jl)
     @test isempty(intersect((:copy, :field), fieldnames(SB)))
     # The OU holds no evolving state and no noise field (decision 90): its process is in the record.
     @test isempty(intersect((:state, :noise_physical, :noise_spectral), fieldnames(StochasticOU)))
-    @test :modeled in fieldnames(ResolvedFields)
+    @test :velocity_forcing_state in fieldnames(ResolvedFields)
   end
 
   @testset "the stochastic forcing's storage is set by its band, not by the grid" begin

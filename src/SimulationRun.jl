@@ -434,8 +434,8 @@ The run group, `kwargs...` in both signatures
   apply to it:
     - it must live on the domain's grid and storage backend, agree with `scalar`, and hold the
       spectrum of a real field; an `ArgumentError` refuses a violation or a mismatched forcing entry;
-    - a forcing state it carries in its `modeled` entry, as a `StochasticOU` checkpoint does,
-      continues where it left off, while a forcing whose entry is empty starts a fresh one;
+    - a forcing state it carries, as a `StochasticOU` checkpoint does,
+      continues where it left off, while a forcing whose state is absent starts a fresh one;
     - with a derived ``\\nu``, the constructor measures the adopted state's kinetic energy and warns
       when it is far from the ``k`` of the run's stationary state. Adopting a state is also how a run
       starts from an energy other than the one it will hold.
@@ -936,15 +936,13 @@ end
 # — the continuation a checkpoint exists for — and is refused by name when it does not, since a
 # process silently restarted or silently misapplied is a different run. The fields are never copied.
 function _with_forcing_states(state::ResolvedFields, conditions::FlowConditions, domain::FixedDomain)
-  velocity = _forcing_state(conditions.velocity_forcing, state.modeled.velocity_forcing,
+  velocity = _forcing_state(conditions.velocity_forcing, state.velocity_forcing_state,
                             state.velocity_spectral, domain, "velocity_forcing")
-  scalar = state.scalar_spectral === nothing ? state.modeled.scalar_forcing :
-           _forcing_state(conditions.scalar_forcing, state.modeled.scalar_forcing,
+  scalar = state.scalar_spectral === nothing ? state.scalar_forcing_state :
+           _forcing_state(conditions.scalar_forcing, state.scalar_forcing_state,
                           state.scalar_spectral, domain, "scalar_forcing")
-  modeled = (velocity_forcing = velocity, scalar_forcing = scalar)
-  modeled.velocity_forcing === state.modeled.velocity_forcing &&
-    modeled.scalar_forcing === state.modeled.scalar_forcing && return state
-  return ResolvedFields(state.velocity_spectral, state.scalar_spectral, modeled)
+  velocity === state.velocity_forcing_state && scalar === state.scalar_forcing_state && return state
+  return ResolvedFields(state.velocity_spectral, state.scalar_spectral, velocity, scalar)
 end
 
 function _forcing_state(forcing, carried, field, domain, name)
