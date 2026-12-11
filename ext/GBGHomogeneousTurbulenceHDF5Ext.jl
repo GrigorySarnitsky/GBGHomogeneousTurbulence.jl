@@ -390,7 +390,8 @@ function read_forcing(parent::HDF5.H5DataStore, name::AbstractString, domain::Fi
                              lowest_shell = lo, highest_shell = hi)
   elseif tag == "GBGHomogeneousTurbulence.VarianceController"
     # A derived settling time is reconstructed by re-deriving (turnover_time = nothing): the
-    # default is a pure function of the stored target and the box side, so the value is
+    # default is a pure function of the stored target, the stored upper shell of the band (through
+    # the model's k̃) and the box side, so the value is
     # bit-identical — and the provenance survives the round-trip, which the scalar-binding guard
     # of decision 77 reads. A file written before the flag existed reads as explicit, exactly
     # what such a file restored to.
