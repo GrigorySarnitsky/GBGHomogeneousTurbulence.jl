@@ -701,14 +701,15 @@ end
     before = (cache.fields_epoch, cache.particles_epoch)
     @test_throws ArgumentError deposit!(cache, tracers, NaN)
     @test (cache.fields_epoch, cache.particles_epoch) == before
-    # …and the pairing is made once. A trail of one slot is empty again after a sample fails to be
-    # written, which must not let fields stepped alone since then pass as the start of tracking.
+    # …and a sample refused because the fields took a step the tracers did not follow is refused
+    # before it is written: the trail keeps its one sample, from t = 0, and the next try is refused too.
     deposit!(cache, tracers, 0.0)
     deposit_prescribed_velocity!(u -> uniform!(u, 0), cache)
     advect!(AB(1), tracers, domain, cache, 0.01)
     deposit_prescribed_velocity!(u -> (field_data(u) .= 0.2; u), cache)             # a second field step
     @test_throws ErrorException deposit!(cache, tracers, 0.01)
-    @test isempty(cache.velocity_at_particles_trail) || length(cache.velocity_at_particles_trail) == 1
+    @test length(cache.velocity_at_particles_trail) == 1
+    @test cache.velocity_at_particles_trail[0].time == 0.0
     @test_throws ErrorException deposit!(cache, tracers, 0.02)                      # still refused
   end
 

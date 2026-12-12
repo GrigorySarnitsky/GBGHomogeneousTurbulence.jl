@@ -183,8 +183,7 @@ at `docs/src/notation.md` is the reader's copy of the notation.
 `ARCHITECTURE.md`.
 
 **Citations.** A citation of a named method may open the identity sentence ("the smooth spectral
-filter of Hou & Li (2007) …"). A link target percent-encodes `()` and `<>`. Every `§References` entry
-in `ARCHITECTURE.md` has a citing docstring.
+filter of Hou & Li (2007) …"). A link target percent-encodes `()` and `<>`.
 
 **Type docstrings.** Name the plain positional constructor only where a reader might reasonably call
 it — a small parameter record (`HouLi`, `FlowConditions`). Omit it for a type whose positional form
