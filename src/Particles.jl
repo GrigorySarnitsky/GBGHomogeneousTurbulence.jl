@@ -81,7 +81,7 @@ readouts such as acceleration statistics. Each takes its stencil width in grid p
 
 # Examples
 
-A run carries tracers when `Simulation` is given a count;
+A run carries tracers when [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) is given a count;
 [`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) then advances them with the
 fields and records the Lagrangian velocity each iteration, so both reads below are current between
 iterations:
