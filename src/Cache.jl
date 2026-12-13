@@ -10,33 +10,31 @@
 """
     Cache
 
-The observables cache — where the iteration leaves the observables it produces, so that the run's
-own components, and the caller between iterations, read them instead of computing them again. Each value is *deposited*, written together with its
-*epoch*: the version of the state it was computed from, a number raised by one with each step and
-each tracer push.
+The observables cache is where the iteration leaves the observables it produces, so that the run's
+own components, and the caller between iterations, read them instead of computing them again.
 
-The cache's operations:
-- [`ObservablesCache`](@ref) — the cache itself: the slots, their epochs, and the two counters.
-- [`velocity_physical`](@ref), [`vorticity_physical`](@ref), [`scalar_physical`](@ref) — the checked
+Each value sits in a *slot* and is *deposited*, written at the iteration's end together with its *epoch*,
+the version of the state it was computed from. The cache counts that version twice: the fields
+counter rises by one with each step, and the particles counter with each advance of the tracers. A
+slot's epoch is the value of the counter its observable depends on, and the slot is readable exactly
+while the two are equal, so a read can be refused rather than served stale.
+
+The cache provides these operations:
+- [`ObservablesCache`](@ref) is the cache itself, holding the slots, their epochs, and the two counters.
+- [`velocity_physical`](@ref), [`vorticity_physical`](@ref), [`scalar_physical`](@ref) are the checked
   reads of the cached fields (the velocity, vorticity, and scalar in physical representation).
-- [`max_speed`](@ref GBGHomogeneousTurbulence.Observables.max_speed) — the cached largest flow speed,
-  the number the timestep choice reads (one generic with the field reduction in `Observables`, whose
-  docstring is the home).
-- [`velocity_at_particles_trail`](@ref) — the checked read of the velocity sampled along each
-  trajectory: its last few samples, with their times.
+- [`max_speed`](@ref GBGHomogeneousTurbulence.Observables.max_speed) reads the cached largest flow
+  speed, the number the timestep choice reads; the same function measures it on the field, and is
+  documented with `Observables`.
+- [`velocity_at_particles_trail`](@ref) is the checked read of the velocity sampled along each
+  trajectory, its last few samples with their times.
 
 The field slots are filled by [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!), which
-`Propagator` owns rather than this module because it needs the scheme's scratch to recover the
-fields. Each slot carries both the value and the epoch that value belongs to, so a read can be refused
-rather than served stale.
-
-The solver's side of the contract is that `deposit!` fills every field-derived slot at the
-iteration's end (the trail of the velocity at the particles receives its new sample from the same
-generic's particle form, after the tracers advance) and sets
-its epoch. A caller reads through the accessors.
-
-The cache keeps one epoch counter per dynamical factor — the resolved fields, the tracer positions —
-and a slot is readable exactly when its own epoch equals the counter it depends on.
+`Propagator` owns rather than this module because it needs the time-integration scheme's working
+arrays to recover the fields. The solver's side of the contract is that `deposit!` fills every
+field-derived slot at the iteration's end and sets its epoch; the trail of the velocity at the
+particles receives its new sample from the particle method of `deposit!`, after the tracers advance.
+A caller reads through the accessors.
 """
 module Cache
 
@@ -61,7 +59,7 @@ const SCRATCH = -1
     ObservablesCache(domain; scalar = false, tracers = nothing,
                      particle_integration_scheme = nothing)
 
-The observables cache of a run — the storage where each iteration deposits, at its end, the
+The observables cache of a run is the storage where each iteration deposits, at its end, the
 observables its own schedule produces: the velocity ``\\boldsymbol{u}`` and vorticity
 ``\\boldsymbol{\\omega}`` in physical representation, the scalar ``\\varphi`` in physical
 representation when the run carries one, the fastest flow speed on the grid (the
@@ -74,7 +72,7 @@ The contents are automatic, derived from the configuration: the cache holds
 exactly what the iteration computes, materializes, and leaves alive at its end, and nothing more.
 The cache allocates and owns every slot, the velocity at the particles included — that sample is an
 observable of the flow, not particle state (a tracer has no velocity of its own), so its storage
-lives here and the tracer push writes into it exactly as the step writes into the field slots.
+lives here and the tracer advance writes into it exactly as the step writes into the field slots.
 
 Build it on a [`FixedDomain`](@ref) `domain`. [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) builds, wires,
 and seeds one for you.
@@ -126,8 +124,8 @@ depends on.
 - `fields_epoch` — the resolved fields' counter, advanced by every completed step. A field-derived
   slot is readable exactly when its epoch equals this.
 
-- `particles_epoch` — the tracer positions' counter, advanced by every
-  [`advect!`](@ref GBGHomogeneousTurbulence.ParticlePropagator.advect!) push.
+- `particles_epoch` — the tracer positions' counter, advanced by every tracer advance,
+  [`advect!`](@ref GBGHomogeneousTurbulence.ParticlePropagator.advect!).
 """
 mutable struct ObservablesCache{PV, PS, TR, T <: AbstractFloat}
   const velocity_physical::PV
@@ -193,8 +191,8 @@ end
 """
     velocity_physical(cache)
 
-The velocity ``\\boldsymbol{u}`` in physical representation at the current epoch — the checked
-read of the [`ObservablesCache`](@ref) `cache`'s velocity slot. Returns the deposited field when its
+It returns the velocity ``\\boldsymbol{u}`` in physical representation at the current epoch, the
+checked read of the [`ObservablesCache`](@ref) `cache`'s velocity slot: the deposited field when its
 epoch is current, and throws otherwise (the slot is mid-iteration scratch, stale, or was never
 deposited): the throw is an `ErrorException` naming the slot and which of the three states it is in,
 and nothing is ever recomputed on a read. Treat the returned field as read-only — it is the
@@ -209,10 +207,10 @@ end
 """
     vorticity_physical(cache)
 
-The vorticity in physical representation
-at the current epoch — the checked read of the [`ObservablesCache`](@ref) `cache`'s vorticity
-slot, with exactly [`velocity_physical`](@ref)'s contract (the deposited field or a throw; never a
-recomputation; read-only). The deposited value is produced by
+It returns the vorticity in physical representation at the current epoch, the checked read of the
+[`ObservablesCache`](@ref) `cache`'s vorticity slot, with exactly
+[`velocity_physical`](@ref)'s contract (the deposited field or a throw; never a recomputation;
+read-only). The deposited value is produced by
 [`vorticity_physical!`](@ref GBGHomogeneousTurbulence.Observables.vorticity_physical!) — measure with
 that function, read with this one.
 """
@@ -225,8 +223,8 @@ end
 """
     scalar_physical(cache)
 
-The scalar ``\\varphi`` in physical representation at the current epoch — the checked read of the
-[`ObservablesCache`](@ref) `cache`'s scalar slot, on [`velocity_physical`](@ref)'s terms (the
+It returns the scalar ``\\varphi`` in physical representation at the current epoch, the checked
+read of the [`ObservablesCache`](@ref) `cache`'s scalar slot, on [`velocity_physical`](@ref)'s terms (the
 deposited field or a throw; never a recomputation; read-only) plus one of its own: it throws an
 `ArgumentError` when the run carries no scalar, so there is no slot to read.
 """
@@ -249,16 +247,17 @@ end
 """
     velocity_at_particles_trail(cache)
 
-The flow velocity at the tracer positions ``\\boldsymbol{X}``,
-``\\boldsymbol{u}(t, \\boldsymbol{X}(t))`` — the genuine Lagrangian velocity, the input to the
-caller's statistics — as the [`ParticleTrail`](@ref GBGHomogeneousTurbulence.Particles.ParticleTrail)
-of its last few samples. `trail[0].value` is the velocity at the current time ``t_n``, one vector
+It returns the flow velocity at the tracer positions ``\\boldsymbol{X}``,
+``\\boldsymbol{u}(t, \\boldsymbol{X}(t))``, which is the genuine Lagrangian velocity and the input
+to the caller's statistics, as a
+[`ParticleTrail`](@ref GBGHomogeneousTurbulence.Particles.ParticleTrail) of its last few samples.
+For `trail = velocity_at_particles_trail(cache)`, `trail[0].value` is the velocity at the current time ``t_n``, one vector
 per tracer, and `trail[0].time` is that time; `trail[-1]` is the sample one iteration back. How
 many samples the trail keeps is fixed by the run's particle integration scheme, whose docstring
 states it. Treat every value as read-only — it is the cache's own storage, and the tracer advance
 writes into it mid-iteration.
 
-This is the checked read of the [`ObservablesCache`](@ref) `cache`: it serves the deposited
+It is the checked read of the [`ObservablesCache`](@ref) `cache`: it serves the deposited
 samples or throws an `ErrorException`, like every cached read. The samples belong to the
 particles' time, so they are current exactly while the positions have not moved since the newest
 was taken. Throws an `ArgumentError` when the run advects no tracers.

@@ -49,7 +49,7 @@ export Tracers, ParticleTraversal, rebuild_traversal!, interpolate_at_particles!
             rng = default_rng())
     Tracers(domain; positions, interpolation_scheme, unwrapped = false)
 
-A set of Lagrangian tracers, built on `domain`'s backend and element type.
+Build a set of Lagrangian tracers on `domain`'s backend and element type.
 
 Give exactly one of the two. The `number_of_particles` form seeds that many tracers uniformly
 at random in the periodic box. The `positions` form supplies the tracer positions as a [`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl/)
@@ -91,9 +91,9 @@ sim = Simulation(grid_points_per_axis = 64, scalar = PassiveScalar(),
                  particles = ParticleTracking(number_of_particles = 4096))
 advance!(sim)
 
-# the (M, 3) positions, via GBGPeriodicFields
+# positions, one row per tracer
 X = point_positions(sim.tracers.positions)
-# u(tₙ, X(tₙ)), the Lagrangian velocity — throws if stale
+# the newest velocity sample at each tracer; throws once they move
 v = velocity_at_particles_trail(sim.cache)[0].value
 
 out = new_scalar_point_values(sim.tracers)  # allocate once, then reuse every iteration
@@ -110,15 +110,16 @@ tracers = Tracers(domain; positions = PointSet([0.1 0.2 0.3; 1.0 1.0 1.0]),
 sim = Simulation(domain; particles = ParticleTracking(tracers))
 ```
 
-Read the particle state straight off the struct's own fields — the positions are
+Read the particle state straight off the struct's fields — the positions are
 [`PointSet`](@extref GBGPeriodicFields GBGPeriodicFields.Points.PointSet)s, and raw arrays and
 counts come from `GBGPeriodicFields`'
 [`point_positions`](@extref GBGPeriodicFields GBGPeriodicFields.Points.point_positions) and
 [`npoints`](@extref GBGPeriodicFields GBGPeriodicFields.Points.npoints), never from accessors of
 this package. Passing `unwrapped = true` additionally tracks the winding-preserving
 unwrapped positions `unwrapped_positions` serves — the wrapped positions stay the dynamical
-state either way. The velocities are a *deposited observable*, not tracer state: the particle form
-of [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) writes them into the run's observables cache at the end of each iteration, and
+state either way. The velocities at the tracers are not tracer state: the particle form
+of [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) writes them into the run's
+[observables cache](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache) at the end of each iteration, and
 [`velocity_at_particles_trail`](@ref GBGHomogeneousTurbulence.Cache.velocity_at_particles_trail) reads them there.
 
 # Fields
@@ -128,8 +129,8 @@ of [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) writes them i
   serves its `(M, 3)` matrix view, with ``M`` the tracer count.
 - `interpolation_scheme` — the scheme used to evaluate a field at the tracer positions.
 - `unwrapped_positions` — the opt-in unwrapped positions (`unwrapped = true`) as a `PointSet`, advanced
-  by every push with the same displacement terms but never reduced to the box; `nothing` when
-  untracked. Read it through `unwrapped_positions`.
+  at every particle step by the same displacement as `positions`, never reduced to the box; `nothing`
+  when untracked. Read it through `unwrapped_positions`.
 """
 struct Tracers{PSX, S, UP}
   positions::PSX      # PointSet — the (always wrapped) dynamical state; the ONE storage
@@ -179,10 +180,10 @@ end
 """
     ParticleTraversal(domain, tracers; automatic = true)
 
-The memory-locality order in which a field is gathered at the tracers — a
+Build the memory-locality order in which a field is gathered at the tracers: a
 [`PointTraversalOrder`](@extref GBGPeriodicFields GBGPeriodicFields.Interpolation.PointTraversalOrder)
-over the tracer set `tracers` on the grid of `domain` (a [`FixedDomain`](@ref)), together with the
-scratch that lets it be rebuilt in place. Tracers seeded at random, or mixed by the flow, visit the
+over the tracer set `tracers` on the grid of `domain` (a [`FixedDomain`](@ref)), with the scratch
+that lets it be rebuilt in place. Tracers seeded at random, or mixed by the flow, visit the
 grid in no order at all, so each interpolation stencil is a cache miss; visiting them
 tile-by-tile turns the gather into a sweep, and `GBGPeriodicFields`' `interpolate!` accepts such an
 order through its `traversal` keyword. The order only reorders the visits — it changes no value,
@@ -296,14 +297,14 @@ end
 """
     unwrapped_positions(tracers)
 
-The *unwrapped* positions of the tracer set `tracers`, as a
+Return the *unwrapped* positions of the tracer set `tracers`, as a
 [`PointSet`](@extref GBGPeriodicFields GBGPeriodicFields.Points.PointSet) — the trajectory with its
 winding kept, each coordinate the literal sum of every displacement since seeding, never reduced to
 the periodic box. These are the positions a mean-square-displacement or dispersion diagnostic
 needs: those are functions of the displacement ``\\boldsymbol{X}(t) - \\boldsymbol{X}(0)``, with
 ``\\boldsymbol{X}`` a tracer's position, which box-wrapped
 positions cannot supply across a crossing. Accumulating such statistics over them — on the raw
-`(M, 3)` array `GBGPeriodicFields`'
+per-tracer array `GBGPeriodicFields`'
 [`point_positions`](@extref GBGPeriodicFields GBGPeriodicFields.Points.point_positions) extracts —
 is the caller's analysis.
 
@@ -327,8 +328,8 @@ end
     new_vector_point_values(tracers)
 
 Allocate a [`VectorPointValues`](@extref GBGPeriodicFields GBGPeriodicFields.Points.VectorPointValues) of
-shape `(M, 3)` matching the tracer set `tracers`, for use as the `out` of
-[`interpolate_at_particles!`](@ref) when sampling the velocity at the particle positions.
+shape `(M, 3)`, with `M` the number of tracers in `tracers`, as the `out` of
+[`interpolate_at_particles!`](@ref) when sampling the velocity at the tracers.
 """
 new_vector_point_values(tracers::Tracers) = VectorPointValues(similar(point_positions(tracers.positions)))
 
@@ -354,8 +355,8 @@ new_scalar_point_values(tracers::Tracers) =
 """
     ParticleTrail(allocator, tracers, capacity)
 
-The last few samples of one quantity at the particles, each kept with the simulation time it was
-taken at — the record a time derivative along the trajectories is computed from
+Build a trail of the last few samples of one quantity at the particles, each kept with its
+simulation time: the record a time derivative along the trajectories is computed from
 ([`time_derivative!`](@ref)). A *sample* is the quantity's value at every particle together with its
 time. The trail keeps at most `capacity` of them, and adding one to a full trail drops the oldest:
 it serves derivatives, and a long history is the caller's to keep, more sparsely.
@@ -579,15 +580,17 @@ const _TERMS_PER_PASS = 8
 """
     time_derivative!(out, trail; order = 1) -> out
 
-The time derivative of the quantity a [`ParticleTrail`](@ref) holds, at the time of its newest
+Differentiate in time the quantity a [`ParticleTrail`](@ref) holds, at the time of its newest
 sample: writing ``f(t)`` for the quantity at one particle along its trajectory, ``\\mathrm{d}^{m}f/\\mathrm{d}t^{m}``
 at ``t_n``, with ``m`` the order. For the run's velocity trail and ``m = 1`` this is the Lagrangian
 acceleration.
 
-It is the derivative of the polynomial through all the samples present, taken at their actual
-times. With ``d`` samples spaced ``\\Delta t`` apart the error is of order ``\\Delta t^{d - m}``
-for a quantity smooth in time; where particles cross cell faces, the interpolation scheme can
-lower it.
+Use this in-place form when `out` is already allocated; the allocating [`time_derivative`](@ref)
+returns a fresh result instead.
+
+It differentiates the polynomial through the samples present, at their actual times. With ``d``
+samples spaced ``\\Delta t`` apart the error is of order ``\\Delta t^{d - m}`` for a quantity
+smooth in time; where particles cross cell faces, the interpolation scheme can lower it.
 
 # Arguments
 - `out` — the point-values object written, of the same kind as the trail's values and not one of them.
@@ -595,8 +598,8 @@ lower it.
   the call is an `ArgumentError`.
 - `order = 1` — the order ``m`` of the derivative; `0` copies the newest value.
 
-The weights come from the samples' times by the recursion of Fornberg (1988), on the host, and one
-pass over the particles combines the values without allocating at their scale.
+The weights come from the samples' times by the recursion of Fornberg (1988); nothing is allocated
+at the particles' scale.
 
 # References
 - Fornberg, B. (1988). [*Generation of finite difference formulas on arbitrarily spaced grids*](https://doi.org/10.1090/S0025-5718-1988-0935077-0). *Math. Comp.* 51(184), 699–706.
@@ -640,8 +643,8 @@ end
 """
     time_derivative(trail; order = 1)
 
-The time derivative of the quantity a [`ParticleTrail`](@ref) holds, at the time of its newest
-sample, in a newly allocated point-values object: the allocating form of
+Differentiate in time the quantity a [`ParticleTrail`](@ref) holds, at the time of its newest
+sample, into a newly allocated point-values object: the allocating form of
 [`time_derivative!`](@ref), whose docstring states what is computed and how accurately.
 
 # Arguments

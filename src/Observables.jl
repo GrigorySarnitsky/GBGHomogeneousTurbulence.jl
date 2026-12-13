@@ -8,21 +8,21 @@
 """
     Observables
 
-The measured functions of the flow state:
+This module measures functions of the flow state, the velocity and scalar fields a run advances:
 - [`kinetic_energy`](@ref), [`scalar_variance`](@ref) — the turbulent kinetic energy and the scalar
   variance.
 - [`dissipation`](@ref), [`scalar_dissipation`](@ref) — their dissipation rates.
 - [`kinetic_energy_and_dissipation`](@ref), [`scalar_variance_and_dissipation`](@ref) — each pair
-  in one fused traversal.
+  from one pass over the field.
 - [`kinetic_energy_and_dissipation_below_scale`](@ref) — the kinetic energy and dissipation held in
   scales below each box side ``l`` the grid offers.
 - [`derivative_skewness`](@ref) — the velocity-derivative skewness, the classical marker of a
   developed cascade.
-- [`max_speed`](@ref) — the fastest flow speed on the grid, which sets the advective-CFL step (one
-  generic: the reduction lives here; its [`Cache`](@ref GBGHomogeneousTurbulence.Cache) method reads
-  the value stored at each iteration's end).
+- [`max_speed`](@ref) — the fastest flow speed on the grid, which sets the advective-CFL step (its
+  [`Cache`](@ref GBGHomogeneousTurbulence.Cache) method reads the value stored at the end of every
+  time step).
 - [`vorticity_physical!`](@ref) — the vorticity recovered in physical representation from the
-  state's spectral representation, the one field-valued observable
+  velocity's spectral representation, the one field-valued observable
   (its cached read, [`vorticity_physical`](@ref GBGHomogeneousTurbulence.Cache.vorticity_physical),
   lives in `Cache`).
 - [`energy_spectrum`](@ref), [`integral_length`](@ref) — the measured energy spectrum and the integral
@@ -31,7 +31,7 @@ The measured functions of the flow state:
   [`kolmogorov_length`](@ref), [`kolmogorov_time`](@ref), [`kolmogorov_velocity`](@ref) — the
   Reynolds numbers and the Taylor and Kolmogorov scales from measured scalars, not a field.
 
-All but those six are functions of the state: most reduce a field to a scalar, the energy spectrum reduces to
+All but those six are functions of the flow state: most reduce a field to a scalar, the energy spectrum reduces to
 the spectral density sampled on the wavenumber shells, and the vorticity recovery alone produces a
 field. Each returns
 the field's own real element type, not a fixed `Float64`, so a `Float32` run measures in
@@ -61,16 +61,17 @@ export kinetic_energy, dissipation, kinetic_energy_and_dissipation,
     kinetic_energy(u)
     kinetic_energy(û)
 
-The turbulent kinetic energy
+The function measures the turbulent kinetic energy
 ``\\texttt{kinetic\\_energy} \\equiv k = \\tfrac{1}{2}\\langle\\lvert\\boldsymbol{u}\\rvert^{2}\\rangle``
-of the velocity field ``\\boldsymbol{u}`` (the `u` argument). Computed as
+of the velocity field ``\\boldsymbol{u}`` (the `u` argument) as
 ``\\tfrac{1}{2}\\langle\\boldsymbol{u},\\boldsymbol{u}\\rangle`` with the normalized inner product,
-so by Parseval's theorem it accepts the velocity in either representation — the physical field
+so by Parseval's theorem it accepts the velocity in either representation — the field
 ``\\boldsymbol{u}`` or its spectral coefficients ``\\hat{\\boldsymbol{u}}`` — to the same value. On
-`VectorPointValues` it averages over the points.
+[`VectorPointValues`](@extref GBGPeriodicFields GBGPeriodicFields.Points.VectorPointValues), the
+velocity at a set of points such as the tracked particles, it averages over them.
 
 Like every quadratic reduction here, it
-needs no dealiasing of its own: the sum over spectral coefficients is exact, and the equivalent
+needs no dealiasing: the sum over spectral coefficients is exact, and the equivalent
 physical-space mean is alias-free too, because a quadratic's zero mode folds in nothing
 when ``2\\kappa_{\\max}^{\\mathrm{ret}} < N`` in units of the fundamental ``2\\pi/L`` (``N`` points per side ``L``,
 retained-band edge ``\\kappa_{\\max}^{\\mathrm{ret}}``) — satisfied by the ``2/3``
@@ -88,7 +89,8 @@ kinetic_energy(u) = inner(u, u) / 2
     dissipation(ω, viscosity)
     dissipation(û, domain, viscosity)
 
-The mean kinetic-energy dissipation rate of a homogeneous flow — a single number, not a field:
+The function measures the mean kinetic-energy dissipation rate of a homogeneous flow, a single
+number rather than a field:
 
 ```math
 \\varepsilon = \\nu \\langle\\lvert\\boldsymbol{\\omega}\\rvert^{2}\\rangle = 2\\nu\\langle S_{ij}S_{ij}\\rangle,
@@ -148,12 +150,12 @@ dissipation(û, domain::FixedDomain, viscosity::Real) =
     kinetic_energy_and_dissipation(û, domain, viscosity)
 
 Measure the turbulent kinetic energy ``k`` and the viscous dissipation rate ``\\varepsilon``
-together, from one fused traversal of the velocity in spectral representation.
+together, from one pass over the velocity's spectral coefficients.
 
 The two values are [`kinetic_energy(û)`](@ref GBGHomogeneousTurbulence.Observables.kinetic_energy) and [`dissipation(û, domain,
 viscosity)`](@ref GBGHomogeneousTurbulence.Observables.dissipation) — each formula at its own home; the dissipation is bitwise identical to its single
 call, the kinetic energy equal to within summation-order roundoff (a few ulp: the single reduces
-on a threaded tree, the fused pass serially) — but the pair costs one read of the coefficients and
+on a threaded tree, the pair serially) — but the pair costs one read of the coefficients and
 one blocking device-to-host readback instead of two. Reach for it wherever both are
 wanted at the same state, as for the eddy-turnover time ``k/\\varepsilon``.
 
@@ -176,7 +178,7 @@ end
 """
     kinetic_energy_and_dissipation_below_scale(û, domain, viscosity)
 
-The kinetic energy and the dissipation rate held in scales below a box side ``l``, for every side
+The function measures the kinetic energy and the dissipation rate held in scales below a box side ``l``, for every side
 ``l = nL/N`` (``n = 1, \\dots, N``) of an ``N^{3}`` grid on a box of side ``L``.
 
 Cut from the flow a cubic box of side ``l``, remove the box's own mean velocity, and take the kinetic
@@ -241,7 +243,7 @@ in the field's own real element type: the sides ``l``, then ``k(l)`` and ``\\var
 
 !!! warning "An occasional diagnostic, not a per-step one"
     Each of the ``N`` sides is a weighted reduction over the ``N^{3}`` coefficients of `û`, so the
-    cost grows as ``N^{4}``. Measure it between iterations now and then, not after every one. In `Float32` the
+    cost grows as ``N^{4}``. Measure it between time steps now and then, not after every one. In `Float32` the
     subtraction above costs digits where ``k(l) \\ll k``, at the smallest sides of a field with little small-scale
     energy; measure in `Float64` where those sides matter.
 
@@ -266,15 +268,16 @@ end
     max_speed(u)
     max_speed(cache)
 
-The fastest flow speed on the grid, ``\\max_{\\boldsymbol{x}}\\lvert\\boldsymbol{u}(\\boldsymbol{x})\\rvert``,
-of the velocity field `u` in physical representation — the speed that sets the advective-CFL
-timestep. On `VectorPointValues` the maximum runs over the points instead.
+The function measures the fastest flow speed on the grid, ``\\max_{\\boldsymbol{x}}\\lvert\\boldsymbol{u}(\\boldsymbol{x})\\rvert``,
+of the velocity field `u` in physical representation, the speed that sets the advective-CFL
+timestep. On [`VectorPointValues`](@extref GBGPeriodicFields GBGPeriodicFields.Points.VectorPointValues),
+the velocity sampled at a set of points, the maximum runs over those points instead.
 The magnitude is formed one grid point at a time and consumed by the maximum immediately,
 so no magnitude field is materialized.
 
 The second form reads the number back from an
-[`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache), where each iteration writes
-it at its end — the same quantity, measured once per iteration and served without a reduction (or a device readback); it throws an `ErrorException` when that
+[`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache), where the run writes it
+at the end of every time step — the same quantity, measured once per step and served without a reduction (or a device readback); it throws an `ErrorException` when that
 value is not current, like every cached read.
 
 !!! note "A grid maximum, not a continuum supremum"
@@ -285,13 +288,13 @@ value is not current, like every cached read.
     itself a guarantee of accuracy.
 
 !!! note "Why this observable alone has a cached form"
-    The cache holds exactly what the iteration already computes and leaves alive at its end; its
-    contents follow from the run's fixed computation schedule. The maximum speed qualifies because the
-    run itself needs it: on the adaptive-CFL path the next timestep is chosen from it, so the
+    The cache holds exactly what a time step already computes and leaves alive at its end, a set
+    fixed when the cache is built. The maximum speed qualifies because the run itself needs it: when
+    the timestep adapts to the CFL condition, the next one is chosen from it, so the
     reduction happens whether or not anyone reads the value. Under a hand-fixed timestep ``\\Delta t`` nothing
-    consumes it and the pass is spent anyway — the schedule is fixed when the cache is built and does
-    not vary with how the run is driven. The observables [`kinetic_energy`](@ref) and [`dissipation`](@ref) have no cached form
-    because no part of the iteration leaves one alive at its end; caching either would mean adding a
+    consumes it and the pass is spent anyway, since that set does not vary with how the run is
+    driven. The observables [`kinetic_energy`](@ref) and [`dissipation`](@ref) have no cached form
+    because no part of a step leaves one alive at its end; caching either would mean adding a
     reduction the run does not otherwise perform, which is the one thing the cache may not do.
 """
 function max_speed end
@@ -309,7 +312,7 @@ max_speed(u) = sqrt(maximum(_speed_squared, u))
     vorticity_physical!(ω, û, domain, spectral_scratch)
 
 Compute the vorticity ``\\boldsymbol{\\omega} = \\nabla\\times\\boldsymbol{u}`` in physical
-representation into `ω` — the field-valued observable each iteration writes into the run's observables cache at its end. The
+representation into `ω` — the field-valued observable each time step writes into the run's observables cache at its end. The
 curl is formed as ``\\mathrm{i}\\boldsymbol{\\kappa}\\times\\hat{\\boldsymbol{u}}`` in spectral
 representation and transformed to physical.
 
@@ -322,7 +325,7 @@ representation and transformed to physical.
 
 Returns `ω`.
 
-The deposited value is read back with
+The stored value is read back with
 [`vorticity_physical`](@ref GBGHomogeneousTurbulence.Cache.vorticity_physical), which serves that
 cached value or throws — measure with this function, read with that one.
 """
@@ -337,10 +340,11 @@ end
     scalar_variance(φ)
     scalar_variance(φ̂)
 
-The scalar variance ``\\langle\\varphi^{2}\\rangle`` of the scalar field `φ` (for a mean-zero
-``\\varphi``). Computed as ``\\langle\\varphi,\\varphi\\rangle`` with the normalized inner product,
-so by Parseval's theorem it accepts `φ` in either representation; on `ScalarPointValues` the mean
-runs over the points.
+The function measures the scalar variance ``\\langle\\varphi^{2}\\rangle`` of the scalar field `φ`
+(for a mean-zero ``\\varphi``) as ``\\langle\\varphi,\\varphi\\rangle`` with the normalized inner product,
+so by Parseval's theorem it accepts `φ` in either representation. On
+[`ScalarPointValues`](@extref GBGPeriodicFields GBGPeriodicFields.Points.ScalarPointValues), the
+scalar at a set of points, the mean runs over them.
 """
 scalar_variance(φ) = inner(φ, φ)
 
@@ -348,7 +352,7 @@ scalar_variance(φ) = inner(φ, φ)
 """
     scalar_dissipation(φ̂, domain, diffusivity)
 
-The mean scalar-variance dissipation rate
+The function measures the mean scalar-variance dissipation rate
 ``\\varepsilon_\\varphi = 2\\varkappa \\langle\\lvert\\nabla\\varphi\\rvert^{2}\\rangle``.
 
 # Arguments
@@ -375,8 +379,8 @@ scalar_dissipation(φ̂, domain::FixedDomain, diffusivity::Real) =
     scalar_variance_and_dissipation(φ̂, domain, diffusivity)
 
 Measure the scalar variance ``\\langle\\varphi^{2}\\rangle`` and the scalar dissipation rate
-``\\varepsilon_\\varphi`` together, from one fused traversal of the scalar in spectral
-representation: the scalar twin of [`kinetic_energy_and_dissipation`](@ref).
+``\\varepsilon_\\varphi`` together, from one pass over the scalar's spectral
+coefficients: the scalar twin of [`kinetic_energy_and_dissipation`](@ref).
 
 The two values are [`scalar_variance(φ̂)`](@ref GBGHomogeneousTurbulence.Observables.scalar_variance)
 and [`scalar_dissipation(φ̂, domain, diffusivity)`](@ref GBGHomogeneousTurbulence.Observables.scalar_dissipation),
@@ -409,7 +413,7 @@ const _SKEWNESS_ISOTROPY_CONSTANT = (4 / 7) * sqrt(15 / 2)              # ≈ 1.
 """
     derivative_skewness(û, domain)
 
-The velocity-derivative skewness ``S``, written coordinate-free as the normalized third invariant of
+The function measures the velocity-derivative skewness ``S``, written coordinate-free as the normalized third invariant of
 the strain-rate tensor ``\\boldsymbol{S} = \\operatorname{sym}\\nabla\\boldsymbol{u}`` (the italic ``S``
 is the scalar skewness, the bold ``\\boldsymbol{S}`` the strain-rate tensor):
 
@@ -430,10 +434,9 @@ and ``\\langle\\boldsymbol{S}:\\boldsymbol{S}\\rangle = \\tfrac{15}{2}\\langle(\
 reported value is the familiar ``S \\approx -0.5`` of developed turbulence, but from a genuine tensor
 invariant rather than an axis-dependent gradient.
 
-From `û` in spectral representation, the strain is formed with `symmetric_gradient` and the
-wavenumber `multipliers` of the [`FixedDomain`](@ref) bundle `domain`, skipping the full velocity
-gradient, and carried to physical space through the domain's transform plans; `domain` also sizes
-this per-call tensor scratch. The mean ``\\langle\\det\\boldsymbol{S}\\rangle`` forms each determinant inside the
+The strain is formed from `û` directly in spectral representation, without the full velocity
+gradient, on the [`FixedDomain`](@ref) `domain`, which also sizes the strain tensor this call
+allocates in physical representation. The mean ``\\langle\\det\\boldsymbol{S}\\rangle`` forms each determinant inside the
 reduction, storing no determinant field, and a field with no strain returns zero.
 
 The denominator needs no physical field: for a solenoidal field
@@ -448,14 +451,15 @@ treat the skewness as an indicator, not an alias-controlled measurement.
 
 The skewness ``S`` is the classic marker of *developed* turbulence: a random-phase (Gaussian) field has ``S \\approx 0``
 (all odd invariants vanish), while fully developed isotropic turbulence has ``S \\approx -0.5`` (an
-empirical, weakly Reynolds-number-dependent value) — the enstrophy-production / vortex-stretching signature. Its plateau is the "real turbulence yet"
-gate of the warm-up detector.
+empirical, weakly Reynolds-number-dependent value) — the enstrophy-production / vortex-stretching signature. Its plateau can end
+[`warmup!`](@ref GBGHomogeneousTurbulence.SimulationRun.warmup!), the run's spin-up to a
+statistically stationary state.
 
 !!! note "This is the run's largest transient allocation"
     The rank-2 strain tensor is allocated per call rather than kept resident — an occasional
     diagnostic should not hold field-scale storage for a whole run — but while it lives it is the
     biggest single memory episode a default configuration reaches, larger than the resident working
-    set. The [`warmup!`](@ref GBGHomogeneousTurbulence.SimulationRun.warmup!) driver calls this on its
+    set. The `warmup!` driver calls this on its
     sampling interval when its skewness gate is on (`gate_skewness = true`; off by default), so a
     run near its memory ceiling should size for the diagnostic rather than for the steady state.
 
@@ -481,8 +485,8 @@ end
 """
     energy_spectrum(û, domain)
 
-The measured kinetic-energy spectral density ``E(\\kappa)`` of the velocity field `û` (in
-spectral representation): ``E(\\kappa)\\,\\mathrm{d}\\kappa`` is the turbulent kinetic energy
+The function measures the kinetic-energy spectral density ``E(\\kappa)`` of the velocity field `û`
+(in spectral representation), where ``E(\\kappa)\\,\\mathrm{d}\\kappa`` is the turbulent kinetic energy
 carried by wavenumber magnitudes in ``[\\kappa, \\kappa + \\mathrm{d}\\kappa]``, so
 ``k = \\int_0^\\infty E(\\kappa)\\,\\mathrm{d}\\kappa``. A model spectrum from the literature
 predicts the same density, so the two compare value for value. The `domain` (a
@@ -518,8 +522,8 @@ end
     integral_length(û, domain)
     integral_length(spectrum)
 
-The longitudinal integral length scale of the velocity field `û`, read from its spectral density
-``E(\\kappa)``,
+The function measures the longitudinal integral length scale of the velocity field `û` from its
+spectral density ``E(\\kappa)``,
 
 ```math
 L_{11} = \\frac{3\\pi}{4} \\frac{\\int_0^\\infty E(\\kappa)/\\kappa\\,\\mathrm{d}\\kappa}{\\int_0^\\infty E(\\kappa)\\,\\mathrm{d}\\kappa}.
@@ -528,7 +532,7 @@ L_{11} = \\frac{3\\pi}{4} \\frac{\\int_0^\\infty E(\\kappa)/\\kappa\\,\\mathrm{d
 The integral scale ``L_{11}`` is the large-eddy scale: the one flow parameter a model spectrum
 needs that the small scales do not fix.
 
-The first form measures the spectrum with [`energy_spectrum`](@ref), one traversal of the field,
+The first form measures the spectrum with [`energy_spectrum`](@ref), one pass over the field,
 and hands it to the second; the `domain` (a [`FixedDomain`](@ref)) supplies the wavenumber
 multipliers. The second form takes a `spectrum` already measured, the named tuple
 `energy_spectrum` returns, so a caller who wants both the spectrum and the scale traverses the
@@ -585,16 +589,16 @@ end
     reynolds_box(side_length, dissipation, viscosity)
 
 The function computes the box Reynolds number ``\\mathrm{Re}_{\\mathrm{box}}`` from three scalars: the Reynolds number
-of an eddy the size of the box, with the Kolmogorov velocity ``(\\varepsilon L)^{1/3}`` of that eddy and
-the box side ``L``,
+of an eddy the size of the box, with the inertial-range velocity ``(\\varepsilon L)^{1/3}`` of that eddy
+and the box side ``L``,
 
 ```math
 \\mathrm{Re}_{\\mathrm{box}} = \\frac{(\\varepsilon L)^{1/3} L}{\\nu} = \\frac{\\varepsilon^{1/3} L^{4/3}}{\\nu} = \\frac{1}{\\tilde{\\nu}},
 ```
 
 with ``\\tilde{\\nu}`` the viscosity in box units (length unit ``L``, velocity unit
-``(\\varepsilon L)^{1/3}``). Use it to place a run on the Reynolds axis the
-kinetic energy in box units ``\\tilde{k}`` is stated against; [`reynolds_taylor`](@ref) gives the
+``(\\varepsilon L)^{1/3}``). Use it as the Reynolds number on which the
+kinetic energy in box units ``\\tilde{k}`` depends; [`reynolds_taylor`](@ref) gives the
 Taylor-microscale Reynolds number of the same run. A run whose viscosity is set by
 ``\\kappa_{\\max}\\eta`` (``\\kappa_{\\max}`` the resolved-band edge) has ``\\mathrm{Re}_{\\mathrm{box}} = (L/\\eta)^{4/3}``, with ``\\eta`` the Kolmogorov length.
 
