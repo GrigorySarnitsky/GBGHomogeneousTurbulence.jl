@@ -506,7 +506,7 @@ end
   @testset "a sample that fails to be written is never readable" begin
     trail = ParticleTrail(new_scalar_point_values, tracers, 2)
     push!(fill_with(1.0), trail, 1.0); push!(fill_with(2.0), trail, 2.0)
-    @test_throws ErrorException push!(trail, 3.0) do value
+    @test_throws "the measurement failed" push!(trail, 3.0) do value
       point_values(value) .= NaN                               # half-written…
       error("the measurement failed")
     end
@@ -621,14 +621,14 @@ end
 
   @testset "the particle step needs the fields exactly one step ahead" begin
     tracers, cache = fresh()
-    @test_throws ErrorException advect!(Heun(), tracers, domain, cache, 0.01)      # no field step
+    @test_throws "exactly one step ahead of the tracer positions" advect!(Heun(), tracers, domain, cache, 0.01)      # no field step
     deposit_prescribed_velocity!(u -> uniform!(u, 0), cache)
     deposit_prescribed_velocity!(u -> uniform!(u, 0), cache)                       # two field steps
-    @test_throws ErrorException advect!(Heun(), tracers, domain, cache, 0.01)
+    @test_throws "exactly one step ahead of the tracer positions" advect!(Heun(), tracers, domain, cache, 0.01)
     # …and a current velocity field: a field step with no deposit after it.
     tracers, cache = fresh()
     advance_fields_epoch!(cache)
-    @test_throws ErrorException advect!(Heun(), tracers, domain, cache, 0.01)
+    @test_throws "the cached velocity is stale" advect!(Heun(), tracers, domain, cache, 0.01)
   end
 
   @testset "the particle step needs the sample of the current positions" begin
@@ -637,16 +637,16 @@ end
     advect!(Heun(), tracers, domain, cache, 0.01)
     deposit_prescribed_velocity!(u -> uniform!(u, 0), cache)
     # The closing particle deposit was skipped, so the second step has no sample to start from.
-    @test_throws ErrorException advect!(Heun(), tracers, domain, cache, 0.01)
+    @test_throws "has no current velocity sample" advect!(Heun(), tracers, domain, cache, 0.01)
   end
 
   @testset "the particle deposit needs the positions caught up with the fields" begin
     tracers, cache = fresh()
     deposit_prescribed_velocity!(u -> uniform!(u, 0), cache)
-    @test_throws ErrorException deposit!(cache, tracers, 0.03)      # fields stepped, tracers not
+    @test_throws "the velocity cannot be sampled at the particles" deposit!(cache, tracers, 0.03)      # fields stepped, tracers not
     advect!(Heun(), tracers, domain, cache, 0.01)
     @test deposit!(cache, tracers, 0.03) === cache
-    @test_throws ErrorException deposit!(cache, tracers, 0.04)      # already sampled here
+    @test_throws "already sampled at these positions" deposit!(cache, tracers, 0.04)      # already sampled here
   end
 
   @testset "a sample's time must increase" begin
@@ -668,7 +668,7 @@ end
     deposit_prescribed_velocity!(u -> uniform!(u, 0), cache)
     @test velocity_at_particles_trail(cache)[0].time == 0.02
     advect!(Heun(), tracers, domain, cache, 0.01)
-    @test_throws ErrorException velocity_at_particles_trail(cache)   # the positions moved
+    @test_throws "the cached velocity at the particles is stale" velocity_at_particles_trail(cache)   # the positions moved
     deposit!(cache, tracers, 0.03)
     @test velocity_at_particles_trail(cache)[0].time == 0.03
     # A cache without tracers has no trail, and says so.
@@ -707,10 +707,10 @@ end
     deposit_prescribed_velocity!(u -> uniform!(u, 0), cache)
     advect!(AB(1), tracers, domain, cache, 0.01)
     deposit_prescribed_velocity!(u -> (field_data(u) .= 0.2; u), cache)             # a second field step
-    @test_throws ErrorException deposit!(cache, tracers, 0.01)
+    @test_throws "the velocity cannot be sampled at the particles" deposit!(cache, tracers, 0.01)
     @test length(cache.velocity_at_particles_trail) == 1
     @test cache.velocity_at_particles_trail[0].time == 0.0
-    @test_throws ErrorException deposit!(cache, tracers, 0.02)                      # still refused
+    @test_throws "the velocity cannot be sampled at the particles" deposit!(cache, tracers, 0.02)                      # still refused
   end
 
   @testset "an iteration is refused whole, before anything has moved" begin
@@ -723,7 +723,7 @@ end
     step!(sim.field_integration_scheme, sim.state, sim.generator, sim.domain, sim.buffers, sim.cache, 0.01)
     deposit!(sim.cache, sim.state, sim.domain, sim.buffers)
     before = snapshot(sim)
-    @test_throws ErrorException advance!(sim; dt = 0.01)
+    @test_throws "that the tracers have not" advance!(sim; dt = 0.01)
     @test snapshot(sim) == before
     # A step too small to move the clock, and one that is not finite.
     sim = run(); advance!(sim; dt = 0.01)

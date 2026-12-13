@@ -39,8 +39,8 @@ end
   guarded = fresh_sim(1)
   advance!(guarded; dt = dt)
   advance_fields_epoch!(guarded.cache)          # a step's epoch advance with no closing deposit
-  @test_throws ErrorException velocity_physical(guarded.cache)
-  @test_throws ErrorException advance!(guarded; dt = dt)
+  @test_throws "the cached velocity is stale" velocity_physical(guarded.cache)
+  @test_throws "that the tracers have not" advance!(guarded; dt = dt)
 
   # ————— (2) the hand-composed iteration —————
   reference = fresh_sim(1)
@@ -59,7 +59,7 @@ end
   @test point_values(velocity_at_particles_trail(manual.cache)[0].value) == sample_before
 
   advect!(manual.particle_integration_scheme, manual.tracers, manual.domain, manual.cache, dt)
-  @test_throws ErrorException velocity_at_particles_trail(manual.cache)     # now the positions have moved
+  @test_throws "the cached velocity at the particles is stale" velocity_at_particles_trail(manual.cache)     # now the positions have moved
   deposit!(manual.cache, manual.tracers, current_time(manual) + dt)
 
   # The decisive assertion: the value consumed was the correct u(tₙ, X(tₙ)), so the trajectories

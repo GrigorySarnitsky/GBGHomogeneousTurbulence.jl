@@ -31,22 +31,22 @@ build() = Simulation(grid_points_per_axis = 8, viscosity = 0.05,
 
   # (1) A fields-only advance. The positions are untouched, so the samples are still the velocity at
   #     the tracers' positions and time: the read is served. The iteration is nonetheless open, which
-  #     the completeness check says, and a second sample at these positions is refused.
+  #     the completeness check says, and a sample is refused: the fields' velocity was not deposited.
   advance_fields_epoch!(sim.cache)
   @test sim.cache.velocity_at_particles_epoch == sim.cache.particles_epoch
   @test npoints(velocity_at_particles_trail(sim.cache)[0].value) == 4
-  @test_throws ErrorException check_deposits(sim.cache)
-  @test_throws ErrorException deposit!(sim.cache, sim.tracers, current_time(sim) + 0.01)
+  @test_throws "with the velocity slot undeposited" check_deposits(sim.cache)
+  @test_throws "the cached velocity is stale" deposit!(sim.cache, sim.tracers, current_time(sim) + 0.01)
 
   # (2) A particles-only advance, the run's own tracer-advance verb. The fields are untouched; the
   #     newest sample now belongs to positions the tracers have left, and the read must throw.
   sim = build()
   advance!(sim; dt = 0.01)
   advance_particles_epoch!(sim.cache)
-  @test_throws ErrorException velocity_at_particles_trail(sim.cache)
-  @test_throws ErrorException check_deposits(sim.cache)
+  @test_throws "the cached velocity at the particles is stale" velocity_at_particles_trail(sim.cache)
+  @test_throws "with the velocity sample undeposited" check_deposits(sim.cache)
   # …and the deposit refuses too: the positions are now AHEAD of the fields, another time again.
-  @test_throws ErrorException deposit!(sim.cache, sim.tracers, current_time(sim) + 0.01)
+  @test_throws "the velocity cannot be sampled at the particles" deposit!(sim.cache, sim.tracers, current_time(sim) + 0.01)
 
   # (3) Both advanced, as an iteration advances them: the deposit is accepted, and restores the read
   #     in ONE act (decision 71) — nothing between the push and the deposit can serve the trail, and
@@ -56,7 +56,7 @@ build() = Simulation(grid_points_per_axis = 8, viscosity = 0.05,
   advance_fields_epoch!(sim.cache)
   deposit!(sim.cache, sim.state, sim.domain, sim.buffers)
   advance_particles_epoch!(sim.cache)
-  @test_throws ErrorException velocity_at_particles_trail(sim.cache)
+  @test_throws "the cached velocity at the particles is stale" velocity_at_particles_trail(sim.cache)
   deposit!(sim.cache, sim.tracers, current_time(sim) + 0.01)
   @test npoints(velocity_at_particles_trail(sim.cache)[0].value) == 4
   @test velocity_at_particles_trail(sim.cache)[0].time == current_time(sim) + 0.01

@@ -27,7 +27,7 @@ end
     advance_particles_epoch!(sim.cache)
 
     # The sample now belongs to the positions left behind: reading it must throw.
-    @test_throws ErrorException velocity_at_particles_trail(sim.cache)
+    @test_throws "the cached velocity at the particles is stale" velocity_at_particles_trail(sim.cache)
 
     # And it must certainly not silently serve the pre-push values.
     ok = try
@@ -44,7 +44,7 @@ end
     advance_particles_epoch!(sim.cache)
 
     # The particle step refuses a velocity sample taken at positions the tracers have left.
-    @test_throws ErrorException advance!(sim)
+    @test_throws "the cached velocity at the particles is stale" advance!(sim)
   end
 
 end

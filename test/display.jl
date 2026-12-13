@@ -264,7 +264,7 @@ repl(x) = sprint(show, MIME"text/plain"(), x)
     @test occursin("current", repl(sim.cache))
     @test occursin("capacity 3, 1 sample", repl(sim.cache))
     Cache.advance_fields_epoch!(sim.cache)
-    @test_throws ErrorException velocity_physical(sim.cache)   # the read refuses …
+    @test_throws "the cached velocity is stale" velocity_physical(sim.cache)   # the read refuses …
     @test occursin("stale", repl(sim.cache))                     # … and the display says so, without reading
     deposit!(sim.cache, sim.state, sim.domain, sim.buffers)
     @test !occursin("stale", repl(sim.cache))                    # a field step does not date the trail

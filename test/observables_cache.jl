@@ -20,9 +20,9 @@ using Test
 
   @testset "a read before any deposit throws; the deposit serves it" begin
     cache = ObservablesCache(domain)
-    @test_throws ErrorException velocity_physical(cache)
-    @test_throws ErrorException vorticity_physical(cache)
-    @test_throws ErrorException max_speed(cache)
+    @test_throws "the cached velocity was never deposited" velocity_physical(cache)
+    @test_throws "the cached vorticity was never deposited" vorticity_physical(cache)
+    @test_throws "the cached maximum speed was never deposited" max_speed(cache)
     deposit!(cache, state, domain, buffers)
     u = velocity_physical(cache)
     u_reference = new_vector_field_physical(domain)
@@ -39,7 +39,7 @@ using Test
     cache = ObservablesCache(domain)
     deposit!(cache, state, domain, buffers)
     take_velocity!(cache)                                        # a producer claims the register
-    @test_throws ErrorException velocity_physical(cache)
+    @test_throws "in use as a producer's scratch" velocity_physical(cache)
     @test field_data(vorticity_physical(cache)) isa Any          # the other slot is untouched
     deposit!(cache, state, domain, buffers)
     @test velocity_physical(cache) isa Any
@@ -62,8 +62,8 @@ using Test
     u_before = copy(field_data(velocity_physical(cache)))
     step!(IFLowStorageRK3(), state, generator, domain, buffers, cache, 0.01)
     @test cache.fields_epoch == epoch0 + 1
-    @test_throws ErrorException velocity_physical(cache)         # taken as a stage register
-    @test_throws ErrorException check_deposits(cache)            # the iteration is not closed
+    @test_throws "in use as a producer's scratch" velocity_physical(cache)         # taken as a stage register
+    @test_throws "with the velocity slot undeposited" check_deposits(cache)            # the iteration is not closed
     deposit!(cache, state, domain, buffers)
     @test check_deposits(cache) === cache
     @test field_data(velocity_physical(cache)) != u_before       # the advanced state's recovery

@@ -19,7 +19,7 @@ using GBGPeriodicFields: point_values
   # The window the run itself passes through mid-iteration: the push's epoch advance that precedes
   # the closing particle `deposit!`.
   advance_particles_epoch!(sim.cache)
-  @test_throws ErrorException velocity_at_particles_trail(sim.cache)
+  @test_throws "the cached velocity at the particles is stale" velocity_at_particles_trail(sim.cache)
 
   # …and it must not be serving the pre-push values
   @test !(try

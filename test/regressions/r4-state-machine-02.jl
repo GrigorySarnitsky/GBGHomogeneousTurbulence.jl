@@ -28,6 +28,6 @@ build() = Simulation(grid_points_per_axis = 16, viscosity = 0.05,
                               traversal = sim.particle_traversal)
     @test Array(point_values(by_hand)) == v
     # And a second deposit at the same positions is not a way to mark anything: it is refused.
-    @test_throws ErrorException deposit!(sim.cache, sim.tracers, current_time(sim) + 1)
+    @test_throws "already sampled at these positions" deposit!(sim.cache, sim.tracers, current_time(sim) + 1)
   end
 end

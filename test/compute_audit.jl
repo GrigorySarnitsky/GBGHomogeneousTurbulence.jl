@@ -330,7 +330,7 @@ end
     end
     # Every tag must be MODELLED: an unlisted tag throws rather than falling through to a catch-all,
     # the drift an earlier round found in the `:power` cell, silently priced as a stochastic forcing.
-    @test_throws ErrorException _forcing_pass_delta(:unlisted, :velocity, :RK3)
+    @test_throws "unmodelled forcing tag" _forcing_pass_delta(:unlisted, :velocity, :RK3)
   end
 
   @testset "tracers ride the chart cache — zero transform delta" begin

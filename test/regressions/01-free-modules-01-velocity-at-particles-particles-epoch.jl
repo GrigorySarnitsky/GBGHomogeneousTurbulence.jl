@@ -31,9 +31,9 @@ using GBGPeriodicFields: npoints
   @test sim.cache.velocity_at_particles_epoch != sim.cache.particles_epoch    # positions moved on
 
   # The cache's central invariant: a read finds a current value or throws.
-  @test_throws ErrorException velocity_at_particles_trail(sim.cache)
+  @test_throws "the cached velocity at the particles is stale" velocity_at_particles_trail(sim.cache)
 
   # The cache's own completeness check agrees the sample is not current on this identical state —
   # so a passing read above is the cache contradicting itself.
-  @test_throws ErrorException GBGHomogeneousTurbulence.Cache.check_deposits(sim.cache)
+  @test_throws "with the velocity sample undeposited" GBGHomogeneousTurbulence.Cache.check_deposits(sim.cache)
 end

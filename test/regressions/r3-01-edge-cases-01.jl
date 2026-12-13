@@ -35,7 +35,7 @@ using Test, Random, GBGHomogeneousTurbulence
   #     `sim` above is now blown up (if the tree is healthy this state was never reached and the
   #     check is vacuous — guard it so the assertion means what it says).
   if blown_step != 0
-    @test_throws ErrorException advance!(sim; dt = 0.5)
+    @test_throws "appears to have blown up" advance!(sim; dt = 0.5)
   end
   @info "fixed-dt blow-up" refused blown_step
 end

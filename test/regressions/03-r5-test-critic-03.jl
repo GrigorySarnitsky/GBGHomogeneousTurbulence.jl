@@ -44,7 +44,7 @@ build() = Simulation(grid_points_per_axis = 8, viscosity = 0.05,
   @test sim.cache.fields_epoch == sim.cache.particles_epoch + 1
   @test npoints(velocity_at_particles_trail(sim.cache)[0].value) == 4          # the read does not name the fields
   # The particle step does: with the fields one step ahead it runs, once their velocity is deposited…
-  @test_throws ErrorException advect!(sim.particle_integration_scheme, sim.tracers, sim.domain, sim.cache, 0.01)
+  @test_throws "the cached velocity is stale" advect!(sim.particle_integration_scheme, sim.tracers, sim.domain, sim.cache, 0.01)
   deposit!(sim.cache, sim.state, sim.domain, sim.buffers)
   @test advect!(sim.particle_integration_scheme, sim.tracers, sim.domain, sim.cache, 0.01) === sim.tracers
   # …and with the fields two steps ahead it refuses.
@@ -52,11 +52,11 @@ build() = Simulation(grid_points_per_axis = 8, viscosity = 0.05,
   advance!(sim; dt = 0.01)
   advance_fields_epoch!(sim.cache); advance_fields_epoch!(sim.cache)
   deposit!(sim.cache, sim.state, sim.domain, sim.buffers)
-  @test_throws ErrorException advect!(sim.particle_integration_scheme, sim.tracers, sim.domain, sim.cache, 0.01)
+  @test_throws "exactly one step ahead of the tracer positions" advect!(sim.particle_integration_scheme, sim.tracers, sim.domain, sim.cache, 0.01)
   # With the fields not ahead at all it refuses as well.
   sim = build()
   advance!(sim; dt = 0.01)
-  @test_throws ErrorException advect!(sim.particle_integration_scheme, sim.tracers, sim.domain, sim.cache, 0.01)
+  @test_throws "exactly one step ahead of the tracer positions" advect!(sim.particle_integration_scheme, sim.tracers, sim.domain, sim.cache, 0.01)
 
   # ————— (2) the particles counter alone —————
   sim = build()
@@ -65,5 +65,5 @@ build() = Simulation(grid_points_per_axis = 8, viscosity = 0.05,
   advance_particles_epoch!(sim.cache)
   @test sim.cache.fields_epoch == fields_before                  # the fields' counter did not move
   @test sim.cache.velocity_at_particles_epoch != sim.cache.particles_epoch
-  @test_throws ErrorException velocity_at_particles_trail(sim.cache)
+  @test_throws "the cached velocity at the particles is stale" velocity_at_particles_trail(sim.cache)
 end

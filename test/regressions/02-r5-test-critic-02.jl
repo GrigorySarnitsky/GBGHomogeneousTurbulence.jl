@@ -33,13 +33,13 @@ build() = Simulation(grid_points_per_axis = 8, viscosity = 0.05,
   advance_particles_epoch!(sim.cache)
   step_before = current_step(sim)
   state_before = copy(field_data(sim.state.velocity_spectral))
-  @test_throws ErrorException advance!(sim; dt = 0.01)
+  @test_throws "the cached velocity at the particles is stale" advance!(sim; dt = 0.01)
   @test current_step(sim) == step_before          # the refused iteration left the clock alone…
   @test field_data(sim.state.velocity_spectral) == state_before      # …and the fields
 
   # (2) Closing by hand the iteration the push belongs to — the fields' step it lacks, then both
   #     deposits — restores the read, and the very next `advance!` succeeds.
-  @test_throws ErrorException deposit!(sim.cache, sim.tracers, current_time(sim) + 0.01)   # positions ahead of the fields
+  @test_throws "the velocity cannot be sampled at the particles" deposit!(sim.cache, sim.tracers, current_time(sim) + 0.01)   # positions ahead of the fields
   advance_fields_epoch!(sim.cache)
   deposit!(sim.cache, sim.state, sim.domain, sim.buffers)
   deposit!(sim.cache, sim.tracers, current_time(sim) + 0.005)

@@ -733,7 +733,7 @@ end   # claims from the one register (audit_ops.jl)
     # A value carried between iterations is live at both ends, and nothing else may be read unwritten.
     @test peak_liveness([Op("read", [:chart_u], Symbol[]), Op("write", Symbol[], [:ushift]),
                          Op("read", [:ushift], Symbol[])]).physical_vector == 2
-    @test_throws ErrorException peak_liveness([Op("read", [:ushift], Symbol[])])
+    @test_throws "before any op writes it" peak_liveness([Op("read", [:ushift], Symbol[])])
   end
 
   @testset "the bound still encodes a falsifiable contract" begin

@@ -23,5 +23,5 @@ using GBGPeriodicFields: field_data
   @test !all(isfinite, field_data(scalar_physical(sim.cache)))
 
   # The advance must refuse to report success on it.
-  @test_throws ErrorException advance!(sim)
+  @test_throws "appears to have blown up" advance!(sim)
 end
