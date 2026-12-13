@@ -121,9 +121,8 @@ ABM(k::Integer) = ABM{Int(k)}()
 """
     Heun()
 
-Second-order Heun-in-time on the velocity at the two ends of the step — the particle
-integration scheme a run uses by default, and the one-step member `ABM(1)` of the [`ABM`](@ref)
-family. It advances the positions with the start-of-step Lagrangian
+Second-order Heun-in-time on the velocity at the two ends of the step, the one-step member
+`ABM(1)` of the [`ABM`](@ref) family. It advances the positions with the start-of-step Lagrangian
 velocity the previous iteration's closing particle
 [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) left in the cache and the
 end-of-step velocity field the solver has just produced, so it needs nothing from inside the field
@@ -141,26 +140,8 @@ step of [`advect!`](@ref) over ``\\Delta t`` is
 \\end{aligned}
 ```
 
-with positions wrapped into ``[0, L)``, ``L`` the box side.
-
-!!! note "Pair it with the default interpolant unless the grid is coarse"
-    Under the advective-CFL loop ``\\Delta t \\propto \\Delta x``, so this scheme's error falls as
-    ``\\Delta x^{2}`` while a degree-``d`` interpolant's trajectory floor falls as
-    ``\\Delta x^{d+1}``. For the default
-    [`CatmullRom`](@extref GBGPeriodicFields GBGPeriodicFields.Interpolation.CatmullRom) (degree 2)
-    the floor therefore falls *faster* than the time error, and the two cross over: measured on a
-    band-limited field of ``N`` grid points per axis, interpolation dominates at ``N = 16{-}32``
-    and the time error dominates from ``N \\approx 64`` on (at ``N = 128`` the floor is
-    ``1\\times10^{-5}`` against a time error of ``6\\times10^{-5}``; the numbers are setup-specific,
-    and only the ``\\Delta x^{d+1}`` trend generalizes).
-
-    So at production resolutions `CatmullRom` is
-    not what limits a Heun
-    trajectory and a wider stencil buys nothing; at coarse resolution, or with ``\\Delta t`` cut well
-    below the CFL value, `LalescuSpline(8; smoothness = 1)` — same ``C^1``, degree 3 — moves the floor down by
-    more than an order of magnitude. What governs this in a run is how well the grid resolves the
-    Kolmogorov length ``\\eta``, so read ``N`` here as a stand-in for ``\\kappa_{\\max}\\eta``, with
-    ``\\kappa_{\\max}`` the largest resolved wavenumber.
+with positions wrapped into ``[0, L)``, ``L`` the box side. With two samples the recorded
+Lagrangian acceleration is first order in time; the default `ABM(2)` keeps three.
 """
 const Heun = ABM{1}
 
@@ -209,11 +190,10 @@ strain can exceed the last two at an ordinary timestep. The corrected scheme of 
     constant ``\\Lambda`` over a span ``t``, Grönwall bounds the trajectory error by
     ``\\delta(\\mathrm{e}^{\\Lambda t} - 1)/\\Lambda`` however the time integration is done. Refining the step, or raising `k`, pays only until the time error reaches that floor.
 
-    The floor is set by the interpolant's polynomial reproduction degree, not its smoothness
-    class — measured here, raising the degree at fixed ``C^1`` lowered it fifty-fold, while varying
-    the smoothness at fixed degree left the time convergence unchanged. Raise the degree when the
-    floor is what limits you; smoothness buys something different, namely readouts that
-    *differentiate* the interpolant, such as acceleration (Lalescu, Teaca & Carati 2010).
+    The floor is set by the interpolant's polynomial reproduction degree: raising it at fixed
+    ``C^1`` lowered the floor fifty-fold. A ``C^m`` interpolant also caps the order of convergence
+    at a fixed grid at ``m + 2``, and its smoothness governs readouts that *differentiate* it, such
+    as acceleration (Lalescu, Teaca & Carati 2010).
 
 # References
 - Hairer, E., Nørsett, S. P. & Wanner, G. (1993). [*Solving Ordinary Differential Equations I: Nonstiff Problems.*](https://doi.org/10.1007/978-3-540-78862-1) 2nd ed., Springer.

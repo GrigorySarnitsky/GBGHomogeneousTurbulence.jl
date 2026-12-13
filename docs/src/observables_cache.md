@@ -334,8 +334,8 @@ deposit.
 
 A predictor–corrector scheme, `Heun` or `ABM(k)`, also evaluates the velocity at
 ``t_{n+1}``, at a predicted position the particle never reaches; `AB(k)` does not. Each is an
-``M\times3`` array, for ``M`` tracers, interpolated with the tracer set's scheme — a Catmull–Rom
-spline by default, so the sampled velocity is continuously differentiable along a trajectory.
+``M\times3`` array, for ``M`` tracers, interpolated with the tracer set's scheme — by default a ``C^2`` spline, so the
+sampled velocity is ``C^2`` along a trajectory.
 
 ### 2.4 What it caches
 

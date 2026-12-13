@@ -738,7 +738,8 @@ end
     # The setting that shortens the first steps has nothing to shorten for a one-sample scheme, so a
     # fixed step is not in conflict with it there.
     plain = Simulation(grid_points_per_axis = 8, viscosity = 0.05, rng = MersenneTwister(4),
-                       particles = ParticleTracking(number_of_particles = 4, shortened_first_steps = true))
+                       particles = ParticleTracking(number_of_particles = 4, particle_integration_scheme = Heun(),
+                                                    shortened_first_steps = true))
     @test advance!(plain; dt = 0.01) === plain
   end
 

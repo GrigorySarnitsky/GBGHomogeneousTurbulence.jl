@@ -538,9 +538,9 @@ in place, the correction applied as the difference of the two formulas, and the 
 predicted positions written into the trail slot the closing deposit fills, so the trail keeps
 exactly as many values as the scheme has alive at once. A multistep scheme starts on the lower
 members of the family, which caps the accuracy at third order unless the run shortens its first
-timesteps (`shortened_first_steps`). The second axis is sampling consistency, the interpolation
-scheme's order relative to the field's spectral accuracy (`CatmullRom` by default, higher-order
-`LalescuSpline` / `LagrangeSpline` available).
+timesteps (`shortened_first_steps`). The second axis is the interpolation
+scheme. The defaults, `ABM(2)` with the ``C^2`` `LalescuSpline(6)`, keep the field schemes' third
+order (decision 123).
 
 The gathers themselves visit the tracers in a memory-locality order, the `ParticleTraversal` — a
 value-preserving accelerator (the interpolated values are bit-identical with or without it) that
@@ -3592,6 +3592,32 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     of its own adds a field named for it. The checkpoint's groups take the same names; a file of
     schema 2 or earlier, which wrote `modeled_velocity_forcing` and `modeled_scalar_forcing`, is
     still read, so its forcing continues rather than silently starting afresh.
+
+123. **(2026-12-13, user-directed) The particle defaults keep the field scheme's third order:
+    `ABM(2)` with `LalescuSpline(6)`.** At a fixed grid the trajectory error is
+    ``O(h^{q})`` with ``q = \min(p, K, m + 2)``: ``p`` the field scheme's order, ``K`` the particle
+    scheme's (``k + 1`` for `ABM(k)`, ``k`` for `AB(k)`), ``m`` the interpolant's smoothness. With
+    the step tied to the grid the interpolant's reproduction degree ``d`` must also reach
+    ``q - 1``. The old default, `Heun` with `CatmullRom` (``C^1``, ``d = 2``), had order 2; the new
+    pair (``C^2``, ``d = 4``) has order 3 under the third-order field schemes.
+
+    Order is not what decides the pair at the step a run takes: there the interpolation floor
+    dominates the time error, and `LalescuSpline(6)` lowers it about fourfold against `CatmullRom`.
+    `ABM(2)`'s trail of three samples makes the recorded Lagrangian acceleration second order,
+    against `Heun`'s first. Measured on an RTX 5070 Ti with ``10^6`` tracers in `Float32`, the pair
+    lengthens an iteration by 3.5 percent at ``256^3`` and 28 percent at ``128^3`` against the old
+    default, since the particle cost hardly depends on the grid. `AB(3)` interpolates once per step
+    and costs less, but keeps half the stability margin, and the margin matters most on large grids,
+    where the second interpolation is cheapest against the field step.
+
+    The default is one value for every field scheme; fourth order under `IFLowStorageRK4` is opt-in
+    (`ABM(3)` or `AB(4)` with `shortened_first_steps = true`), as `ParticleTracking` states. The
+    ordinary start keeps third order, since `ABM(2)`'s one `Heun` start-up step commits an
+    ``O(\Delta t^{3})`` error once. A run that adopts a state and a tracer set without their trail
+    now repeats the start-up and no longer continues bitwise; a full checkpoint stores the trail and
+    still does. A tracer costs 61 bytes in `Float32` and 109 in `Float64`, against 49 and 85.
+    This supersedes decision 5's default. Decision 57's "smoothness caps nothing" holds for the floor only: at a fixed grid a ``C^m``
+    interpolant caps the order at ``m + 2``.
 
 ## References
 

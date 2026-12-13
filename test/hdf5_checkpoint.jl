@@ -215,10 +215,13 @@ end
 end
 
 
-@testset "an adopted state and tracer set continue a run bitwise (decision 83)" begin
+# Bitwise only under a one-step scheme: a multistep scheme's samples are its trail, which adoption does
+# not carry, so the adopting run repeats the scheme's start. A full checkpoint carries it (above).
+@testset "an adopted state and tracer set continue a one-step run bitwise (decision 83)" begin
   path = tempname() * ".h5"
   sim = Simulation(grid_points_per_axis = 16, viscosity = 0.05, scalar = PassiveScalar(),
-                   particles = ParticleTracking(number_of_particles = 5), rng = MersenneTwister(21))
+                   particles = ParticleTracking(number_of_particles = 5, particle_integration_scheme = Heun()),
+                   rng = MersenneTwister(21))
   for _ in 1:3
     advance!(sim; dt = 0.01)
   end
@@ -231,7 +234,7 @@ end
   # Same physics settings, the evolved state and positions ADOPTED: from here the two runs are the
   # same discrete system, so three more steps must agree bitwise (deterministic default forcing).
   sim2 = Simulation(sim.domain; viscosity = 0.05, scalar = PassiveScalar(), state = st,
-                    particles = ParticleTracking(tr))
+                    particles = ParticleTracking(tr; particle_integration_scheme = Heun()))
   for _ in 1:3
     advance!(sim; dt = 0.01)
     advance!(sim2; dt = 0.01)

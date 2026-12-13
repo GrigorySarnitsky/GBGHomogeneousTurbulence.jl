@@ -292,9 +292,9 @@ y_{\\mathrm{s}} = \\sqrt{\\tfrac{5(\\sqrt{2041} - 5)}{18}} \\approx 3.3407,
 
 That limit is a factor ``1.93`` above the ``\\sqrt{3}`` of `IFLowStorageRK3`, and a step, at five
 stages against three, costs ``5/3`` as much, so a stability-limited run advances
-``1.93/(5/3) \\approx 1.16`` times the physical time per unit compute. Its fourth-order accuracy also removes the field's own time error as the limit on an
-[`AB(4)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AB) tracer,
-whose lower-order first steps still cap its measured convergence near third order.
+``1.93/(5/3) \\approx 1.16`` times the physical time per unit compute. The tracers keep its
+fourth order with the settings
+[`ParticleTracking`](@ref GBGHomogeneousTurbulence.SimulationRun.ParticleTracking) names.
 
 # References
 - Carpenter, M. H. & Kennedy, C. A. (1994). [*Fourth-order 2N-storage Runge–Kutta schemes.*](https://ntrs.nasa.gov/citations/19940028444) NASA TM-109112. *(No DOI.)*

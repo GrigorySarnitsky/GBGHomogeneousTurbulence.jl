@@ -67,7 +67,7 @@ using ..Propagator: AbstractIntegrator, IntegratorBuffers, allocate_buffers, ste
                     recommended_cfl, IFLowStorageRK3
 using ..Particles: Tracers, ParticleTraversal
 import ..Particles: rebuild_traversal!
-using ..ParticlePropagator: AbstractParticleIntegrator, Heun, advect!, _steps, _order_of_accuracy
+using ..ParticlePropagator: AbstractParticleIntegrator, ABM, advect!, _steps, _order_of_accuracy
 
 export Simulation, advance!, run!, warmup!, StationarityCriterion,
        current_time, current_step, every_steps, every_time,
@@ -143,10 +143,10 @@ Base.show(io::IO, scalar::PassiveScalar) =
 
 
 """
-    ParticleTracking(; number_of_particles, interpolation_scheme = CatmullRom,
-                       unwrapped = false, particle_integration_scheme = Heun(),
+    ParticleTracking(; number_of_particles, interpolation_scheme = LalescuSpline(6),
+                       unwrapped = false, particle_integration_scheme = ABM(2),
                        shortened_first_steps = false, traversal_mode = :automatic)
-    ParticleTracking(tracers; particle_integration_scheme = Heun(),
+    ParticleTracking(tracers; particle_integration_scheme = ABM(2),
                      shortened_first_steps = false, traversal_mode = :automatic)
 
 The Lagrangian tracking a run carries, given as the `particles` setting of [`Simulation`](@ref):
@@ -154,13 +154,12 @@ the run then advects a tracer set every iteration and records the Lagrangian vel
 first form seeds `number_of_particles` tracers uniformly at random in the box, from the run's
 `rng`; the second adopts an existing [`Tracers`](@ref GBGHomogeneousTurbulence.Particles.Tracers)
 set, whose interpolation scheme and unwrapped record are its own
-and are not given again. A run built with `particles = nothing` carries no tracers, and no
-tracking setting can be given to it.
+and are not given again. A run built with `particles = nothing` carries no tracers.
 
 # Arguments
 - `number_of_particles` — how many tracers to seed.
 
-- `interpolation_scheme = CatmullRom` — the spatial scheme that evaluates a field at the
+- `interpolation_scheme = LalescuSpline(6)` — the spatial scheme that evaluates a field at the
   tracer positions, a [`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl/)
   scheme; forwarded to `Tracers`, whose docstring compares the schemes.
 
@@ -173,19 +172,20 @@ tracking setting can be given to it.
   backend. The run starts a new trail of the velocity at them; restoring a stored one alongside
   the positions is [`read_simulation`](@ref)'s job.
 
-- `particle_integration_scheme = Heun()` — the scheme that advances the trajectories in time, an
+- `particle_integration_scheme = ABM(2)` — the scheme that advances the trajectories in time, an
   [`AbstractParticleIntegrator`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AbstractParticleIntegrator).
-  Pass [`AB(4)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AB) or
-  [`ABM(4)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.ABM) when trajectory
-  accuracy in time limits a measurement.
+
+  The defaults keep the third order of the third-order field schemes. For fourth order under
+  [`IFLowStorageRK4`](@ref GBGHomogeneousTurbulence.Propagator.IFLowStorageRK4), give `ABM(3)` (or
+  [`AB(4)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AB)), `shortened_first_steps = true`,
+  and an interpolation scheme that is ``C^2`` or smoother and reproduces cubics, such as the default.
 
 - `shortened_first_steps = false` — whether the run shortens its first timesteps, the fields'
   included, so that the lower-order steps a multistep scheme starts with are as accurate as its
   later ones; a one-step scheme
   ([`Heun`](@ref GBGHomogeneousTurbulence.ParticlePropagator.Heun), `AB(1)`) is unaffected. The first step is sized from the
   dissipation rate, measured once, and the step then grows back by a bounded factor per
-  iteration, its growth limit for the rest of the run. Without it the first iterations are less
-  accurate; the scheme's docstring says how many. Under a multistep scheme a fixed `dt` is then
+  iteration, its growth limit for the rest of the run. Under a multistep scheme a fixed `dt` is then
   an `ArgumentError`.
 
 - `traversal_mode = :automatic` — whether the gathers at the tracers (the velocity for the
@@ -193,12 +193,10 @@ tracking setting can be given to it.
   memory-locality order of a
   [`ParticleTraversal`](@ref GBGHomogeneousTurbulence.Particles.ParticleTraversal), which changes
   no value, only the time the gathers take. `:automatic` builds the order at seeding and rebuilds
-  it from the start-of-step positions every iteration, a cost small against the gather it
-  accelerates; `:manual` builds it and leaves every rebuild to the caller, through
+  it from the start-of-step positions every iteration; `:manual` builds it and leaves every rebuild to the caller, through
   [`rebuild_traversal!`](@ref GBGHomogeneousTurbulence.Particles.rebuild_traversal!) in the `run!`
   callback ([`every_steps`](@ref) / [`every_time`](@ref) set the cadence); `:none` holds no order
-  and gathers in tracer order. The order is small and never persisted; a restored run rebuilds
-  it.
+  and gathers in tracer order. The order is never persisted; a restored run rebuilds it.
 
 # Fields
 - `tracers` — the set to adopt, or the seeding request (the count, the interpolation scheme and
@@ -219,9 +217,9 @@ struct TracerSeeding{S}
   unwrapped::Bool
 end
 
-function ParticleTracking(; number_of_particles::Integer, interpolation_scheme = CatmullRom,
+function ParticleTracking(; number_of_particles::Integer, interpolation_scheme = LalescuSpline(6),
                           unwrapped::Bool = false,
-                          particle_integration_scheme::AbstractParticleIntegrator = Heun(),
+                          particle_integration_scheme::AbstractParticleIntegrator = ABM(2),
                           shortened_first_steps::Bool = false,
                           traversal_mode::Symbol = :automatic)
   number_of_particles > 0 ||
@@ -233,7 +231,7 @@ function ParticleTracking(; number_of_particles::Integer, interpolation_scheme =
 end
 
 function ParticleTracking(tracers::Tracers;
-                          particle_integration_scheme::AbstractParticleIntegrator = Heun(),
+                          particle_integration_scheme::AbstractParticleIntegrator = ABM(2),
                           shortened_first_steps::Bool = false,
                           traversal_mode::Symbol = :automatic)
   _check_traversal_mode(traversal_mode)

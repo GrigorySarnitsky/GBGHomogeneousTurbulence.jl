@@ -16,7 +16,7 @@
 #
 # UNITS. Counts are absolute element touches, from the shapes: P the entries of a vector field in
 # spectral representation, S of a scalar one, B the stored entries of the forcing band, and a tracer
-# gather's M points × 4³ stencil entries × 3 components.
+# gather's M points × w³ stencil entries × 3 components, w the run's default stencil width (6).
 # REGENERATION. PASS_AUDIT_PRINT=1 prints every measured count; review each change against its ideal —
 # a raised count is a fusion regression unless a new holder justifies it — then freeze it in the same
 # commit, with the reason.
@@ -72,8 +72,10 @@ const TRAIL = let trail = ParticleTrail(new_vector_point_values, RUN.tracers, 3)
 end
 # The particle step and deposit read the velocity from the cache they are given, so their traffic is
 # counted on a cache assembled around the counting field `U`: the run's own slots beside it, and a
-# trail of its own with one sample to start from.
-const COUNTED = let cache = RUN.cache, trail = HT.Particles._new_trail(new_vector_point_values, RUN.tracers, 2, true)
+# trail of its own, sized for the run's scheme, with one sample to start from.
+const COUNTED = let cache = RUN.cache,
+                    trail = HT.Particles._new_trail(new_vector_point_values, RUN.tracers,
+                                                    HT.Particles.trail_capacity(RUN.particle_integration_scheme), true)
   counted = HT.Cache.ObservablesCache(U, counting_physical(cache.vorticity_physical), cache.scalar_physical, trail,
                                       1, HT.Cache.NEVER_DEPOSITED, HT.Cache.NEVER_DEPOSITED,
                                       cache.max_speed, HT.Cache.NEVER_DEPOSITED,
@@ -85,7 +87,7 @@ const OU_Û = counting_spectral(OU_RUN.state.velocity_spectral)
 const OU_STATE = ResolvedFields(OU_Û, nothing, OU_RUN.state.velocity_forcing_state)
 
 const P = length(field_data(Û))
-const GATHER = 8 * 4^3 * 3                       # M tracers × the 4³ CatmullRom stencil × 3 components
+const GATHER = 8 * 6^3 * 3                       # M tracers × the 6³ LalescuSpline(6) stencil × 3 components
 # The stored entries of the default forcing band, shells 1–2: the modes the stochastic source changes.
 const B = 3 * count(!iszero, field_data(materialize_kernel(spectral_band(DOMAIN.multipliers, 0.5, 2.5)).field))
 # The entries the default dealias mask keeps, sharp at 2/3: the rest are the ones truncation zeroes.
@@ -191,7 +193,7 @@ end
     audit(() -> interpolate_at_particles!(SAMPLES, U, RUN.tracers), "interpolate_at_particles!",
           Traffic("field", field_data(U), (GATHER, 0), (GATHER, 0)); print = PRINT_COUNTS)
     audit(() -> advect!(RUN.particle_integration_scheme, RUN.tracers, DOMAIN, ready_for_particle_step!(COUNTED), 1e-3),
-          "advect!(Heun)", Traffic("velocity", field_data(U), (GATHER, 0), (GATHER, 0)); print = PRINT_COUNTS)
+          "advect!($(RUN.particle_integration_scheme))", Traffic("velocity", field_data(U), (GATHER, 0), (GATHER, 0)); print = PRINT_COUNTS)
     audit(() -> deposit!(ready_for_particle_deposit!(COUNTED), RUN.tracers, later()), "deposit!(the tracer sample)",
           Traffic("velocity", field_data(U), (GATHER, 0), (GATHER, 0)); print = PRINT_COUNTS)
     # A time derivative combines the trail's samples, particle values alone: no field is touched.

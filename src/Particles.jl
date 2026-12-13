@@ -1,7 +1,7 @@
 # Particles — the Lagrangian particles a run carries, as state and as a place to measure. Tracers are
 # positions in the periodic box; any physical field can be sampled at them through the package's
-# grid→point interpolation (a selectable `GBGPeriodicFields` spline scheme; `CatmullRom` by default,
-# `LalescuSpline`/`LagrangeSpline` for higher order), and a `ParticleTrail` keeps the last few
+# grid→point interpolation (a selectable `GBGPeriodicFields` spline scheme; `LalescuSpline(6)` by default in a run,
+# `CatmullRom` the narrower one), and a `ParticleTrail` keeps the last few
 # samples of one quantity with their times, so that its time derivative along the trajectories can
 # be taken. Accumulating statistics over the samples is the caller's analysis, not this package's.
 #
@@ -60,9 +60,8 @@ array in place of the `PointSet`: coordinates cross into the package only throug
 
 The `interpolation_scheme` is the `GBGPeriodicFields` scheme used to evaluate the velocity — and any
 sampled field — at the tracer positions.
-[`CatmullRom`](@extref GBGPeriodicFields GBGPeriodicFields.Interpolation.CatmullRom) is the ``C^1``
-choice and [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation)'s default; it is a ready-made value rather than a type, so it is passed
-bare. [`LalescuSpline`](@extref GBGPeriodicFields GBGPeriodicFields.Interpolation.LalescuSpline)
+[`CatmullRom`](@extref GBGPeriodicFields GBGPeriodicFields.Interpolation.CatmullRom), the narrow
+``C^1`` scheme, is a ready-made value passed bare; a run defaults to the ``C^2`` `LalescuSpline(6)`. [`LalescuSpline`](@extref GBGPeriodicFields GBGPeriodicFields.Interpolation.LalescuSpline)
 and [`LagrangeSpline`](@extref GBGPeriodicFields GBGPeriodicFields.Interpolation.LagrangeSpline)
 offer higher smoothness or interpolation order at a wider stencil — useful for derivative-sensitive
 readouts such as acceleration statistics. Each takes its stencil width in grid points per axis
@@ -585,10 +584,10 @@ sample: writing ``f(t)`` for the quantity at one particle along its trajectory, 
 at ``t_n``, with ``m`` the order. For the run's velocity trail and ``m = 1`` this is the Lagrangian
 acceleration.
 
-It is the derivative of the polynomial through all the samples present, taken at their actual,
-possibly uneven times. With ``d`` samples spaced ``\\Delta t`` apart the error is of order
-``\\Delta t^{d - m}``, so the trail's capacity bounds the accuracy and a higher derivative needs a
-longer trail.
+It is the derivative of the polynomial through all the samples present, taken at their actual
+times. With ``d`` samples spaced ``\\Delta t`` apart the error is of order ``\\Delta t^{d - m}``
+for a quantity smooth in time; where particles cross cell faces, the interpolation scheme can
+lower it.
 
 # Arguments
 - `out` — the point-values object written, of the same kind as the trail's values and not one of them.
@@ -596,8 +595,8 @@ longer trail.
   the call is an `ArgumentError`.
 - `order = 1` — the order ``m`` of the derivative; `0` copies the newest value.
 
-The weights are computed on the host from the samples' times, by the recursion of Fornberg (1988),
-and the values are combined in one pass over the particles, without allocating at their scale.
+The weights come from the samples' times by the recursion of Fornberg (1988), on the host, and one
+pass over the particles combines the values without allocating at their scale.
 
 # References
 - Fornberg, B. (1988). [*Generation of finite difference formulas on arbitrarily spaced grids*](https://doi.org/10.1090/S0025-5718-1988-0935077-0). *Math. Comp.* 51(184), 699–706.

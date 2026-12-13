@@ -112,7 +112,7 @@ using Test
                      particles = ParticleTracking(number_of_particles = 8), rng = MersenneTwister(6))
     shown = sprint(show, MIME"text/plain"(), sim)
     @test occursin("16×16×16 cells", shown) && occursin("0.05", shown) && occursin("8 points", shown)
-    @test occursin("sim.particle_integration_scheme", shown) && occursin("Heun()", shown)
+    @test occursin("sim.particle_integration_scheme", shown) && occursin("ABM(2)", shown)
     @test occursin("sim.generator.conditions.viscosity", shown)  # where the flow parameters live
     for read in ("sim.state.velocity_spectral", "sim.state.scalar_spectral",
                  "velocity_physical(sim.cache)", "vorticity_physical(sim.cache)",

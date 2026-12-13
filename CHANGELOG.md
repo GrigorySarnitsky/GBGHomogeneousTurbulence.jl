@@ -15,6 +15,12 @@ a predictor–corrector member. Several names and the file format change.
 - New: `shortened_first_steps` on `ParticleTracking`. A multistep scheme starts on lower-order steps,
   which leave an error of third order behind; with this setting the run shortens its first timesteps
   so that the scheme's full order holds from the start.
+- Breaking: a run's tracers default to `ABM(2)` with `LalescuSpline(6)`, in place of `Heun` with
+  `CatmullRom`, so their trajectories keep the third order of the default field scheme. A tracer
+  costs 61 bytes in Float32 and 109 in Float64, against 49 and 85. A run that adopts a state and a
+  tracer set without their trail now repeats the scheme's start and no longer continues bitwise; a
+  full checkpoint still does. `ParticleTracking` says what keeps fourth order under
+  `IFLowStorageRK4`.
 - Breaking: `AdamsBashforth(order = k)` is now `AB(k)`. The order has no default: `AdamsBashforth()`
   was order 4, and `AB()` is an error.
 - Breaking: `velocity_at_particles(cache)` is removed. `velocity_at_particles_trail(cache)` returns
@@ -40,7 +46,7 @@ a predictor–corrector member. Several names and the file format change.
   the positions were taken, which a later field step does not change.
 - `advance!` refuses a step that is infinite, or too small to move the clock, for every run; before,
   only a step that was not positive was refused.
-- A run with tracers under the default `Heun` scheme holds one array of the tracers' size fewer,
+- A run with tracers under the `Heun` scheme holds one array of the tracers' size fewer,
   and one under a multistep scheme two fewer. Trajectories agree with 0.2 to round-off, not bit for
   bit: the corrector is applied as a correction to the predicted positions.
 - The modules are split: `Particles` holds the tracers and what is measured at them,
