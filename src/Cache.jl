@@ -363,11 +363,14 @@ function deposit_velocity_at_particles!(fill_value!, cache::ObservablesCache, t:
     # trail's being empty: a trail of one slot is empty again whenever a sample fails to be written.
     cache.particles_epoch = cache.fields_epoch
   else
-    cache.particles_epoch == cache.fields_epoch ||
+    lead = cache.fields_epoch - cache.particles_epoch
+    lead == 0 ||
       error("the velocity cannot be sampled at the particles: the fields and the tracer " *
-            "positions belong to different times (the fields have taken " *
-            "$(cache.fields_epoch - cache.particles_epoch) more step(s)). A run that has let " *
-            "them part cannot be repaired; build a new one from its state and tracers")
+            "positions belong to different times (" *
+            (lead > 0 ? "the fields are $lead step(s) ahead of the tracer positions" :
+                        "the tracer positions are $(-lead) step(s) ahead of the fields") *
+            "). A run that has let them part cannot be repaired; build a new one from its " *
+            "state and tracers")
     cache.velocity_at_particles_epoch == cache.particles_epoch &&
       error("the velocity at the particles is already sampled at these positions; the next " *
             "sample follows the next particle step")

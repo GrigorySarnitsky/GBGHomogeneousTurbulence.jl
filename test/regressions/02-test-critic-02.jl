@@ -46,7 +46,7 @@ build() = Simulation(grid_points_per_axis = 8, viscosity = 0.05,
   @test_throws "the cached velocity at the particles is stale" velocity_at_particles_trail(sim.cache)
   @test_throws "with the velocity sample undeposited" check_deposits(sim.cache)
   # …and the deposit refuses too: the positions are now AHEAD of the fields, another time again.
-  @test_throws "the velocity cannot be sampled at the particles" deposit!(sim.cache, sim.tracers, current_time(sim) + 0.01)
+  @test_throws "the tracer positions are 1 step(s) ahead of the fields" deposit!(sim.cache, sim.tracers, current_time(sim) + 0.01)
 
   # (3) Both advanced, as an iteration advances them: the deposit is accepted, and restores the read
   #     in ONE act (decision 71) — nothing between the push and the deposit can serve the trail, and

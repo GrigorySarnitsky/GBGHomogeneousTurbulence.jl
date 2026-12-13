@@ -643,7 +643,7 @@ end
   @testset "the particle deposit needs the positions caught up with the fields" begin
     tracers, cache = fresh()
     deposit_prescribed_velocity!(u -> uniform!(u, 0), cache)
-    @test_throws "the velocity cannot be sampled at the particles" deposit!(cache, tracers, 0.03)      # fields stepped, tracers not
+    @test_throws "the fields are 1 step(s) ahead of the tracer positions" deposit!(cache, tracers, 0.03)      # fields stepped, tracers not
     advect!(Heun(), tracers, domain, cache, 0.01)
     @test deposit!(cache, tracers, 0.03) === cache
     @test_throws "already sampled at these positions" deposit!(cache, tracers, 0.04)      # already sampled here
@@ -707,10 +707,10 @@ end
     deposit_prescribed_velocity!(u -> uniform!(u, 0), cache)
     advect!(AB(1), tracers, domain, cache, 0.01)
     deposit_prescribed_velocity!(u -> (field_data(u) .= 0.2; u), cache)             # a second field step
-    @test_throws "the velocity cannot be sampled at the particles" deposit!(cache, tracers, 0.01)
+    @test_throws "the fields are 1 step(s) ahead of the tracer positions" deposit!(cache, tracers, 0.01)
     @test length(cache.velocity_at_particles_trail) == 1
     @test cache.velocity_at_particles_trail[0].time == 0.0
-    @test_throws "the velocity cannot be sampled at the particles" deposit!(cache, tracers, 0.02)                      # still refused
+    @test_throws "the fields are 1 step(s) ahead of the tracer positions" deposit!(cache, tracers, 0.02)                      # still refused
   end
 
   @testset "an iteration is refused whole, before anything has moved" begin

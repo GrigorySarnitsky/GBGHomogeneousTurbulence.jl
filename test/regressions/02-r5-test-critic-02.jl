@@ -39,7 +39,7 @@ build() = Simulation(grid_points_per_axis = 8, viscosity = 0.05,
 
   # (2) Closing by hand the iteration the push belongs to — the fields' step it lacks, then both
   #     deposits — restores the read, and the very next `advance!` succeeds.
-  @test_throws "the velocity cannot be sampled at the particles" deposit!(sim.cache, sim.tracers, current_time(sim) + 0.01)   # positions ahead of the fields
+  @test_throws "the tracer positions are 1 step(s) ahead of the fields" deposit!(sim.cache, sim.tracers, current_time(sim) + 0.01)   # positions ahead of the fields
   advance_fields_epoch!(sim.cache)
   deposit!(sim.cache, sim.state, sim.domain, sim.buffers)
   deposit!(sim.cache, sim.tracers, current_time(sim) + 0.005)
