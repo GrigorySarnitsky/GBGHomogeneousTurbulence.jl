@@ -279,12 +279,9 @@ end
 """
     IFLowStorageRK4()
 
-Integrating-factor fourth-order low-storage Runge–Kutta of Carpenter & Kennedy (1994,
-*Fourth-order 2N-storage Runge–Kutta schemes*, NASA TM-109112): five stages in the same
-Williamson 2N form — and therefore the same two registers per field — as
-[`IFLowStorageRK3`](@ref), advancing the same shared stage loop with Carpenter & Kennedy's
-coefficients (stated in the technical memorandum as exact rationals; abscissae
-``c \\approx (0, 0.1497, 0.3704, 0.6223, 0.9583)``).
+Integrating-factor fourth-order low-storage Runge–Kutta of Carpenter & Kennedy (1994): five stages in the same
+Williamson 2N form as [`IFLowStorageRK3`](@ref), with its two registers per field and its stage
+loop, and exact rational coefficients (abscissae ``c \\approx (0, 0.1497, 0.3704, 0.6223, 0.9583)``).
 
 Use it when the run is stability-limited and the transforms dominate: its stability function is
 ``R(z) = \\sum_{k \\le 4} z^{k}/k! + z^{5}/200``, whose imaginary-axis stability limit is
@@ -293,12 +290,14 @@ Use it when the run is stability-limited and the transforms dominate: its stabil
 y_{\\mathrm{s}} = \\sqrt{\\tfrac{5(\\sqrt{2041} - 5)}{18}} \\approx 3.3407,
 ```
 
-That limit is a factor ``1.93`` above the ``\\sqrt{3}`` of `IFLowStorageRK3`, and a step makes ``5/3``
-as many nonlinear evaluations. Every per-stage cost scales with the five stages alike, so a step costs
-``5/3`` of `IFLowStorageRK3`'s, and a stability-limited run advances ``1.93/(5/3) \\approx 1.16``
-times the physical time per unit compute. Its fourth-order accuracy also removes the field's own time error as the limit on an
+That limit is a factor ``1.93`` above the ``\\sqrt{3}`` of `IFLowStorageRK3`, and a step, at five
+stages against three, costs ``5/3`` as much, so a stability-limited run advances
+``1.93/(5/3) \\approx 1.16`` times the physical time per unit compute. Its fourth-order accuracy also removes the field's own time error as the limit on an
 [`AB(4)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AB) tracer,
 whose lower-order first steps still cap its measured convergence near third order.
+
+# References
+- Carpenter, M. H. & Kennedy, C. A. (1994). [*Fourth-order 2N-storage Runge–Kutta schemes.*](https://ntrs.nasa.gov/citations/19940028444) NASA TM-109112. *(No DOI.)*
 """
 struct IFLowStorageRK4 <: AbstractIntegrator end
 
