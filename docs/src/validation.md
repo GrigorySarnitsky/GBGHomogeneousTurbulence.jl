@@ -42,8 +42,8 @@ The viscosity is set by the resolved resolution criterion ``\kappa_{\max}\eta = 
 edge times Kolmogorov microscale): under the smooth filter that edge is 0.8 of
 the Nyquist wavenumber, ``\kappa_{\max} = 0.8 \kappa_{\mathrm{Ny}} = 51.2``
 (the per-step filter damping overtakes the viscous rate ``\nu\kappa^{2}`` there), so
-``\eta = 1.5/51.2`` and ``\nu = (\varepsilon\eta^{4})^{1/3} = \eta^{4/3}``. The grid-band figure is
-``\kappa_{\mathrm{Ny}}\eta = 1.875``. (TurTLE's `kMeta` = 1.476 differs in normalizing
+``\eta = 1.5/51.2`` and ``\nu = (\varepsilon\eta^{4})^{1/3} = \eta^{4/3}``. Measured at the Nyquist
+wavenumber, the same criterion is ``\kappa_{\mathrm{Ny}}\eta = 1.875``. (TurTLE's `kMeta` = 1.476 differs in normalizing
 its cutoff by ``N/2 - 1`` instead of ``N/2``, for ``N`` grid points per axis.) Because the forcing
 fixes the injection rate, ``\varepsilon`` is an *input*; the velocity scale ``u'`` and
 ``\mathrm{Re}_\lambda`` are *outputs* — their agreement is tested.
@@ -81,7 +81,7 @@ Every step of that import is witnessed, not assumed:
 |:---|:---|
 | state fidelity: ``k`` and ``\varepsilon`` of the imported state vs TurTLE's own ``t_0`` sample | relative difference 0.0 (bit-exact) |
 | curl round trip: ``\nabla\times`` applied to the recovered velocity vs the injected vorticity | ``1.4 \times 10^{-16}`` |
-| interpolation parity: ``\boldsymbol{u}(t_0, \boldsymbol{X}_0)``, the velocity at the tracers' handoff positions, sampled by this package's Catmull–Rom vs TurTLE's stored I4O3-kernel sample | ``1.6 \times 10^{-14}`` over all ``10^4`` tracers |
+| interpolation parity: ``\boldsymbol{u}(t_0, \boldsymbol{X}_0)``, the velocity at the tracers' handoff positions, sampled by this package's Catmull–Rom vs TurTLE's stored cubic-spline sample on a four-point kernel (I4O3) | ``1.6 \times 10^{-14}`` over all ``10^4`` tracers |
 | Adams–Bashforth history slot order | pinned bitwise against TurTLE's stored per-step samples |
 
 ## Results
@@ -194,8 +194,8 @@ discrete routes.
 - **The agreement has the same structure, with an instructive seed ladder.** ``k`` and ``\varepsilon`` track
   at ``10^{-6}``–``10^{-5}`` relative through ``t \approx 5``, separating from a seed of
   ``\sim 6 \times 10^{-7}`` at ``t = 1`` — the *truncation-level* difference of two tableaux on
-  two step sizes, against ``\sim 10^{-12}`` for the matched-tableau pair: same physics reached by
-  discretizations of increasing unlikeness, separating at exactly the level each unlikeness
+  two step sizes, against ``\sim 10^{-12}`` for the matched-tableau pair: the same physics, reached by
+  discretizations of increasing unlikeness, separates at exactly the level each unlikeness
   predicts. Window means agree to ``0.2\%`` in ``\langle\varepsilon\rangle_T`` and ``3\%`` in ``\langle k\rangle_T``
   (two 15-turnover realizations of the same statistics).
 - **``\rho_u`` is again indistinguishable** through the physical decay: ``5 \times 10^{-6}`` at
@@ -216,7 +216,7 @@ threads on a 12-core CPU) and this package 265 seconds on a single AMD RX 7900 X
 
 ## Reproducing the comparison
 
-The six published files (release assets; verify the hashes):
+The six published files are release assets; download them and verify their hashes:
 
 ```
 repo=https://github.com/GrigorySarnitsky/GBGHomogeneousTurbulence.jl
@@ -253,6 +253,9 @@ the witnesses above, and the instrumented run; the storage backend is one consta
 
 ```julia
 using GBGHomogeneousTurbulence
+# `domain` is the 128³ box of side 2π, `imported_state` and `imported_tracers` are
+# read from the handoff file, and `record` is the callback passed to run!, which
+# records k, ε, and ρ_u online
 sim = Simulation(domain; viscosity = 9.032e-3,
                  velocity_forcing = ConstantPower(injection_rate = 1.0,
                                                   lowest_shell = 1, highest_shell = 2),
@@ -260,5 +263,5 @@ sim = Simulation(domain; viscosity = 9.032e-3,
                  particles = ParticleTracking(imported_tracers;
                      particle_integration_scheme = AB(4)),
                  state = imported_state)
-run!(record, sim; dt = 0.002)   # a stopping criterion that records k, ε, and ρ_u online
+run!(record, sim; dt = 0.002)
 ```

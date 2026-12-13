@@ -9,7 +9,7 @@
 """
     State
 
-The evolving state a run advances, and how it is seeded:
+This module holds the evolving state a run advances, and seeds it:
 - [`ResolvedFields`](@ref) — the evolving velocity and scalar in spectral representation, and any
   forcing's evolving state. This is the single source of truth: the physical fields are recovered from
   it and never held in the state.
@@ -83,8 +83,8 @@ end
     ResolvedFields(velocity_spectral, scalar_spectral,
                    velocity_forcing_state = nothing, scalar_forcing_state = nothing)
 
-The record of what a run advances: the evolving fields in spectral representation — the single
-source of truth — and the evolving state of any forcing that carries one. The velocity, vorticity, and
+This is the record of what a run advances: the evolving fields in spectral representation (the
+single source of truth) and the evolving state of any forcing that carries one. The velocity, vorticity, and
 scalar in physical representation are recoveries of the fields, not part of the record — since it
 holds no derived copies, nothing in it can fall out of date. The
 [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) that closes each step recovers the
@@ -109,7 +109,7 @@ The positional form wraps existing fields without copying them, which is how a s
 - `velocity_forcing_state`, `scalar_forcing_state` — each forcing's evolving state. A forcing's
   [`initial_forcing_state`](@ref GBGHomogeneousTurbulence.Forcing.initial_forcing_state) creates
   it and its [`prepare_forcing!`](@ref GBGHomogeneousTurbulence.Forcing.prepare_forcing!) advances it
-  once per step; it is `nothing` for a forcing without one, which is every strategy but
+  once per step; it is `nothing` for a forcing without one, which is every forcing but
   [`StochasticOU`](@ref GBGHomogeneousTurbulence.Forcing.StochasticOU), whose state is a
   [`StochasticOUState`](@ref GBGHomogeneousTurbulence.Forcing.StochasticOUState). A stochastic forcing's
   process lives here rather than in the forcing, so this record is the whole evolving state of the
@@ -176,16 +176,16 @@ end
 
 Fill `û` (a velocity field in spectral representation) with a random, divergence-free velocity
 ``\\boldsymbol{u}`` concentrated at large scales, dealiased and rescaled so the kinetic energy
-``\\tfrac{1}{2}\\langle\\lvert\\boldsymbol{u}\\rvert^{2}\\rangle`` equals the requested
+``\\tfrac{1}{2}\\langle\\lvert\\boldsymbol{u}\\rvert^{2}\\rangle`` equals
 `kinetic_energy`. The Leray–Helmholtz projection ``\\mathbb{P}`` enforces
-``\\nabla\\cdot\\boldsymbol{u} = 0``.
+``\\nabla\\cdot\\boldsymbol{u} = 0``. Returns `û`.
 
 # Arguments
 - `û` — the velocity field in spectral representation to fill.
 - `domain` — the [`FixedDomain`](@ref) the field is generated on.
 - `kinetic_energy` — the kinetic energy the seeded field is rescaled to.
 - `peak_shell = 2.0` — the wavenumber ``\\kappa_{\\mathrm{p}}`` at which the seed's spectrum peaks,
-  in units of the box's fundamental ``2\\pi/L``: ``\\kappa_{\\mathrm{p}}`` is `peak_shell` times ``2\\pi/L``.
+  in units of the fundamental wavenumber ``2\\pi/L``: ``\\kappa_{\\mathrm{p}}`` is `peak_shell` times ``2\\pi/L``.
 - `rng = default_rng()` — the random stream.
 
 The velocity is concentrated at large scales by a Gaussian envelope
@@ -198,8 +198,6 @@ seed into shells the dealiasing truncation zeroes, and the seeder warns when it 
 
 The seed is a starting point for the warm-up, not an initial condition the package vouches for:
 the field a run begins measuring is the one its warm-up has brought to stationarity.
-
-Returns `û`.
 """
 function random_solenoidal_velocity_spectral!(û, domain::FixedDomain, kinetic_energy::Real;
                                      peak_shell::Real = DEFAULT_PEAK_SHELL,
@@ -238,16 +236,16 @@ end
 
 Fill `φ̂` (the scalar ``\\varphi`` in spectral representation) with a random, mean-zero scalar
 concentrated at large scales, dealiased and rescaled so the variance ``\\langle\\varphi^{2}\\rangle``
-equals the requested `scalar_variance`. The mean vanishes by construction: the envelope is zeroed at
+equals `scalar_variance`. The mean vanishes by construction: the envelope is zeroed at
 ``\\boldsymbol{\\kappa}=\\boldsymbol{0}``, and that mode's coefficient *is* the spatial mean
-``\\langle\\varphi\\rangle``.
+``\\langle\\varphi\\rangle``. Returns `φ̂`.
 
 # Arguments
 - `φ̂` — the scalar field in spectral representation to fill.
 - `domain` — the [`FixedDomain`](@ref) the field is generated on.
 - `scalar_variance` — the variance the seeded field is rescaled to.
 - `peak_shell = 2.0` — the wavenumber ``\\kappa_{\\mathrm{p}}`` at which the seed's spectrum peaks,
-  in units of the box's fundamental ``2\\pi/L``: ``\\kappa_{\\mathrm{p}}`` is `peak_shell` times ``2\\pi/L``.
+  in units of the fundamental wavenumber ``2\\pi/L``: ``\\kappa_{\\mathrm{p}}`` is `peak_shell` times ``2\\pi/L``.
 - `rng = default_rng()` — the random stream.
 
 The scalar is concentrated at large scales by a Gaussian envelope
@@ -258,10 +256,7 @@ Keep ``\\kappa_{\\mathrm{p}}`` well below the dealias cutoff: a peak near or abo
 pre-rescale seed into shells the dealiasing truncation zeroes, and the seeder warns when it reaches
 the cutoff.
 
-As for the velocity, the seed is a starting point for the warm-up, not an initial condition the
-package vouches for.
-
-Returns `φ̂`.
+The seed is a starting point for the warm-up, not an initial condition the package vouches for.
 """
 function random_scalar_spectral!(φ̂, domain::FixedDomain, scalar_variance::Real;
                         peak_shell::Real = DEFAULT_PEAK_SHELL,
@@ -321,8 +316,8 @@ function write_state end
 Rebuild a [`ResolvedFields`](@ref) from the group [`write_state`](@ref) wrote, allocated on and
 copied to the storage backend of `domain`, a [`FixedDomain`](@ref) that must agree with the file in
 grid (point count, side length and origin) and element type. A domain that disagrees is refused with an `ArgumentError`, as is a group
-not written by `write_state`. The forcing states come back with the fields; a group written before
-forcing states were stored reads with none, and a run adopting it starts its forcing afresh.
+not written by `write_state`. The forcing states come back with the fields; a group that holds no
+forcing states reads with none, and a run adopting it starts its forcing afresh.
 Available once the `HDF5` package is loaded.
 
 # Arguments

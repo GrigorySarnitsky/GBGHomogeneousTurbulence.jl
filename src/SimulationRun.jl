@@ -17,7 +17,7 @@
 """
     SimulationRun
 
-The run layer:
+This module holds the run layer:
 
 - [`Simulation`](@ref) — everything the next iteration needs, in one value: the domain, the
   fields at the current instant, the observables cache, the equations of motion with their
@@ -169,7 +169,9 @@ and are not given again. A run built with `particles = nothing` carries no trace
 
 - `tracers` — the tracer set to adopt, in the second form. Its arrays become the run's own and
   are not copied, so two runs must not adopt one set, and it must live on the domain's storage
-  backend. The run starts a new trail of the velocity at them; restoring a stored one alongside
+  backend. The run starts a new
+  [trail](@ref GBGHomogeneousTurbulence.Cache.velocity_at_particles_trail) of the velocity at them,
+  the samples a multistep scheme works from; restoring a stored one alongside
   the positions is [`read_simulation`](@ref)'s job.
 
 - `particle_integration_scheme = ABM(2)` — the scheme that advances the trajectories in time, an
@@ -275,7 +277,7 @@ A `Simulation` bundles everything the next iteration needs: the [`FixedDomain`](
 assembly scratch), the chosen field integration scheme, the [`ResolvedFields`](@ref) state (the velocity
 ``\\hat{\\boldsymbol{u}}`` and passive scalar ``\\hat\\varphi`` in spectral representation), the
 [`ObservablesCache`](@ref) holding what the last iteration deposited, any [`Tracers`](@ref) with
-their integration scheme and the traversal order, the timestep settings,
+their integration scheme and the memory-locality order they are visited in, the timestep settings,
 and a clock.
 
 Its two forms differ only in where the `FixedDomain` comes from. The *domain-building* form,
@@ -318,7 +320,7 @@ so, holds ``\\varepsilon``. The viscosity is derived from the grid, or supplied:
     ``\\mathrm{Re}_{\\mathrm{box}} = (L/\\eta)^{4/3}`` — the highest the grid resolves to that
     criterion — at which ``\\tilde{k}`` is read, and then
     ``\\nu = \\varepsilon^{1/3}\\eta^{4/3}``. Since ``\\kappa_{\\max}\\eta = f_{\\mathrm{res}}\\pi\\eta/\\Delta x`` with ``f_{\\mathrm{res}}`` the
-    resolved-Nyquist fraction and ``\\Delta x = L/N`` the spacing of ``N`` grid points per side, `κ_max_η = 2` gives ``\\Delta x \\approx \\eta`` under the default
+    fraction of the Nyquist wavenumber the strategy resolves, and ``\\Delta x = L/N`` the spacing of ``N`` grid points per side, `κ_max_η = 2` gives ``\\Delta x \\approx \\eta`` under the default
     ``2/3`` rule. The chosen ``\\nu``, ``k``, ``\\varepsilon`` and ``\\mathrm{Re}_\\lambda`` are logged, with what
     the forcing guarantees.
 
@@ -365,8 +367,8 @@ The domain group:
 - `grid_points_per_axis` — the number of grid points ``N`` along each side; required.
 - `side_length = 2π` — the box side ``L``.
 - `dealiasing = TwoThirds()` — the [`DealiasingStrategy`](@ref) (``2/3`` sharp, `HouLi` smooth, or
-  `PhaseShift`); it sets the retained band (hence the CFL step) and the resolved band (hence the
-  ``\\kappa_{\\max}`` of `κ_max_η`).
+  `PhaseShift`); it sets the retained band, the modes it keeps energetic (hence the CFL step), and
+  the resolved band, those whose dynamics is genuine Navier–Stokes (hence the ``\\kappa_{\\max}`` of `κ_max_η`).
 - `element_type = Float64`, `array_family = Array` — the real element type and storage backend
   ([Memory footprint on a GPU](@ref) sizes a run).
 - `fft_flags = nothing`, `fft_timelimit = Inf` — the FFT planner request, forwarded to the
@@ -403,7 +405,7 @@ The run group, `kwargs...` in both signatures
   in units of the box's fundamental ``2\\pi/L`` as the forcing bands are, for the velocity and the
   scalar alike. Keep ``\\kappa_{\\mathrm{p}}`` well below the dealias cutoff: a peak near or above
   it concentrates the seed, before its energy rescale, in shells the dealiasing holds empty, and the
-  seeders warn when the peak reaches the cutoff. The seed's shape is deliberately the
+  constructor warns when the peak reaches the cutoff. The seed's shape is deliberately the
   only one offered: the initial condition this package vouches for is the state the warm-up has
   brought to stationarity, not the seed, and a seed shaped to a reference spectrum is a research
   question of its own, outside this package.
@@ -476,7 +478,7 @@ sim = Simulation(domain; viscosity = 1e-2)
     ``\\tilde{k}`` and the band's share of ``k`` are provisional, the same for every forcing strategy,
     and not yet dependent on the Reynolds number; the values per band are listed at
     `kinetic_energy_in_box_units`. A forcing that holds ``k`` or ``\\varepsilon`` exactly meets that
-    member; the rest of the stationary state, and a filled strength, are as good as the model.
+    member; the rest of the stationary state, and a filled strength, are as good as these placeholders.
 
 # Fields
 Three of these are what a user reads — `state`, `cache`, and `tracers`. The rest are the run's
@@ -491,9 +493,9 @@ runs on, which holds partial values while a step is in flight and is read only b
 - `tracers`, `particle_integration_scheme`, `shortened_first_steps`, `particle_traversal` — the
   `Tracers` being advected along with the fields, the scheme advancing them along their
   trajectories, whether the first timesteps are shortened for it, and the
-  [`ParticleTraversal`](@ref GBGHomogeneousTurbulence.Particles.ParticleTraversal) the gathers
-  visit the tracers in (`nothing` under `traversal_mode = :none`). `nothing`, and `false`, when the
-  run carries no tracers.
+  [`ParticleTraversal`](@ref GBGHomogeneousTurbulence.Particles.ParticleTraversal), the order the
+  interpolations at the tracers visit them in (`nothing` under `traversal_mode = :none`). They are
+  `nothing`, and `false`, when the run carries no tracers.
 - `cfl`, `max_dt`, `clock` — the advective-CFL coefficient, the caller's ceiling on the adaptive
   step in the run's own time units (`Inf` when none), and the time/step counter.
 """
@@ -603,9 +605,9 @@ both `κ_max_η` and `viscosity`, or a given `viscosity` with no ``\\varepsilon`
 ``10^{6}`` of ``k^{3/2}/L`` that gives ``k``.
 
 !!! warning "A prediction, not a measurement"
-    The values rest on the model's placeholder ``\\tilde{k}`` and ``k_{\\mathrm{band}}/k``, which are
+    The values rest on the placeholder fits of ``\\tilde{k}`` and ``k_{\\mathrm{band}}/k``, which are
     provisional and do not yet depend on the Reynolds number. A forcing that holds ``\\varepsilon`` or
-    ``k`` exactly meets that member in the stationary mean; the rest is as good as the model.
+    ``k`` exactly meets that member in the stationary mean; the rest is as good as those fits.
 """
 function predicted_stationary_state(domain::FixedDomain; velocity_forcing = ConstantPower(),
                                     kinetic_energy = nothing, dissipation = nothing,
@@ -1697,12 +1699,13 @@ function write_simulation end
 
 Restore a run from the group [`write_simulation`](@ref) wrote. The [`Simulation`](@ref) is rebuilt
 through its own constructor from the recorded parameters, adopting the stored state rather than
-seeding one; the positions, the deposited observables, the trail of the velocity at the particles
-and the clock follow. The
+seeding one; the positions, the deposited observables, the
+[trail](@ref GBGHomogeneousTurbulence.Cache.velocity_at_particles_trail) of the velocity at the
+particles and the clock follow. The
 next [`advance!`](@ref) continues the run, a stochastic forcing's realization included.
 
 A group not written by `write_simulation`, written by a newer schema version, or written with
-tracers before version 0.3 (it lacks the samples' times), is refused with an
+tracers before package version 0.3 (it lacks the samples' times), is refused with an
 `ArgumentError`. Available once the `HDF5` package is loaded.
 
 # Arguments

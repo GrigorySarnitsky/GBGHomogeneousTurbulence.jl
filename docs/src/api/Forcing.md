@@ -59,7 +59,7 @@ DeferredForcing
 This section documents the method that creates a strategy's evolving state, then the four methods a
 strategy may define, each doing nothing by default, in the order a run calls them:
 [`steady_linear_rate`](@ref GBGHomogeneousTurbulence.Forcing.steady_linear_rate), once, when the
-generator is built; [`prepare_forcing!`](@ref GBGHomogeneousTurbulence.Forcing.prepare_forcing!),
+run is set up; [`prepare_forcing!`](@ref GBGHomogeneousTurbulence.Forcing.prepare_forcing!),
 once per step; [`add_forcing_source!`](@ref GBGHomogeneousTurbulence.Forcing.add_forcing_source!), at
 every Runge–Kutta stage; and [`project_forcing!`](@ref GBGHomogeneousTurbulence.Forcing.project_forcing!),
 after the step.

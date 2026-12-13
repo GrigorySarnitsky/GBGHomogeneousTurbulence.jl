@@ -3,8 +3,8 @@
 `GBGHomogeneousTurbulence.jl` is a small, focused pseudospectral direct-numerical-simulation (DNS)
 package for homogeneous isotropic turbulence on a three-dimensional periodic domain: an incompressible
 velocity field ``\boldsymbol{u}`` together with a single passive scalar ``\varphi``, each optionally
-forced, advanced by a choice of integrating-factor time-stepping scheme, with Lagrangian particle
-tracking and field sampling.
+forced, advanced by a choice of integrating-factor time-stepping scheme, with field sampling along
+Lagrangian particle trajectories.
 
 It is built on [`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl), which
 supplies every field operation — transforms, differential operators, convolution,
@@ -15,7 +15,7 @@ lets a run outgrow one.
 
 ## Installation
 
-Install it by name from the GBG packages' own registry,
+Install it by name from the GBG packages' registry,
 [GBGRegistry](https://github.com/GrigorySarnitsky/GBGRegistry), added after `General`:
 
 ```julia
@@ -34,7 +34,7 @@ pkg> add GBGHomogeneousTurbulence
 
 GBGPeriodicFields comes with it. Julia 1.12 or later is required.
 
-Then:
+Load it:
 
 ```julia
 using GBGHomogeneousTurbulence
@@ -101,36 +101,35 @@ dealiased by the default ``2/3`` rule (other strategies are available).
 
 ## Components
 
-The run layer leads; the others are in dependency order, none using one below it. The
+First comes `SimulationRun`, through which a user runs a simulation; the others follow in
+dependency order, none using one below it. The
 [API overview](api.md) follows the same order.
 
-- [`SimulationRun`](api/SimulationRun.md): the ergonomic run layer — `Simulation`, and the
-  Courant–Friedrichs–Lewy (CFL) adaptive loop ([`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) / [`run!`](@ref GBGHomogeneousTurbulence.SimulationRun.run!) / [`warmup!`](@ref GBGHomogeneousTurbulence.SimulationRun.warmup!)) that drives it. Read the state through `sim.state`, and through `sim.cache` the observables
-  the last *iteration* (one advance of the run; the notation page's vocabulary gives its full
-  anatomy) left at its end.
+- [`SimulationRun`](api/SimulationRun.md): `Simulation`, and the
+  Courant–Friedrichs–Lewy (CFL) adaptive loop ([`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) / [`run!`](@ref GBGHomogeneousTurbulence.SimulationRun.run!) / [`warmup!`](@ref GBGHomogeneousTurbulence.SimulationRun.warmup!)) that drives it. Given a `Simulation` `sim`, read the state through `sim.state`, and through
+  `sim.cache` the observables the last *iteration* (one advance of the run) left at its end.
 - [`SimulationDomain`](api/SimulationDomain.md): the discretized periodic box a run lives on — the
   [`FixedDomain`](@ref GBGHomogeneousTurbulence.SimulationDomain.FixedDomain), its choice of [`DealiasingStrategy`](@ref GBGHomogeneousTurbulence.SimulationDomain.DealiasingStrategy), and the scratch-field allocators.
 - [`Observables`](api/Observables.md): the measured functions of state — the energy and dissipation
   diagnostics of the flow and the scalar (including
   [`kinetic_energy_and_dissipation`](@ref GBGHomogeneousTurbulence.Observables.kinetic_energy_and_dissipation), both in one pass), the developed-turbulence marker ([`derivative_skewness`](@ref GBGHomogeneousTurbulence.Observables.derivative_skewness)),
   the spectrum-derived scales, the CFL speed bound ([`max_speed`](@ref GBGHomogeneousTurbulence.Observables.max_speed)), and the one field-valued
-  observable, the vorticity recovery.
+  observable, the vorticity computed from the velocity.
 - [`State`](api/State.md): the evolving state ([`ResolvedFields`](@ref GBGHomogeneousTurbulence.State.ResolvedFields), from which every other representation is recovered) a step
   advances, and the random initial conditions — a divergence-free velocity and a mean-zero scalar.
 - [`Particles`](api/Particles.md): the Lagrangian particles — today the massless tracer — with
   field sampling along their trajectories, a selectable interpolation scheme, and the trail of a
   quantity's last few samples, for its time derivative there.
 - [`Cache`](api/Cache.md): the [`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache) — where each iteration leaves the observables it
-  produced, read through checked reads that serve the deposited value or throw. Nothing is ever recomputed on
-  a read.
+  produced, read through accessors that return the stored value, never recomputing it, or throw
+  when it is out of date.
 - [`Forcing`](api/Forcing.md): the interchangeable energy-injection strategies under [`AbstractForcing`](@ref GBGHomogeneousTurbulence.Forcing.AbstractForcing),
   chosen independently for the velocity and the scalar.
 - [`Generator`](api/Generator.md): the flow's equations of motion — the rotational-form Navier–Stokes
   right-hand side, the passive-scalar advection, and the exact viscous integrating factor — gathered
-  into one object, the [`ResolvedGenerator`](@ref GBGHomogeneousTurbulence.Generator.ResolvedGenerator), which a scheme consumes through a fixed set of functions —
+  into one object, the [`ResolvedGenerator`](@ref GBGHomogeneousTurbulence.Generator.ResolvedGenerator), which a time-stepping scheme consumes through a fixed set of functions —
   [`prepare!`](@ref GBGHomogeneousTurbulence.Generator.prepare!), [`velocity_rhs!`](@ref GBGHomogeneousTurbulence.Generator.velocity_rhs!), [`scalar_rhs!`](@ref GBGHomogeneousTurbulence.Generator.scalar_rhs!), [`velocity_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.velocity_integrating_factor),
-  [`scalar_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.scalar_integrating_factor) and [`finalize!`](@ref GBGHomogeneousTurbulence.Generator.finalize!) —
-  rather than assembling the physics itself.
+  [`scalar_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.scalar_integrating_factor) and [`finalize!`](@ref GBGHomogeneousTurbulence.Generator.finalize!).
 - [`Propagator`](api/Propagator.md): the interchangeable integrating-factor schemes under
   [`AbstractIntegrator`](@ref GBGHomogeneousTurbulence.Propagator.AbstractIntegrator).
 - [`ParticlePropagator`](api/ParticlePropagator.md): the interchangeable particle integration

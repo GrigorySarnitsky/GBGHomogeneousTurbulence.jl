@@ -11,9 +11,9 @@
 """
     Generator
 
-The module holds the flow's equations of motion — the incompressible Navier–Stokes right-hand side
-in rotational form (the dealiased, Leray-projected nonlinear term), the passive-scalar advection,
-and the exact viscous integrating factor — in these parts:
+The module holds the flow's *generator*, the right-hand side of its equations of motion that
+advances the state: the incompressible Navier–Stokes right-hand side in rotational form, the
+passive-scalar advection, and the exact viscous integrating factor. Its parts are these:
 
 - [`FlowConditions`](@ref) — the physical conditions the right-hand side is built from (the viscosity,
   the Schmidt number, the forcings).
@@ -24,8 +24,10 @@ and the exact viscous integrating factor — in these parts:
   dealiased term plus its additive forcing source) at a stage state.
 - [`velocity_integrating_factor`](@ref), [`scalar_integrating_factor`](@ref) — supply each field's
   viscous/diffusive integrating factor, with any linear forcing rate folded in.
-- [`finalize!`](@ref) — apply the post-step forcing projections; the *iteration* closes later, when
-  [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) writes the step's observables into the observables cache.
+- [`finalize!`](@ref) — apply the post-step forcing projections; the *iteration* ends later,
+  when [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!)
+  writes the step's observables into the
+  [observables cache](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache).
 """
 module Generator
 
@@ -44,7 +46,7 @@ export FlowConditions, ResolvedGenerator,
 """
     FlowConditions(; viscosity, schmidt, velocity_forcing, scalar_forcing)
 
-The physical conditions the generator is built from — the kinematic viscosity ``\\nu`` (`viscosity`),
+These are the physical conditions the generator is built from: the kinematic viscosity ``\\nu`` (`viscosity`),
 the Schmidt number ``\\mathrm{Sc}`` (`schmidt`; the scalar diffusivity is
 ``\\varkappa = \\nu/\\mathrm{Sc}``), and the velocity and scalar forcing strategies
 (`velocity_forcing`, `scalar_forcing`, both
@@ -138,8 +140,8 @@ FlowConditions(viscosity::Real, schmidt::Real, velocity_forcing::AbstractForcing
 """
     scalar_diffusivity(conditions) -> Float64
 
-The scalar diffusivity ``\\varkappa = \\nu/\\mathrm{Sc}`` the [`FlowConditions`](@ref) `conditions`
-imply for the passive scalar.
+This is the scalar diffusivity ``\\varkappa = \\nu/\\mathrm{Sc}`` the [`FlowConditions`](@ref)
+`conditions` imply for the passive scalar.
 """
 scalar_diffusivity(conditions::FlowConditions) = conditions.viscosity / conditions.schmidt
 
@@ -250,15 +252,14 @@ it can never assemble the right-hand side from a mismatched intermediate state.
 [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) builds one for
 you.
 
-!!! note "One optimization crosses two verbs"
-    Under `PhaseShift`, `velocity_rhs!` leaves the stage's displaced velocity fresh for the same
-    stage's `scalar_rhs!` to reuse. Neither verb's signature carries the handoff: the generator
-    records which `û` the displaced velocity was taken of, and `scalar_rhs!` reuses the scratch only
-    when that record matches its own `û` and its caller promises through
-    `displaced_velocity_current` that the scratch is still fresh. The record is opportunistic,
-    never load-bearing — a
-    mismatch only forces a redundant rebuild with the same value: a `scalar_rhs!` handed a different
-    `û` than the recorded one rebuilds the displaced velocity itself, value-identically.
+!!! note "One optimization crosses two protocol functions"
+    Under `PhaseShift`, `velocity_rhs!` leaves the stage's displaced velocity (the velocity
+    recovered on the grid shifted by half a cell) fresh for the same stage's `scalar_rhs!` to
+    reuse. Neither function's signature carries the handoff: the generator records which `û` the
+    displaced velocity was taken of, and `scalar_rhs!` reuses the scratch only when that record
+    matches its own `û` and its caller promises, through its keyword `displaced_velocity_current`,
+    that the scratch is still fresh. The record is never load-bearing: a mismatch only forces a
+    rebuild of the same value.
 
 # Fields
 - `conditions` — the `FlowConditions` parameter record (``\\nu``, ``\\mathrm{Sc}``, the forcings).
@@ -272,11 +273,12 @@ you.
 - `velocity_rate`, `scalar_rate` — each field's steady linear forcing rate
   ``A(\\boldsymbol{\\kappa})``, as its forcing's
   [`steady_linear_rate`](@ref GBGHomogeneousTurbulence.Forcing.steady_linear_rate) returned it when
-  the generator was built: a radial kernel for [`Linear`](@ref GBGHomogeneousTurbulence.Forcing.Linear), which stores nothing. The
-  integrating-factor verbs return them alongside the viscous coefficient, so the forcing rides the
+  the generator was built. For [`Linear`](@ref GBGHomogeneousTurbulence.Forcing.Linear) it is a
+  radial kernel, evaluated per mode from the wavenumber magnitude and never stored. The
+  integrating-factor functions return them alongside the viscous coefficient, so the forcing rides the
   exact linear solve instead of being added afterwards. Each is `nothing` for a field driven any
   other way, and `scalar_rate` also for a scalar-free generator.
-- `displaced_velocity_source` — the `û` whose displaced velocity `phase_shift.u_shifted` holds,
+- `displaced_velocity_source` — the `û` whose displaced velocity the `phase_shift` buffer holds,
   left fresh by `velocity_rhs!` for the same stage's `scalar_rhs!` (`PhaseShift` only). Reuse takes
   two conditions together: this record must match the caller's `û`, and the caller must promise
   through `displaced_velocity_current` that the scratch is still fresh. The record alone can only
@@ -358,7 +360,7 @@ the generator was built.
 - `generator` — the [`ResolvedGenerator`](@ref) being opened.
 - `state` — the start-of-step [`ResolvedFields`](@ref GBGHomogeneousTurbulence.State.ResolvedFields)
   the forcings read, whose evolving states they advance.
-- `domain` — the [`FixedDomain`](@ref) the rates are formed on.
+- `domain` — the [`FixedDomain`](@ref) on which the forcings advance their states.
 - `dt` — the timestep the forcings prepare for.
 
 Returns `generator`.
@@ -384,7 +386,7 @@ rescale of a [`VarianceRescaling`](@ref GBGHomogeneousTurbulence.Forcing.Varianc
 advanced state, velocity first, then the scalar when the run carries one. A scheme calls this once
 after its final stage, so everything that follows the step — the diagnostics, the derived
 observables, the tracer advance — sees the forced end-of-step fields. The name is this protocol's
-step-closing verb, unrelated to `Base.finalize`, Julia's garbage-collection finalizer vocabulary.
+step-closing function, unrelated to `Base.finalize`, Julia's garbage-collection finalizer vocabulary.
 
 # Arguments
 - `generator` — the [`ResolvedGenerator`](@ref) whose forcings project.
@@ -453,11 +455,11 @@ generator's velocity forcing (its
 sign costs nothing: the product is formed as the negated Lamb vector
 ``\\boldsymbol{u}\\times\\boldsymbol{\\omega}``, operands in the order that carries the sign.
 
-A mask
-strategy (`TwoThirds`, `HouLi`) forms the term once from `u`, `ω` and multiplies by the low-pass `domain.dealias`,
-leaving `û` unused; `PhaseShift` forms it twice — from `u`, `ω`, and from the fields
-recovered on a grid displaced by half a cell (using `û` and the generator's displaced-evaluation
-scratch) — averages the two to cancel the aliasing, then truncates spherically with `domain.dealias`.
+A mask strategy (`TwoThirds`, `HouLi`) forms the term once from `u`, `ω_consumed` and multiplies
+by the domain's dealiasing multiplier, leaving `û` unused; `PhaseShift` forms it twice — from `u`,
+`ω_consumed`, and from the fields recovered on a grid displaced by half a cell (using `û` and the
+generator's displaced-evaluation scratch) — averages the two to cancel the aliasing, then truncates
+spherically with that multiplier.
 
 Two linear pieces are deliberately not in `N̂`: the viscous term and the exactly-linear part of a
 forcing are advanced exactly by the integrating factor ([`velocity_integrating_factor`](@ref)).
@@ -604,8 +606,8 @@ the result, and `u_consumed` is consumed in place — the `_consumed` suffix mar
 In conservative form the advection is ``-\\nabla\\cdot(\\boldsymbol{u}\\varphi)`` (equal to
 ``-\\boldsymbol{u}\\cdot\\nabla\\varphi`` since ``\\nabla\\cdot\\boldsymbol{u} = 0``). The conservative
 form conserves the scalar mean exactly: the divergence has no ``\\boldsymbol{\\kappa}=\\boldsymbol{0}``
-component, and the dealias kernel `domain.dealias` (the sharp ``2/3`` rule by default) leaves that
-mode untouched.
+component, and the domain's dealiasing multiplier (the sharp ``2/3`` rule by default) leaves
+that mode untouched.
 
 The term is computed pseudospectrally as
 ``- \\operatorname{dealias}\\bigl(\\mathrm{i}\\boldsymbol{\\kappa}\\cdot\\widehat{\\boldsymbol{u}\\varphi}\\bigr)``,

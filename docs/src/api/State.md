@@ -7,9 +7,8 @@ Order   = [:module]
 
 ## The state
 
-The evolving fields a run advances, in spectral representation — the single source of truth — and
-the evolving state of any forcing that carries one. The
-physical representations are recovered from it with the source-preserving four-argument form of
+The state holds the evolving fields a run advances, in spectral representation (the single source of
+truth) and the evolving state of any forcing that carries one. The physical representations are recovered from it with the source-preserving four-argument form of
 [`to_physical!`](@extref GBGPeriodicFields GBGPeriodicFields.Fields.to_physical!), and the vorticity
 with [`vorticity_physical!`](@ref) — see [Observables](Observables.md).
 

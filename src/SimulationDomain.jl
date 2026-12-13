@@ -10,9 +10,9 @@
 """
     SimulationDomain
 
-The discretized periodic box a run lives on — the reusable, read-only frame:
+This module holds the discretized periodic box a run lives on, the reusable, read-only frame:
 - [`FixedDomain`](@ref) — the fixed, unsheared cubic box (grid, transform plans, spectral multipliers,
-  and the lazy ``\\lvert\\boldsymbol{\\kappa}\\rvert^2`` and dealias kernels).
+  and the ``\\lvert\\boldsymbol{\\kappa}\\rvert^2`` and dealias kernels, evaluated per mode and never stored).
 - [`DealiasingStrategy`](@ref) — the aliasing-control strategy, [`TwoThirds`](@ref), [`HouLi`](@ref), or
   [`PhaseShift`](@ref), and the two band edges it sets, [`max_retained_wavenumber`](@ref) and
   [`max_resolved_wavenumber`](@ref).
@@ -65,7 +65,7 @@ The sharp isotropic ``2/3``-rule truncation of Orszag (1971).
 Keep the modes
 ``\\kappa \\le \\kappa_{\\max} = \\tfrac{2}{3}\\kappa_{\\mathrm{Ny}}`` and zero the rest, where
 ``\\kappa_{\\mathrm{Ny}} = \\tfrac{N}{2}\\cdot\\tfrac{2\\pi}{L}`` is the Nyquist wavenumber of ``N``
-points per side of length ``L``, and ``\\kappa_{\\max}`` the dealiased maximum — two-thirds of the way out to Nyquist. It dealiases
+points per side of length ``L``, and ``\\kappa_{\\max}`` the resolved-band edge, which a sharp cutoff makes the retained edge too. It dealiases
 the quadratic nonlinearity exactly, with the narrowest retained band of the three and no taper to evaluate.
 
 # References
@@ -106,8 +106,8 @@ CFL step than the ``2/3`` rule — handled automatically by
   bit-identically.
 
 On the fly, every traversal recomputes the filter's exponential and power per mode;
-`materialized = true` makes that an array read, but the integrating factor's exponential stays
-per mode, so only part of the cost is recovered. Prefer `true` when compute is the scarce resource, `false` when memory is.
+`materialized = true` makes that an array read, but the integrating factor's exponential is still
+computed per mode, so only part of the cost is recovered. Prefer `true` when compute is the scarce resource, `false` when memory is.
 
 !!! note "Retained is not resolved"
     The filter keeps every mode energetic ([`max_retained_wavenumber`](@ref) is the Nyquist), but
@@ -158,8 +158,8 @@ further than the [`TwoThirds`](@ref) rule's ``\\tfrac{2}{3}\\kappa_{\\mathrm{Ny}
 
 Use it when the recovered bulk of that discarded top third — out to
 ``\\approx 0.94\\kappa_{\\mathrm{Ny}}``, never the Nyquist-adjacent remainder — is worth the price: a second nonlinear-term transform
-per stage (``2\\times`` the transforms) and the displaced-evaluation scratch (a field-scale
-spectral-representation buffer per phase-shifted term). Because it retains energy out to
+per stage (``2\\times`` the transforms) and the second evaluation's buffers (a field-scale
+spectral-representation array per phase-shifted term). Because it retains energy out to
 ``\\tfrac{2\\sqrt{2}}{3}\\kappa_{\\mathrm{Ny}}`` it takes a proportionally smaller advective-CFL step
 than the ``2/3`` rule — handled automatically by
 [`recommended_cfl`](@ref GBGHomogeneousTurbulence.Propagator.recommended_cfl).
@@ -200,7 +200,7 @@ _resolved_nyquist_fraction(::PhaseShift) = 2 * sqrt(2) / 3
     FixedDomain(; grid_points_per_axis, side_length, dealiasing, element_type,
                 array_family, fft_flags = nothing, fft_timelimit = Inf)
 
-The discretized periodic box a run lives on — the reusable, read-only frame: a cube of side length
+A `FixedDomain` is the discretized periodic box a run lives on, a reusable, read-only frame: a cube of side length
 `side_length` sampled with `grid_points_per_axis` points along each axis, holding everything the
 pseudospectral method needs on that box.
 
@@ -407,7 +407,9 @@ Retained is not resolved: a mode can carry energy while its dynamics is dominate
 rather than by Navier–Stokes — [`max_resolved_wavenumber`](@ref) bounds the trusted band. The
 retained cutoff is the one for everything that must see every energetic mode: the advective-CFL
 step ([`recommended_cfl`](@ref GBGHomogeneousTurbulence.Propagator.recommended_cfl)), the
-seeders' warning on the initial spectrum's peak, and each forcing's check of its band against it.
+random seed's warning on its spectrum's peak
+([`random_solenoidal_velocity_spectral!`](@ref GBGHomogeneousTurbulence.State.random_solenoidal_velocity_spectral!)),
+and each forcing's check of its band against it.
 """
 function max_retained_wavenumber(domain::FixedDomain)
   N = field_physical_shape(domain.grid, Val(0))[1]
