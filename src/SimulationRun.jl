@@ -415,7 +415,7 @@ The run group, `kwargs...` in both signatures
 - `max_dt = Inf` — a further ceiling on the adaptive timestep, stated in the run's own time units,
   and off unless set. The adaptive step is the smallest of three bounds:
   the advective rule ``\\Delta t = C\\Delta x / u_{\\max}`` (``C`` the `cfl` coefficient, ``u_{\\max}``
-  the largest velocity-component magnitude in the box), the longest mode's diffusive-decay
+  the fastest flow speed on the grid), the longest mode's diffusive-decay
   time ``1/(D\\kappa_{\\min}^{2})`` — with ``\\kappa_{\\min} = 2\\pi/L`` the box's fundamental
   wavenumber and ``D`` the larger of the run's diffusivities (``\\nu``,
   and ``\\varkappa = \\nu/\\mathrm{Sc}`` when a scalar rides), since the faster-diffusing field
