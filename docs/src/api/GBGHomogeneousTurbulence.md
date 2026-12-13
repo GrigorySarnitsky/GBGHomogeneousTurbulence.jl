@@ -5,4 +5,4 @@ Modules = [GBGHomogeneousTurbulence]
 Order   = [:module]
 ```
 
-Every exported name of the submodules is available after `using GBGHomogeneousTurbulence`.
+The umbrella module sets the include order and re-exports the public surface of the submodules.

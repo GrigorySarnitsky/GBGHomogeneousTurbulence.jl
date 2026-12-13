@@ -8,12 +8,12 @@ Order   = [:module]
 
 ## The particle integration scheme
 
-A particle integration scheme, the Lagrangian counterpart of a field scheme, advances the positions one step.
-[`AB`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AB) integrates over the velocity samples
-already taken, at one interpolation per step; [`ABM`](@ref GBGHomogeneousTurbulence.ParticlePropagator.ABM)
+How the positions are advanced over one step — the Lagrangian counterpart of the field schemes.
+[`AB`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AB) integrates over the Lagrangian samples
+already deposited, at one interpolation per step; [`ABM`](@ref GBGHomogeneousTurbulence.ParticlePropagator.ABM)
 corrects that step with a second interpolation, and [`Heun`](@ref GBGHomogeneousTurbulence.ParticlePropagator.Heun)
-is its one-step member. A scheme owns no storage: it works on the positions and the samples the
-[observables cache](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache) keeps.
+is its one-step member. A scheme owns no storage: it works on the positions and on the samples the
+observables cache keeps.
 
 ```@docs
 AbstractParticleIntegrator

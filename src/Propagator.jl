@@ -31,7 +31,7 @@ is advanced exactly and the nonlinear term explicitly by a Runge–Kutta stage c
 - [`AbstractIntegrator`](@ref) — the scheme supertype a run's `field_integration_scheme` is chosen from.
 - [`IFLowStorageRK3`](@ref), [`IFLowStorageRK4`](@ref), [`IFSSPRK3`](@ref), [`IFHeun`](@ref) — the
   schemes (RK3 low-storage, the workhorse; the Carpenter–Kennedy fourth-order sibling at the same
-  two field-sized [registers](@ref IntegratorBuffers), for stability-limited runs; the Shu–Osher SSPRK3 as arranged in the
+  two field-sized registers, for stability-limited runs; the Shu–Osher SSPRK3 as arranged in the
   DNS code TurTLE, for
   code-to-code comparison; IFHeun a two-stage Heun — cheaper in transforms, dearer by one register
   per field, and imaginary-axis unstable).
@@ -92,21 +92,23 @@ exactly that scheme's working set: an array another scheme would use is left `no
 allocated.
 
 Each such array is a *register*: storage a scheme computes one stage into and overwrites at the
-next, holding nothing a caller should read between steps.
+next, holding nothing a caller should read between steps. The observables cache's slots serve the
+same purpose mid-iteration — the step computes its stage recoveries into them — which is why a cached
+field is meaningful only between iterations.
 
-There are deliberately no physical-representation registers here. The step recovers each stage's
-velocity, vorticity and scalar in physical representation into the slots of the run's
-[`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache), its storage of one
-observable each, taken as scratch mid-iteration and refilled at the iteration's end by
-[`deposit!`](@ref); a cached field is therefore meaningful only between iterations.
+There are deliberately no physical-representation registers here: the substage velocity,
+vorticity, and scalar recoveries write into the run's
+[`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache) slots, taken as scratch
+mid-iteration and re-deposited at the iteration's end by [`deposit!`](@ref) — a slot IS its producer's register.
 Likewise there is no integrating-factor register: the exact linear subflow is applied by the
 backend's fused exponential convolution
 ([`exponential_convolve!`](@extref GBGPeriodicFields GBGPeriodicFields.Convolution.exponential_convolve!)),
 evaluated per mode from the factor's parameters, so no
 kernel field is ever built or stored. The right-hand-side assembly scratch (the quadratic
 products, the phase-shift buffers, any steady forcing rate) lives with the generator, on the
-[`ResolvedGenerator`](@ref GBGHomogeneousTurbulence.Generator.ResolvedGenerator), and the buffers
-here are only the scheme's own spectral stage registers.
+[`ResolvedGenerator`](@ref GBGHomogeneousTurbulence.Generator.ResolvedGenerator) — the buffers here
+are
+only the scheme's own spectral stage registers.
 
 # Fields
 - `stage1` — the first Runge–Kutta stage register, allocated by every scheme (the accumulator for
@@ -152,7 +154,7 @@ end
 """
     allocate_buffers(scheme, domain; scalar = false) -> IntegratorBuffers
 
-Allocate the per-step [registers](@ref IntegratorBuffers) a scheme needs, dispatching on the concrete scheme so it allocates
+Allocate the per-step registers a scheme needs, dispatching on the concrete scheme so it allocates
 exactly its working set — never a register another scheme would use. A scheme with no method
 here is a hard error; there is no over-allocating fallback. The constructor of
 a [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) calls this for you.
@@ -200,8 +202,8 @@ itself.
 
 The first stage reads the deposited velocity, vorticity, and scalar in physical representation from
 `cache` — the values of the instant between iterations, deposited by the previous iteration's
-[`deposit!`](@ref); nothing is recomputed on a read. The later stages write their own
-physical-representation fields into that same storage, so the step allocates nothing and occupies no storage beyond its own spectral
+[`deposit!`](@ref); nothing is recomputed on a read. The later stages compute their recoveries into
+those same slots, so the step allocates nothing and occupies no storage beyond its own spectral
 stage registers. The cache's fields epoch — the freshness counter every new deposit is recorded
 at — is advanced when the step completes.
 
@@ -212,8 +214,8 @@ the shared trio `state`, `domain`, `buffers` appears in the same relative order 
 Returns `state`.
 
 !!! note "A step alone leaves the cache mid-iteration"
-    A `step!` alone leaves the cache mid-iteration (its storage taken as scratch): the caller closes
-    the iteration with `deposit!`, which refills it, at the new epoch, from the advanced
+    A `step!` alone leaves the cache mid-iteration (its slots taken as scratch): the caller closes
+    the iteration with `deposit!`, which re-fills every slot, at the new epoch, from the advanced
     state — a hand-run loop is `step!` then `deposit!`, and the run's [`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) does both.
 """
 function step! end
@@ -222,12 +224,12 @@ function step! end
 """
     IFLowStorageRK3()
 
-Integrating-factor third-order low-storage Runge–Kutta of the Williamson (1980) 2N-array family. It
-is the general-purpose workhorse, third-order and stable on the imaginary axis (limit ``\\sqrt{3}``),
+Integrating-factor third-order low-storage Runge–Kutta of the Williamson (1980) 2N-array family. The
+general-purpose workhorse: third-order and stable on the imaginary axis (limit ``\\sqrt{3}``),
 unlike [`IFHeun`](@ref).
 
 The diffusive integrating factor ``\\mathcal{E}_D(\\delta t)`` over a substep interval ``\\delta t``
-(``D = \\nu`` for the velocity, the scalar diffusivity ``\\varkappa = \\nu/\\mathrm{Sc}`` for the scalar) takes its
+(``D = \\nu`` for the velocity, ``\\varkappa = \\nu/\\mathrm{Sc}`` for the scalar) takes its
 parameters from the generator's
 [`velocity_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.velocity_integrating_factor) /
 [`scalar_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.scalar_integrating_factor) and
@@ -253,7 +255,7 @@ advanced in lockstep (the same ``A,B,d``), each with its own diffusivity, and an
 projection ([`project_forcing!`](@ref GBGHomogeneousTurbulence.Forcing.project_forcing!)) is applied after the third stage.
 
 The cost is three nonlinear evaluations per step and — in Williamson's 2N-storage count, whose
-label is unrelated to the grid's ``N`` — two [registers](@ref IntegratorBuffers) per field: the state's own array plus one accumulator
+label is unrelated to the grid's ``N`` — two registers per field: the state's own array plus one accumulator
 (`stage1`). The [`IntegratorBuffers`](@ref) a run allocates also holds `nonlinear`, the register the
 right-hand-side assembly and its dealiasing pass write through: the 2N count measures the scheme,
 not the solver it is embedded in.
@@ -278,7 +280,7 @@ end
     IFLowStorageRK4()
 
 Integrating-factor fourth-order low-storage Runge–Kutta of Carpenter & Kennedy (1994): five stages in the same
-Williamson 2N form as [`IFLowStorageRK3`](@ref), with its two [registers](@ref IntegratorBuffers) per field and its stage
+Williamson 2N form as [`IFLowStorageRK3`](@ref), with its two registers per field and its stage
 loop, and exact rational coefficients (abscissae ``c \\approx (0, 0.1497, 0.3704, 0.6223, 0.9583)``).
 
 Use it when the run is stability-limited and the transforms dominate: its stability function is
@@ -288,8 +290,8 @@ Use it when the run is stability-limited and the transforms dominate: its stabil
 y_{\\mathrm{s}} = \\sqrt{\\tfrac{5(\\sqrt{2041} - 5)}{18}} \\approx 3.3407,
 ```
 
-a factor ``1.93`` above the ``\\sqrt{3}`` of `IFLowStorageRK3`. A step of five stages costs
-``5/3`` as much as one of three, so a stability-limited run advances
+That limit is a factor ``1.93`` above the ``\\sqrt{3}`` of `IFLowStorageRK3`, and a step, at five
+stages against three, costs ``5/3`` as much, so a stability-limited run advances
 ``1.93/(5/3) \\approx 1.16`` times the physical time per unit compute. The tracers keep its
 fourth order with the settings
 [`ParticleTracking`](@ref GBGHomogeneousTurbulence.SimulationRun.ParticleTracking) names.
@@ -528,8 +530,8 @@ end
 Integrating-factor strong-stability-preserving third-order Runge–Kutta of Shu & Osher (1988) — the SSPRK3 tableau, in exactly the stage arrangement of
 TurTLE, the reference pseudospectral solver, so a code-to-code comparison against it shares the time
 discretization. Choose it for that comparison; for everything else it and [`IFLowStorageRK3`](@ref)
-are interchangeable — same order, same three right-hand-side evaluations, same two
-[registers](@ref IntegratorBuffers) per field, and the same linear stability (every three-stage third-order explicit Runge–Kutta has
+are interchangeable — same order, same three right-hand-side evaluations, same two registers per
+field, and the same linear stability (every three-stage third-order explicit Runge–Kutta has
 stability function ``R(z) = 1 + z + z^2/2 + z^3/6``, imaginary-axis limit ``\\sqrt{3}``), differing
 only in the nonlinear error constants.
 
@@ -723,18 +725,20 @@ _recovery_scratch(sb::ScalarBuffers) =
     deposit!(cache, state, domain, buffers)
     deposit!(cache, tracers, t; traversal = nothing)
 
-Close an advance of the fields or of the tracers by depositing the observables it has
-just made measurable: compute them from the arguments, write each into its slot of `cache` (an
-[`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache), whose slots store one
-observable each), and record it at the current epoch (the cache's freshness counter). One generic
-serves both because each advance is followed by its own deposit, so an iteration closes as `step!` then `deposit!`, then
+Close a producer's advance (the step or the tracer push) by depositing the observables it has
+just made measurable: compute them
+from the arguments, write them into `cache` (an
+[`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache)), and record each slot at
+the current epoch (the cache's freshness counter). One generic serves both sides of the run because
+it is one concept — each advance, of the fields or of the tracers, is followed by its own deposit, so an iteration
+closes as `step!` then `deposit!`, then
 [`advect!`](@ref GBGHomogeneousTurbulence.ParticlePropagator.advect!) then `deposit!` again.
 
 # Arguments
 - `cache` — every form's destination: the cache whose slots receive the deposits.
 - `state` — field form: the [`ResolvedFields`](@ref GBGHomogeneousTurbulence.State.ResolvedFields)
   the step has just produced.
-- `domain` — field form: the [`FixedDomain`](@ref) whose plans transform the fields to physical representation.
+- `domain` — field form: the [`FixedDomain`](@ref) whose plans run the recoveries.
 - `buffers` — field form: the scheme's [`IntegratorBuffers`](@ref), one spectral stage register of
   which — dead at the iteration's end — is the recovery scratch.
 - `tracers` — particle form: the [`Tracers`](@ref GBGHomogeneousTurbulence.Particles.Tracers) whose
@@ -753,12 +757,10 @@ is work the next iteration's first stage would have done anyway, so closing the 
 extra transforms — one extra pass only, the maximum-speed reduction, which runs every iteration
 even under a hand-fixed ``\\Delta t`` that never reads it.
 
-The particle form adds one sample to the
-[trail](@ref GBGHomogeneousTurbulence.Cache.velocity_at_particles_trail) of the velocity at the
-particles, its last few time-labelled samples: it interpolates
+The particle form adds one sample to the trail of the velocity at the particles: it interpolates
 the cache's own velocity at the tracer
 set's current positions and labels the sample with `t`. It therefore runs after the tracer
-advance, which itself consumed the field form's deposit, and it refuses, with an `ErrorException`, a
+push, which itself consumed the field form's deposit, and it refuses, with an `ErrorException`, a
 field and positions that belong to different times — the fields having taken a step the tracers
 have not — and a second sample at the same positions. The first sample of a trail is exempt, so
 the fields may be stepped alone before tracking starts. A time `t` that is not finite, or not later

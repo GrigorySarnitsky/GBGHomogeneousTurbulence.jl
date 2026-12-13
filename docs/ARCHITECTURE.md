@@ -325,8 +325,8 @@ puts on any closure: net dissipation lives in the diffusion term alone, so a sub
 *remove* energy through that half (§8).
 
 The generator is reified: `ResolvedGenerator` bundles the `FlowConditions` with the assembly
-scratch its evaluations write through (the quadratic products' spectral image, the buffers of the `PhaseShift`
-dealiasing's second evaluation on a half-cell-displaced grid, any steady forcing rate — in physical representation each
+scratch its evaluations write through (the quadratic products' spectral image, the `PhaseShift`
+displaced-evaluation buffers, any steady forcing rate — in physical representation each
 quadratic product forms in place over an operand's own register, §11 decision 41), behind a six-verb
 protocol —
 `prepare!` opens the step (advances each forcing's evolving state),

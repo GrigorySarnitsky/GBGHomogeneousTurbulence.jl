@@ -8,8 +8,8 @@ Order   = [:module]
 
 ## The tracer set
 
-A tracer set holds the tracer positions and a selectable interpolation scheme, trajectory *state*
-only; an accessor reads its unwrapped positions.
+Tracer positions plus a selectable interpolation scheme, with the accessor that reads the
+unwrapped positions. The set holds trajectory *state* only.
 
 ```@docs
 Tracers
@@ -41,8 +41,8 @@ new_scalar_point_values
 
 ## The trail of a quantity
 
-A trail keeps the last few samples of one quantity at the particles, with their times, for its
-time derivative along the trajectories. A run keeps one for the velocity, read through
+The last few samples of one quantity at the particles, each with its time, and its time derivative
+along the trajectories. A run keeps a trail of the velocity itself, read through
 [`velocity_at_particles_trail`](@ref GBGHomogeneousTurbulence.Cache.velocity_at_particles_trail); a
 caller keeps one for any other quantity.
 
@@ -57,8 +57,8 @@ time_derivative
 
 ## The traversal order
 
-A traversal order is the order, chosen for memory locality, in which sampling visits the tracers;
-the sampled values are bit-identical with or without it. A run
+The memory-locality order the gathers visit the tracers in — a value-preserving accelerator: the
+interpolated values are bit-identical with or without it, only the visiting order changes. A run
 builds and refreshes it for you (the `traversal_mode` of a [`ParticleTracking`](@ref GBGHomogeneousTurbulence.SimulationRun.ParticleTracking)); the type and
 its rebuild verb are here for a caller refreshing on a chosen
 cadence from a [`run!`](@ref GBGHomogeneousTurbulence.SimulationRun.run!) callback.
@@ -74,8 +74,8 @@ rebuild_traversal!
 ## Wiring tracers into a run
 
 Give [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) a [`ParticleTracking`](@ref GBGHomogeneousTurbulence.SimulationRun.ParticleTracking)
-and the run carries a tracer set: [`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) moves it every iteration and records the velocity
-there, so the reads below are current between iterations.
+and the run carries a tracer set: [`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) pushes it every iteration and records the Lagrangian
+sample, so the reads below are always current between iterations.
 
 ```julia
 sim = Simulation(grid_points_per_axis = 64,
@@ -83,16 +83,16 @@ sim = Simulation(grid_points_per_axis = 64,
 warmup!(sim)
 advance!(sim)
 
-point_positions(sim.tracers.positions)     # one row per tracer, via GBGPeriodicFields
-trail = velocity_at_particles_trail(sim.cache)   # throws if the tracers moved since it was stored
-trail[0].value                             # the velocity at each tracer at the newest sample's time, trail[0].time
+point_positions(sim.tracers.positions)     # (M, 3) positions, via GBGPeriodicFields
+trail = velocity_at_particles_trail(sim.cache)   # throws if stale
+trail[0].value                             # the sample u(tₙ, X(tₙ)), and trail[0].time its time
 out = new_vector_point_values(sim.tracers)   # allocate once, then reuse
 interpolate_at_particles!(out, velocity_physical(sim.cache), sim.tracers)
 ```
 
 ## Persistence
 
-These functions persist a tracer set and a trail in HDF5, each as one self-describing group, once `HDF5` is loaded.
+The HDF5 persistence of a tracer set and of a trail, each one self-describing group, available once `HDF5` is loaded.
 
 ```@docs
 write_tracers

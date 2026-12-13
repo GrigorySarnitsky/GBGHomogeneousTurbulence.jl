@@ -7,7 +7,7 @@ Order   = [:module]
 
 ## The discretized box
 
-The [`FixedDomain`](@ref GBGHomogeneousTurbulence.SimulationDomain.FixedDomain) is the reusable, read-only frame every buffer is allocated from, a fixed, unsheared
+The reusable, read-only frame every buffer is allocated from — the [`FixedDomain`](@ref GBGHomogeneousTurbulence.SimulationDomain.FixedDomain), a fixed, unsheared
 periodic cube (a sheared frame is deferred).
 
 ```@docs
@@ -16,7 +16,7 @@ FixedDomain
 
 ## Dealiasing strategies
 
-This section documents the aliasing-control strategies `FixedDomain` takes: the supertype, then the sharp ``2/3``-rule
+The aliasing-control strategy passed to `FixedDomain` — the supertype, then the sharp ``2/3``-rule
 truncation, the smooth Hou–Li filter, and the exact half-cell phase-shift with spherical
 truncation.
 

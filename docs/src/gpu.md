@@ -13,15 +13,13 @@ efficient device code to the vendors' pitfalls, is on the field library [`GBGPer
 ## What a run keeps in memory
 
 The table gives everything a `Simulation` holds: the state, the integrator's per-step storage
-([`IntegratorBuffers`](@ref GBGHomogeneousTurbulence.Propagator.IntegratorBuffers)), the workspace where the
-[`ResolvedGenerator`](@ref GBGHomogeneousTurbulence.Generator.ResolvedGenerator) assembles the right-hand side, the
-[`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache), and the periodic box's precomputed spectral multipliers
-([`FixedDomain`](@ref GBGHomogeneousTurbulence.SimulationDomain.FixedDomain)), with every setting not
+([`IntegratorBuffers`](@ref GBGHomogeneousTurbulence.Propagator.IntegratorBuffers)), the generator's workspace for the right-hand side, the
+[`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache), and the domain's precomputed spectral multipliers, with every setting not
 named in a column at its default. On a grid of ``N^3`` points, ``N`` even, that storage is a cubic polynomial in
 ``N``. The bytes per grid point are its leading coefficient, and the three right-hand columns evaluate
-the polynomial, lower-order terms included.
+the whole polynomial, lower-order terms included.
 
-| [Dealiasing](@ref GBGHomogeneousTurbulence.SimulationDomain.DealiasingStrategy) | Precision | Passive scalar | Bytes per grid point | ``512^3`` | ``768^3`` | ``1024^3`` |
+| Dealiasing | Precision | Scalar | Bytes per grid point | ``512^3`` | ``768^3`` | ``1024^3`` |
 |:--|:--|:--|--:|--:|--:|--:|
 | `TwoThirds()` | `Float32` | no | 72 | 9.0 GiB | 30.4 GiB | 72.1 GiB |
 | `TwoThirds()` | `Float32` | yes | 88 | 11.0 GiB | 37.2 GiB | 88.1 GiB |
@@ -35,13 +33,11 @@ the polynomial, lower-order terms included.
 The table holds for every forcing, for [`HouLi()`](@ref GBGHomogeneousTurbulence.SimulationDomain.HouLi) as for
 `TwoThirds()`, and for the integrators [`IFLowStorageRK3`](@ref GBGHomogeneousTurbulence.Propagator.IFLowStorageRK3), [`IFLowStorageRK4`](@ref GBGHomogeneousTurbulence.Propagator.IFLowStorageRK4) and [`IFSSPRK3`](@ref GBGHomogeneousTurbulence.Propagator.IFSSPRK3). The
 [`IFHeun`](@ref) integrator and `HouLi(materialized = true)`, which stores the filter per mode instead of re-evaluating it, each add storage of their own.
-Tracers, the Lagrangian particles a run may carry, are advanced by default by
-[`ABM(2)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.ABM), which keeps three velocity samples:
-a `Float32` run holds 61 bytes per tracer and a `Float64` run 109, and each further sample
-kept adds three reals.
-The test suite derives the table and every number in this paragraph from the code.
+With the default `ABM(2)` scheme a `Float32` run holds 61 bytes per tracer and a `Float64` run 109; each further velocity sample kept adds three reals.
+The package's test suite derives the table and every number in this paragraph from the code, so a
+change to the code that moves one of them fails the suite.
 
-On a GPU two costs come on top of the table: the CUDA context, fixed in size, and the
+On a GPU two costs come on top, and neither is in the table: the CUDA context, fixed in size, and the
 FFT library's (cuFFT's) workspace. On an RTX 5070 Ti the whole footprint on the card measured 5 to 38
 bytes per grid point above the table across its eight rows, the allocator's rounding included.
 That figure was measured once, on one card, and nothing checks it.
@@ -58,7 +54,7 @@ AMD's `AMDGPU` has no unified memory, so a run on a ROCm card has to fit in the 
 The package itself needs no change. It never chooses a memory kind where it allocates, so every array a
 run holds follows the setting: the state, the scalar, the tracers, and a run restored by
 [`read_simulation`](@ref) with `array_family = CuArray`. Each of those was checked once, on one CUDA card. To confirm the setting took
-effect, read the memory kind of the velocity of your `Simulation`, here `sim`:
+effect in your own run, a `Simulation` `sim`, read the memory kind of its velocity:
 
 ```julia
 using CUDA

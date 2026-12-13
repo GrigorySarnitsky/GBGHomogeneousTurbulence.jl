@@ -15,7 +15,7 @@ some are values at particle positions, and some are single numbers.
 
 Components of a run need the same observable within one iteration. The velocity in physical
 representation is the clearest case: at ``t_n`` the timestep control needs its maximum for the
-advective CFL, the tracer set (the run's Lagrangian probe particles) interpolates it onto the particles to start their *push*, the advance of their positions, and the
+advective CFL, the tracer set interpolates it onto the particles to start their push, and the
 generator, the component assembling the right-hand side, forms the advective term from it at the first stage. Left to themselves they would each recover
 it from ``\hat{\boldsymbol{u}}`` and keep a copy — three recoveries and three resident fields where
 one of each suffices.
@@ -31,7 +31,7 @@ choice, the step, the closing *deposits* that write its observables into the cac
 contains the *step*, which advances ``(\hat{\boldsymbol{u}}, \hat\varphi)`` and which is itself
 divided into the *stages* of the time scheme; the particle push and the deposits sit in the
 iteration but outside the step. At each instant ``t_n`` between iterations, before the next one
-begins, [`run!`](@ref GBGHomogeneousTurbulence.SimulationRun.run!) calls the *stopping criterion*, the callback the caller passes it: it reads the state and the cache, records what it wants, and
+begins, [`run!`](@ref GBGHomogeneousTurbulence.SimulationRun.run!) calls the *stopping criterion*: it reads the state and the cache, records what it wants, and
 decides whether the run continues. Every rule of the cache architecture below
 follows from one design choice, stated here rather than derived:
 
@@ -84,7 +84,7 @@ position is one the probe never occupies, so as a quantity along the trajectory 
 **Is it computed? Some component must produce it anyway.** This is the arithmetic axis: the iteration
 fills the cache as it produces the values, and an observable no component computes
 could enter only by making the iteration compute it, which the choice forbids. This test is where
-the dissipation rate ``\varepsilon`` and the turbulent kinetic energy ``k`` fall out: each is one reduction away from the cached fields, but no
+``\varepsilon`` and ``k`` fall out: each is one reduction away from the cached fields, but no
 component of the iteration performs that reduction *for the cache*, so it cannot hold them — whoever
 wants one computes it between iterations (§2.4).
 
@@ -92,7 +92,7 @@ One case looks like a counterexample and is worth stating. The constant-energy f
 [`VarianceController`](@ref) *does* form the whole-field ``k``, and forms it at every stage, to size its own amplitude. Those values are
 mid-step ones — each measured at a Runge–Kutta stage's own state and discarded — not the
 observable at the iteration's end, which is what a slot must hold, so the case fails the surviving
-test below rather than this one. The other constant-energy forcing, [`VarianceRescaling`](@ref) with `over = :total`, which holds the whole-field value, forms the same quantity once
+test below rather than this one. The other constant-energy forcing, [`VarianceRescaling`](@ref) with `over = :total`, forms the same quantity once
 per step and is the same story, its value taken before the rescale it sizes.
 
 **Is it materialized? Some component must hold it whole.** This is the traffic axis: writing out a value
@@ -112,7 +112,7 @@ when the iteration's schedule still holds it whole as the iteration ends, and re
 what removes one: a register overwritten before the iteration's end has nothing left to deposit. The contents
 are consequently a property of the solver's storage decisions, not a promise. §2.3's in-place product
 reuse is the case that shows how narrow the dependence is: it takes the vorticity slot as scratch for
-the negated Lamb vector, the advective term's velocity–vorticity cross product (§2.1), mid-iteration, yet the vorticity is deposited at the iteration's end either way, so
+the negated Lamb vector mid-iteration, yet the vorticity is deposited at the iteration's end either way, so
 the reuse moved the run's residency and left the contents untouched (§1.4).
 
 ### 1.3 When a cached value is valid
@@ -159,7 +159,7 @@ it is the standing per-iteration traffic cost §1.4 prices.
 
 **A slot's epoch says which of three states the slot is in**: holding the observable at a
 named ``t_n``, holding the producer's scratch, or holding nothing yet deposited. (In the code the named time is
-an *epoch*: a version number, one per dynamical factor (the fields, the particles). The fields' epoch rises by one with every
+an *epoch*: a version number, one per dynamical factor. The fields' epoch rises by one with every
 completed step, the particles' with every push, and a slot's epoch is current when it equals its
 factor's.) A read is served only in the
 first case, and only when the named time is the current one; otherwise it throws. What a stale read
@@ -176,7 +176,7 @@ recover anyway. What it costs is reads: a slot taken before the last reader of t
 that read throw, so the schedule must order the two.
 
 **Every slot is deposited on every iteration**, and the completeness check throws if any slot's
-epoch is not the current one when the iteration closes — an un-redeposited slot. Through today's API no caller can cause this — a slot exists only because the schedule fills it
+epoch is still at the value that marks it cleared — an un-redeposited slot. Through today's API no caller can cause this — a slot exists only because the schedule fills it
 — so the check guards the solver against its own future edits: a slot nobody refilled would hold scratch for the
 rest of the run and throw on every later read, and the completeness check names the fault where it
 happened.
@@ -207,8 +207,7 @@ that value whole at its end — §2.3's in-place reuse does not, which is why it
 and the package version, not an interface a reader chooses from.
 
 A reader who needs an absent observable computes it between iterations, from the state or the cached
-fields, with the exported reductions and the recoveries of the field library
-[`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl) — in storage they own. The sizes say when that is
+fields, with the exported reductions and the backend's recoveries — in storage they own. The sizes say when that is
 a real decision: a vector field on a grid of ``N`` points per axis is ``3N^{3}`` reals, 384 MiB at ``N = 256`` in double
 precision and 192 MiB in single, so a callback materializing a field-sized diagnostic is buying a
 third of a gigabyte; a number costs nothing worth counting.
@@ -318,8 +317,8 @@ work rather than adding to it, so an iteration recovers a field once whether or 
 These transforms carry essentially all of the arithmetic: a scalar transform costs of order ``10^{1}``–``10^{2}``
 floating-point operations per grid point, a pointwise multiplication of order one.
 
-The pointwise product writes into one of its own operands: the field library's cross product reads all
-three components at a grid point before writing any, so the negated Lamb vector is assembled into the vorticity's own
+The pointwise product writes into one of its own operands: the backend's cross product reads each
+grid point's whole fiber before writing, so the negated Lamb vector is assembled into the vorticity's own
 array — the slot, taken as the producer's scratch exactly as §1.3 describes — and the scalar flux
 into the velocity's. No third array exists, and the evaluation holds two vector arrays in physical
 representation at once. The vorticity is deposited at the iteration's end either way, so the reuse changes the
@@ -420,11 +419,10 @@ domain = FixedDomain(; grid_points_per_axis = 64, side_length = 2π,
 cache  = ObservablesCache(domain; scalar = true)   # the slots follow the configuration
 
 # With tracers, the cache allocates the trail of the velocity at them, sized by the scheme.
-# The interpolation scheme comes from GBGPeriodicFields, not from this package:
+# The interpolation scheme comes from the field library, not from this package:
 using GBGPeriodicFields: CatmullRom
 tracers = Tracers(domain; number_of_particles = 1024, interpolation_scheme = CatmullRom)
-cache   = ObservablesCache(domain; scalar = true, tracers,
-                          particle_integration_scheme = Heun())
+cache   = ObservablesCache(domain; scalar = true, tracers, particle_integration_scheme = Heun())
 ```
 
 ### 3.2 Coverage — the page against the code

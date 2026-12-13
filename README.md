@@ -18,7 +18,7 @@ development took place.
 
 ## Installation
 
-Install it by name from the GBG packages' registry,
+Install it by name from the GBG packages' own registry,
 [GBGRegistry](https://github.com/GrigorySarnitsky/GBGRegistry), added after `General`:
 
 ```julia
@@ -37,7 +37,7 @@ pkg> add GBGHomogeneousTurbulence
 
 GBGPeriodicFields comes with it. Julia 1.12 or later is required.
 
-Load it:
+Then:
 
 ```julia
 using GBGHomogeneousTurbulence

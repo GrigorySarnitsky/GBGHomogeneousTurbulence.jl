@@ -26,7 +26,7 @@ scalar_dissipation
 
 ## The fused energy–dissipation pairs
 
-One pass over a field measures both of its quadratic reductions. The velocity's pair gives the
+One traversal measures both quadratic reductions of a field. The velocity's pair gives the
 eddy-turnover time ``k/\varepsilon``, the time scale of the energy-containing eddies; the scalar's
 gives its decay time ``\langle\varphi^{2}\rangle/\varepsilon_\varphi``.
 
@@ -61,8 +61,7 @@ kolmogorov_velocity
 
 ## Derivative skewness
 
-The velocity-derivative skewness marks developed turbulence, and it can end the spin-up of
-[`warmup!`](@ref GBGHomogeneousTurbulence.SimulationRun.warmup!).
+The velocity-derivative skewness is the developed-turbulence marker that can gate the warm-up.
 
 ```@docs
 derivative_skewness
@@ -80,8 +79,8 @@ max_speed
 ## Vorticity recovery
 
 The vorticity ``\boldsymbol{\omega} = \nabla\times\boldsymbol{u}`` is recovered in physical
-representation from the velocity's spectral representation; the run stores it at the end of every time step,
-and [`vorticity_physical`](@ref) reads it back.
+representation from the state's spectral representation; it is the field-valued observable the iteration deposits (its cached read is
+[`vorticity_physical`](@ref)).
 
 ```@docs
 vorticity_physical!
@@ -89,8 +88,7 @@ vorticity_physical!
 
 ## Spectrum and length scale
 
-This section measures the energy spectrum as a density per unit wavenumber, and the integral length
-scale read from it.
+The energy spectrum as a density per unit wavenumber, and the integral length scale read from it.
 
 ```@docs
 energy_spectrum

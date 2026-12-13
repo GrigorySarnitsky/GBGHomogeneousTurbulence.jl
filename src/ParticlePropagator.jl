@@ -19,8 +19,7 @@ It advances Lagrangian particles in time:
 - [`advect!`](@ref) — advance the trajectories one step under the chosen scheme.
 - [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) — this module adds the particle
   method: interpolate the flow velocity at the tracers' new positions and add it, with its time, to
-  the [trail](@ref GBGHomogeneousTurbulence.Cache.velocity_at_particles_trail) the
-  [observables cache](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache) keeps. One value has two consumers: the Lagrangian statistics a
+  the trail the observables cache keeps. One value has two consumers: the Lagrangian statistics a
   caller accumulates, and the next advance, which integrates over it.
 
 The particles themselves, and what is measured at them, are in
@@ -45,8 +44,8 @@ export AbstractParticleIntegrator, Heun, ABM, AB, advect!
 """
     AbstractParticleIntegrator
 
-This is the supertype of the particle integration schemes, which advance the tracer positions
-one step, the Lagrangian counterpart of the field side's
+The supertype of the particle integration schemes — how the tracer positions are advanced
+over one step, the Lagrangian counterpart of the field side's
 [`AbstractIntegrator`](@ref GBGHomogeneousTurbulence.Propagator.AbstractIntegrator). A scheme is a
 value (`Heun()`, `ABM(4)`), given to a run as the `particle_integration_scheme` of its
 [`ParticleTracking`](@ref GBGHomogeneousTurbulence.SimulationRun.ParticleTracking) and passed to
@@ -63,11 +62,12 @@ abstract type AbstractParticleIntegrator end
 """
     ABM(k)
 
-The ``k``-step Adams–Bashforth–Moulton predictor–corrector advances the tracer positions to order
+The ``k``-step Adams–Bashforth–Moulton predictor–corrector for the tracer positions, of order
 ``k + 1``: an [`AB`](@ref) step over ``k`` samples predicts the positions, the velocity is
 interpolated there, and the ``k``-step Adams–Moulton formula corrects the step with it. The
-argument `k` counts the samples the predictor integrates over, from `1` to `7`, and `ABM(1)` is
-[`Heun`](@ref). Beyond `7` the quadrature that computes the weights is no longer exact.
+argument `k` counts the samples the predictor integrates over, from `1` to `7`, so the order is one
+more than the number in the name, and `ABM(1)` is [`Heun`](@ref). The limit keeps the order at 8 or
+below, beyond which the quadrature that computes the weights is no longer exact.
 
 Writing ``\\boldsymbol{f}_{n-j} = \\boldsymbol{u}(t_{n-j}, \\boldsymbol{X}(t_{n-j}))`` for the
 deposited samples of the velocity at the particles, one step of [`advect!`](@ref) is
@@ -121,11 +121,12 @@ ABM(k::Integer) = ABM{Int(k)}()
 """
     Heun()
 
-The Heun scheme integrates the trajectories to second order in time from the velocity at the two
-ends of the step; it is the one-step member `ABM(1)` of the [`ABM`](@ref) family. It advances the
-positions with the start-of-step Lagrangian velocity the previous iteration's closing particle
+Second-order Heun-in-time on the velocity at the two ends of the step, the one-step member
+`ABM(1)` of the [`ABM`](@ref) family. It advances the positions with the start-of-step Lagrangian
+velocity the previous iteration's closing particle
 [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) left in the cache and the
-end-of-step velocity field the solver has just produced.
+end-of-step velocity field the solver has just produced, so it needs nothing from inside the field
+scheme's stages.
 
 It keeps two samples of the velocity at the particles, the current one and the one before. One
 step of [`advect!`](@ref) over ``\\Delta t`` is
@@ -139,9 +140,8 @@ step of [`advect!`](@ref) over ``\\Delta t`` is
 \\end{aligned}
 ```
 
-with positions wrapped into ``[0, L)``, ``L`` the box side. With two samples the Lagrangian
-acceleration [`time_derivative`](@ref GBGHomogeneousTurbulence.Particles.time_derivative) takes from
-them is first order in time; the default `ABM(2)` keeps three.
+with positions wrapped into ``[0, L)``, ``L`` the box side. With two samples the recorded
+Lagrangian acceleration is first order in time; the default `ABM(2)` keeps three.
 """
 const Heun = ABM{1}
 
@@ -149,11 +149,12 @@ const Heun = ABM{1}
 """
     AB(k)
 
-The variable-step Adams–Bashforth scheme of order ``k`` integrates the trajectories, buying accuracy
-in time at no extra field evaluation and no extra interpolation per step; the pseudospectral code
-TurTLE uses it for its tracers, at ``k = 4`` (Lalescu et al. 2022). The argument `k` is the
+Variable-step Adams–Bashforth trajectory integration of order ``k`` — the scheme TurTLE uses for
+its tracers, at ``k = 4`` (Lalescu et al. 2022) — buying accuracy in
+time at no extra field evaluation and no extra interpolation per step. The argument `k` is the
 number of samples used, from `1` to `8`, the order beyond which the quadrature that computes the
-weights is no longer exact. `AB(1)` is forward Euler, too inaccurate for a run.
+weights is no longer exact. `AB(1)` is forward Euler, which is first order and should not be used
+for a run.
 
 Where [`ABM`](@ref) interpolates a second time, at predicted positions, Adams–Bashforth
 reuses the Lagrangian samples the run has already deposited at earlier instants and stops there.
@@ -165,8 +166,8 @@ One step of [`advect!`](@ref) is
 ```
 
 with the weights ``b_j`` re-solved each step by integrating, over the step, the polynomial through
-the samples at their actual times (Hairer, Nørsett & Wanner 1993). The steps are not assumed uniform, since the run's timestep changes
-every iteration.
+the samples at their actual times (Hairer, Nørsett & Wanner 1993). The steps are not assumed uniform: the run's timestep changes
+every iteration, which classical fixed-step coefficients would silently get wrong.
 
 The run's trail of the velocity at the particles
 ([`velocity_at_particles_trail`](@ref GBGHomogeneousTurbulence.Cache.velocity_at_particles_trail))
@@ -189,8 +190,8 @@ strain can exceed the last two at an ordinary timestep. The corrected scheme of 
     constant ``\\Lambda`` over a span ``t``, Grönwall bounds the trajectory error by
     ``\\delta(\\mathrm{e}^{\\Lambda t} - 1)/\\Lambda`` however the time integration is done. Refining the step, or raising `k`, pays only until the time error reaches that floor.
 
-    The floor is set by the interpolant's polynomial reproduction degree, and falls as that degree
-    rises at fixed ``C^1``. A ``C^m`` interpolant also caps the order of convergence
+    The floor is set by the interpolant's polynomial reproduction degree: raising it at fixed
+    ``C^1`` lowered the floor fifty-fold. A ``C^m`` interpolant also caps the order of convergence
     at a fixed grid at ``m + 2``, and its smoothness governs readouts that *differentiate* it, such
     as acceleration (Lalescu, Teaca & Carati 2010).
 
@@ -305,9 +306,9 @@ scheme `scheme`, whose docstring gives the update.
 - `tracers` — the [`Tracers`](@ref GBGHomogeneousTurbulence.Particles.Tracers) whose positions advance.
 - `domain` — the [`FixedDomain`](@ref), which supplies the box side the positions are wrapped into.
 - `cache` — the run's [`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache). The
-  step reads two things from it: the velocity field at the end of the step, which the field form of
-  [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) has just left there, and the
-  trail of the velocity at the particles, whose samples it integrates over.
+  step reads two things from it: the velocity field at the end of the step, which the field deposit
+  has just left there, and the trail of the velocity at the particles, whose samples it integrates
+  over.
 - `dt` — the step size ``\\Delta t``, positive.
 - `traversal = nothing` — a
   [`ParticleTraversal`](@ref GBGHomogeneousTurbulence.Particles.ParticleTraversal), to gather the
@@ -317,12 +318,13 @@ The step refuses to run, with an `ErrorException`, unless the fields have taken 
 past the tracer positions and the trail's newest sample was taken at those positions: otherwise it
 would move the tracers with a velocity from the wrong time. A `dt` that is not positive and finite,
 a cache built without tracers, and one whose trail does not keep the number of samples `scheme`
-works from, are each an `ArgumentError`. The step advances the cache's particles
+works from, are each an `ArgumentError`. The step also advances the cache's particles
 epoch, the version of the positions, so a read of the trail throws as stale until the particle
-`deposit!` closing the iteration adds the sample at the new positions.
+[`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) closing the iteration adds the
+sample at the new positions.
 
 While the trail holds fewer samples than the scheme integrates over, the step is taken with the
-member of the [`ABM`](@ref) family that the samples present allow.
+lower member of the [`ABM`](@ref) family that the samples present allow.
 """
 function advect!(scheme::AbstractParticleIntegrator, tracers::Tracers, domain::FixedDomain,
                  cache::ObservablesCache, dt::Real; traversal = nothing)
