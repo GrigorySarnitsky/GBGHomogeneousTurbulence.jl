@@ -49,4 +49,10 @@
                 Location(file = "src/Propagator.jl", node = "allocate_buffers", text = "allocate_buffers(scheme, domain; scalar = false) -> IntegratorBuffers", line = 153),
                 Location(file = "src/Forcing.jl", node = "kinetic_energy_in_box_units", text = "kinetic_energy_in_box_units(forcing; reynolds_box = nothing, reynolds_taylor = nothing)", line = 970),
             ]),
+    Settled(question = "2026-12-14-documentation-review-01-049-code",
+            text = "not a defect",
+            date = "2026-12-14",
+            locations = [
+                Location(file = "src/Observables.jl", node = "integral_length", text = "For reference, two related scales follow from the same spectrum.", line = 545),
+            ]),
 ]

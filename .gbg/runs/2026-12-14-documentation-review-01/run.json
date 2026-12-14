@@ -288,7 +288,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "not a defect"
         },
         {
             "options": [
