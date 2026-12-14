@@ -21,7 +21,8 @@
         "2026-12-14-documentation-review-01-103",
         "2026-12-14-documentation-review-01-106",
         "2026-12-14-documentation-review-01-107",
-        "2026-12-14-documentation-review-01-108"
+        "2026-12-14-documentation-review-01-108",
+        "2026-12-14-documentation-review-01-119"
     ],
     "covered": [
     ],
@@ -656,9 +657,9 @@
             ],
             "id": "2026-12-14-documentation-review-01-119-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "Notation page: the G row reads 'VarianceController's dimensionless gain: ``\\mathrm{d}k/\\mathrm{d}t = -G(k - k_\\infty)/t_\\ell``, settling time ``t_\\ell/G``' with code column `gain` (drop the settling-time clause if the shape guard refuses the growth); the k-tilde row reads 'from provisional values of it measured per forcing band'.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
