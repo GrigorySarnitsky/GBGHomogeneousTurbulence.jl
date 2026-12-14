@@ -25,7 +25,8 @@
         "2026-12-14-documentation-review-01-119",
         "2026-12-14-documentation-review-01-122",
         "2026-12-14-documentation-review-01-124",
-        "2026-12-14-documentation-review-01-127"
+        "2026-12-14-documentation-review-01-127",
+        "2026-12-14-documentation-review-01-128"
     ],
     "covered": [
     ],
@@ -768,9 +769,9 @@
             ],
             "id": "2026-12-14-documentation-review-01-128-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "On docs/src/validation.md write the Hou-Li filter strength as ``\\texttt{strength}`` (the damping ``\\exp(-\\texttt{strength} (\\kappa/\\kappa_{\\mathrm{M}})^{36})``, the display ``\\texttt{strength} = 36 (1 - 2/N)^{-36}``, and '``\\texttt{strength} = 63.463``'), so s means only the lag; open the estimator section with 'The estimator, at time lag ``s`` after the handoff, is …'.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         }
     ],
     "rulebook": "a1816e32dcc71c9b3043fdef95fcf4dc3fecfaecb6ca1600db659700abf911ab",
