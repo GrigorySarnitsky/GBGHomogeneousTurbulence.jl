@@ -3,6 +3,8 @@
     ],
     "model": "session",
     "ruled": [
+        "2026-12-14-documentation-review-01-041",
+        "2026-12-14-documentation-review-01-116"
     ],
     "covered": [
     ],
@@ -151,9 +153,9 @@
             ],
             "id": "2026-12-14-documentation-review-01-041-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "Delete the sentence 'Two unrelated quantities wear this glyph: … the argument of the integrating-factor functions' from the tau row of docs/src/notation.md; the integrating-factor row and the code use δt, so no second tau remains.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
@@ -610,9 +612,9 @@
             ],
             "id": "2026-12-14-documentation-review-01-116-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "Delete the sentence 'Two unrelated quantities wear this glyph: … the argument of the integrating-factor functions' from the tau row of docs/src/notation.md; the integrating-factor row and the code use δt, so no second tau remains.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
