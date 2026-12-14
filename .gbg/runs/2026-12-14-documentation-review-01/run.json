@@ -4,7 +4,8 @@
     "model": "session",
     "ruled": [
         "2026-12-14-documentation-review-01-041",
-        "2026-12-14-documentation-review-01-116"
+        "2026-12-14-documentation-review-01-116",
+        "2026-10-04-documentation-review-01-005"
     ],
     "covered": [
     ],
@@ -45,9 +46,9 @@
             ],
             "id": "2026-10-04-documentation-review-01-005-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "Already fixed in the tree: the lag is s (rho_u(s)), the 2N count disclaims the grid's N, the Nyquist fraction is f_res, the tracer position is X, the injection rate is epsilon_target throughout, and 'a step plus the deposit' is gone. Verify each part and close.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
