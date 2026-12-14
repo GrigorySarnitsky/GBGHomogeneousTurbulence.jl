@@ -8,7 +8,8 @@
         "2026-10-04-documentation-review-01-005",
         "2026-10-04-documentation-review-01-033",
         "2026-10-04-documentation-review-01-079",
-        "2026-10-04-documentation-review-01-088"
+        "2026-10-04-documentation-review-01-088",
+        "2026-12-14-documentation-review-01-042"
     ],
     "covered": [
     ],
@@ -184,9 +185,9 @@
             ],
             "id": "2026-12-14-documentation-review-01-042-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "(1) In the AB docstring write the compression rate as gamma, not lambda (lambda is the Taylor microscale). (2) In Simulation's advective rule write C_CFL for the bare C. (3) Rename the low-storage Runge-Kutta coefficients A_i, B_i to lowercase a_i, b_i on every surface (IFLowStorageRK3, the notation row, ARCHITECTURE), giving the bare B its subscript; A(kappa) stays the linear forcing rate. (4) reynolds_box already says 'the inertial-range velocity'; verify and close.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
