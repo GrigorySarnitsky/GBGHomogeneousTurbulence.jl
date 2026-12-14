@@ -12,7 +12,8 @@
         "2026-12-14-documentation-review-01-042",
         "2026-12-14-documentation-review-01-045",
         "2026-12-14-documentation-review-01-051",
-        "2026-12-14-documentation-review-01-062"
+        "2026-12-14-documentation-review-01-062",
+        "2026-12-14-documentation-review-01-077"
     ],
     "covered": [
     ],
@@ -377,9 +378,9 @@
             ],
             "id": "2026-12-14-documentation-review-01-077-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "Before the display in Heun and ABM: 'With ``\\boldsymbol{X}`` the tracer positions, ``\\boldsymbol{u}`` the velocity field, and ``t_n`` and ``t_{n+1}`` the two ends of the step, …'; in AB: '… and ``t_n`` the newest sample's time'. Trim the surrounding sentences so no docstring grows past the shape allowance.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
