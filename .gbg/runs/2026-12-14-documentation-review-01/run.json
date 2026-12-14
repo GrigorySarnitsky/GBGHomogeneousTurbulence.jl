@@ -13,7 +13,8 @@
         "2026-12-14-documentation-review-01-045",
         "2026-12-14-documentation-review-01-051",
         "2026-12-14-documentation-review-01-062",
-        "2026-12-14-documentation-review-01-077"
+        "2026-12-14-documentation-review-01-077",
+        "2026-12-14-documentation-review-01-084"
     ],
     "covered": [
     ],
@@ -405,9 +406,9 @@
             ],
             "id": "2026-12-14-documentation-review-01-084-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "In time_derivative! write '… at the time ``t_n`` of its newest sample: …'. The two example comments are already in words; verify them and close.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
