@@ -20,7 +20,8 @@
         "2026-12-14-documentation-review-01-099",
         "2026-12-14-documentation-review-01-103",
         "2026-12-14-documentation-review-01-106",
-        "2026-12-14-documentation-review-01-107"
+        "2026-12-14-documentation-review-01-107",
+        "2026-12-14-documentation-review-01-108"
     ],
     "covered": [
     ],
@@ -601,9 +602,9 @@
             ],
             "id": "2026-12-14-documentation-review-01-108-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "On docs/src/examples/two_peak_scalar_mixing.md: the comment becomes '# keep only the modes the dealiasing retains', and the 'Releasing the scalar' prose gains one clause: 'the top hat is truncated to the wavenumbers the dealiasing keeps, so the scalar starts with no mode the run would discard'. Change nothing else.",
             "context": "Its remaining site is docs/src/examples/two_peak_scalar_mixing.md, the owner's example page, which is not edited without the owner.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
