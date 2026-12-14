@@ -19,7 +19,8 @@
         "2026-12-14-documentation-review-01-093",
         "2026-12-14-documentation-review-01-099",
         "2026-12-14-documentation-review-01-103",
-        "2026-12-14-documentation-review-01-106"
+        "2026-12-14-documentation-review-01-106",
+        "2026-12-14-documentation-review-01-107"
     ],
     "covered": [
     ],
@@ -573,9 +574,9 @@
             ],
             "id": "2026-12-14-documentation-review-01-107-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "On docs/src/examples/two_peak_scalar_mixing.md write: 'The run uses the default [`ConstantPower`](@ref GBGHomogeneousTurbulence.Forcing.ConstantPower) forcing, which injects energy at a constant rate ``\\varepsilon``.' Change nothing else.",
             "context": "Its remaining site is docs/src/examples/two_peak_scalar_mixing.md, the owner's example page, which is not edited without the owner.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
