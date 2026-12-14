@@ -16,7 +16,8 @@
         "2026-12-14-documentation-review-01-077",
         "2026-12-14-documentation-review-01-084",
         "2026-12-14-documentation-review-01-090",
-        "2026-12-14-documentation-review-01-093"
+        "2026-12-14-documentation-review-01-093",
+        "2026-12-14-documentation-review-01-099"
     ],
     "covered": [
     ],
@@ -489,9 +490,9 @@
             ],
             "id": "2026-12-14-documentation-review-01-099-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "In PassiveScalar's forcing bullet write '… and a `StochasticOU` the time unit ``(L^{2}/\\varepsilon)^{1/3}`` that converts a correlation time given in box units', binding L as the box side if the docstring does not.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
