@@ -214,7 +214,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "The fix changes code or the formulas the \\texttt spans sit in: the owner's to rule.",
-            "answer": null
+            "answer": "not a defect"
         },
         {
             "options": [
