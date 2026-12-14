@@ -64,9 +64,10 @@ struct _Holder; a::Array{Float64, 3}; end
 function ledger(domain, scheme, scalar::Bool, velocity_forcing, scalar_forcing, tracers::Bool)
   conditions = FlowConditions(; viscosity = 0.1, schmidt = 1.0, velocity_forcing, scalar_forcing)
   fields = ResolvedFields(domain; scalar)
-  state = ResolvedFields(fields.velocity_spectral, fields.scalar_spectral,
-                         initial_forcing_state(velocity_forcing, fields.velocity_spectral, domain),
-                         scalar ? initial_forcing_state(scalar_forcing, fields.scalar_spectral, domain) : nothing)
+  state = ResolvedFields(fields.velocity_spectral, fields.scalar_spectral;
+    velocity_forcing_state = initial_forcing_state(velocity_forcing, fields.velocity_spectral, domain),
+    scalar_forcing_state = scalar ? initial_forcing_state(scalar_forcing, fields.scalar_spectral, domain) :
+                                    nothing)
   owners = Any[state, ObservablesCache(domain; scalar), ResolvedGenerator(domain, conditions; scalar),
                allocate_buffers(scheme, domain; scalar)]
   if tracers

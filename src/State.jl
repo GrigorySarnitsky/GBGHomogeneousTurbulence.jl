@@ -80,7 +80,7 @@ end
 
 """
     ResolvedFields(domain; scalar = false)
-    ResolvedFields(velocity_spectral, scalar_spectral,
+    ResolvedFields(velocity_spectral, scalar_spectral;
                    velocity_forcing_state = nothing, scalar_forcing_state = nothing)
 
 This is the record of what a run advances: the evolving fields in spectral representation (the
@@ -99,8 +99,9 @@ The positional form wraps existing fields without copying them, which is how a s
 - `scalar = false` — `true` to carry a passive scalar.
 - `velocity_spectral`, `scalar_spectral` — existing fields in spectral representation, in the second
   form, wrapped as they are; `scalar_spectral` is `nothing` for a run without a scalar.
-- `velocity_forcing_state`, `scalar_forcing_state` — the forcing states, in the second form. The first form, and the second without them,
-  leave them empty; a `Simulation` fills them from its forcings, starting any forcing state the record does not already carry.
+- `velocity_forcing_state = nothing`, `scalar_forcing_state = nothing` — the forcing states, keywords
+  of the second form. Left out, they are empty; a `Simulation` fills them from its forcings, starting
+  any forcing state the record does not already carry.
 
 # Fields
 - `velocity_spectral` — the velocity in spectral representation, ``\\hat{\\boldsymbol{u}}``.
@@ -128,8 +129,9 @@ end
 # stationary spectrum gives 0.16–0.23 L); a peak at shell √2 holds 0.94, with L₁₁ ≈ 0.29 L.
 const DEFAULT_PEAK_SHELL = 2.0
 
-ResolvedFields(velocity_spectral, scalar_spectral, velocity_forcing_state = nothing) =
-  ResolvedFields(velocity_spectral, scalar_spectral, velocity_forcing_state, nothing)
+ResolvedFields(velocity_spectral, scalar_spectral; velocity_forcing_state = nothing,
+               scalar_forcing_state = nothing) =
+  ResolvedFields(velocity_spectral, scalar_spectral, velocity_forcing_state, scalar_forcing_state)
 
 ResolvedFields(domain::FixedDomain; scalar::Bool = false) =
   ResolvedFields(new_vector_field_spectral(domain), scalar ? new_scalar_field_spectral(domain) : nothing)
