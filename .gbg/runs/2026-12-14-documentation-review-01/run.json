@@ -6,7 +6,8 @@
         "2026-12-14-documentation-review-01-041",
         "2026-12-14-documentation-review-01-116",
         "2026-10-04-documentation-review-01-005",
-        "2026-10-04-documentation-review-01-033"
+        "2026-10-04-documentation-review-01-033",
+        "2026-10-04-documentation-review-01-079"
     ],
     "covered": [
     ],
@@ -101,9 +102,9 @@
             ],
             "id": "2026-10-04-documentation-review-01-079-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "In ARCHITECTURE's irreversible-term paragraph, drop d_i and let delta t carry the substep: '… over an interval ``\\delta t`` (a Runge–Kutta stage substep or the whole step ``\\Delta t``), …'. The notation-page sites (d_i, Delta x, kappa_max, Omega, Re_lambda) are already fixed in the tree; verify them and close.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
