@@ -9,7 +9,8 @@
         "2026-10-04-documentation-review-01-033",
         "2026-10-04-documentation-review-01-079",
         "2026-10-04-documentation-review-01-088",
-        "2026-12-14-documentation-review-01-042"
+        "2026-12-14-documentation-review-01-042",
+        "2026-12-14-documentation-review-01-045"
     ],
     "covered": [
     ],
@@ -239,9 +240,9 @@
             ],
             "id": "2026-12-14-documentation-review-01-045-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "In the notation page's T_L row state both rates: '… the mean injection nears ``\\sigma^{2} T_{\\mathrm{L}}`` into ``k``, twice that into ``\\langle\\varphi^{2}\\rangle``'. Keep 'eddy-turnover time tau' (tau = k/epsilon is the large-eddy turnover time) and leave the code column unchanged.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
