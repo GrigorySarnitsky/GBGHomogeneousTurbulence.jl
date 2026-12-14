@@ -5,7 +5,8 @@
     "ruled": [
         "2026-12-14-documentation-review-01-041",
         "2026-12-14-documentation-review-01-116",
-        "2026-10-04-documentation-review-01-005"
+        "2026-10-04-documentation-review-01-005",
+        "2026-10-04-documentation-review-01-033"
     ],
     "covered": [
     ],
@@ -73,9 +74,9 @@
             ],
             "id": "2026-10-04-documentation-review-01-033-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "In the reynolds_box docstring, define k-tilde where it is mentioned: '… on which the kinetic energy in box units, ``\\tilde{k} = k/(\\varepsilon L)^{2/3}``, depends'. The rest of the finding is already fixed in the tree (the Box units row, the reynolds_taylor binding, the nu-tilde gloss); verify those and close.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
