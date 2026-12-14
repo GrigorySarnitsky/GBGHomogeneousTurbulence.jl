@@ -7,7 +7,8 @@
         "2026-12-14-documentation-review-01-116",
         "2026-10-04-documentation-review-01-005",
         "2026-10-04-documentation-review-01-033",
-        "2026-10-04-documentation-review-01-079"
+        "2026-10-04-documentation-review-01-079",
+        "2026-10-04-documentation-review-01-088"
     ],
     "covered": [
     ],
@@ -129,9 +130,9 @@
             ],
             "id": "2026-10-04-documentation-review-01-088-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "In docs/src/observables_cache.md: (1) write the Runge-Kutta stage value in spectral representation with the notation page's right-hand-side symbol, ``\\hat{\\boldsymbol{u}}^{*} = \\hat{\\boldsymbol{u}}_n + a \\Delta t \\widehat{\\boldsymbol{N}}(\\hat{\\boldsymbol{u}}_n)``, with ``\\widehat{\\boldsymbol{N}}`` the assembled right-hand side, so f means only the forcing on the page; (2) bind S_ij at '2 nu S_ij S_ij(x)' as the components of the strain-rate tensor S. M, N, bold kappa, kappa_n and S are already bound in the tree; verify them and close.",
             "context": "Fixing it binds a symbol inside a formula, removes a math span, or renames a glyph: a mathematics change that is the owner's to rule.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
