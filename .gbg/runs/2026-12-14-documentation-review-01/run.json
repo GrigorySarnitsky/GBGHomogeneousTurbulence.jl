@@ -10,7 +10,8 @@
         "2026-10-04-documentation-review-01-079",
         "2026-10-04-documentation-review-01-088",
         "2026-12-14-documentation-review-01-042",
-        "2026-12-14-documentation-review-01-045"
+        "2026-12-14-documentation-review-01-045",
+        "2026-12-14-documentation-review-01-051"
     ],
     "covered": [
     ],
@@ -321,9 +322,9 @@
             ],
             "id": "2026-12-14-documentation-review-01-051-code",
             "decision": "This finding needs a change only you may make. Will you make it?",
-            "direction": "",
+            "direction": "Hand-wrap the six overflowing code lines of docs/src/examples/two_peak_scalar_mixing.md (the write_stationary_run and mix_top_hat signatures, the two kinetic_energy_and_dissipation calls, the plot_title line, the ffmpeg command): break after a comma with a hanging indent, the ffmpeg command with backslash continuations. Change only the line breaks, nothing the code does. Also wrap the remaining long code lines in docs/src/api/Particles.md and docs/src/index.md.",
             "context": "Its remaining site is docs/src/examples/two_peak_scalar_mixing.md, the owner's example page, which is not edited without the owner.",
-            "answer": null
+            "answer": "fix it on my ruling"
         },
         {
             "options": [
