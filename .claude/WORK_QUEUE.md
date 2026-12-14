@@ -147,3 +147,7 @@ Each needs a ruling: remove it, or name the real use it serves.
 
 Behind the middle two: whether assembling a run piece by piece and driving it by hand is a
 supported use at all. Only `Simulation` and the tests do it today.
+
+## Code the owner asked for
+
+- [ ] 2026-12-14-documentation-review-01-047 The positional ResolvedFields constructor takes the two forcing states as optional positional arguments defaulting to nothing. They have defaults and their type selects no method, so the rule makes them keywords. No Switch covers it, and the docstring names no function it mirrors (the auto-generated struct constructor takes all four arguments as required).
