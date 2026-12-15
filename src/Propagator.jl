@@ -104,7 +104,7 @@ backend's fused exponential convolution
 ([`exponential_convolve!`](@extref GBGPeriodicFields GBGPeriodicFields.Convolution.exponential_convolve!)),
 evaluated per mode from the factor's parameters, so no
 kernel field is ever built or stored. The right-hand-side assembly scratch (the quadratic
-products, the phase-shift buffers, any steady forcing rate) lives with the generator, on the
+products, the buffers of phase-shift dealiasing, any steady forcing rate) lives with the generator, on the
 [`ResolvedGenerator`](@ref GBGHomogeneousTurbulence.Generator.ResolvedGenerator), and the buffers
 here are only the scheme's own spectral stage registers.
 
@@ -228,10 +228,11 @@ unlike [`IFHeun`](@ref).
 
 The diffusive integrating factor ``\\mathcal{E}_D(\\delta t)`` over a substep interval ``\\delta t``
 (``D = \\nu`` for the velocity, the scalar diffusivity ``\\varkappa = \\nu/\\mathrm{Sc}`` for the scalar) takes its
-parameters from the generator's
+parameters from the [generator](@ref GBGHomogeneousTurbulence.Generator.ResolvedGenerator), the assembled equations of motion, through
 [`velocity_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.velocity_integrating_factor) /
 [`scalar_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.scalar_integrating_factor) and
-is applied per mode by [`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl/)' fused exponential convolution, never built as a field. With
+is applied per mode by [`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl/)' fused exponential convolution,
+[`exponential_convolve!`](@extref GBGPeriodicFields GBGPeriodicFields.Convolution.exponential_convolve!), never built as a field. With
 ``\\widehat{\\boldsymbol{N}}`` each field's right-hand side, the step carries a state ``\\hat q``
 and a single accumulator ``\\boldsymbol{h}`` through three stages ``i = 1,2,3``,
 
@@ -743,7 +744,7 @@ serves both because each advance is followed by its own deposit, so an iteration
   sample's.
 - `traversal = nothing` — particle form: a
   [`ParticleTraversal`](@ref GBGHomogeneousTurbulence.Particles.ParticleTraversal)
-  for the gather, or `nothing` for the tracers' own order; the values are identical either
+  for interpolating the field at the particle positions, or `nothing` for the tracers' own order; the values are identical either
   way.
 
 The field form deposits the field-derived slots — the velocity, vorticity and, when the run
