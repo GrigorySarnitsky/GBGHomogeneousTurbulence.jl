@@ -147,7 +147,8 @@ Rogallo (1981), assembles each quadratic nonlinear term on the grid and on a hal
 grid, averages the two, and truncates spherically at
 ``\\kappa_{\\max} = \\tfrac{\\sqrt{2}}{3}N\\cdot\\tfrac{2\\pi}{L} = \\tfrac{2\\sqrt{2}}{3}\\kappa_{\\mathrm{Ny}}``
 (with ``\\kappa_{\\mathrm{Ny}} = \\tfrac{N}{2}\\cdot\\tfrac{2\\pi}{L}`` the Nyquist wavenumber of ``N`` points
-per side of length ``L``).
+per side of length ``L``, and ``\\kappa_{\\max}`` the resolved-band edge, which a sharp cutoff makes the
+retained edge too).
 
 The half-cell average cancels the aliasing images that wrap in an odd number of axes — the spurious
 spectral replicas the under-resolved quadratic product folds back into the resolved band — and the

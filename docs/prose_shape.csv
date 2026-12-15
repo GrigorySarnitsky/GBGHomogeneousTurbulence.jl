@@ -281,7 +281,7 @@ unit,words,longest_paragraph,admonitions
 "SimulationDomain.jl :: DealiasingStrategy",101,100,0
 "SimulationDomain.jl :: FixedDomain(; grid_points_per_axis, side_length, dealiasing,",525,208,1
 "SimulationDomain.jl :: HouLi(; order = 36, strength = nothing, materialized = false",451,161,1
-"SimulationDomain.jl :: PhaseShift()",278,73,1
+"SimulationDomain.jl :: PhaseShift()",292,73,1
 "SimulationDomain.jl :: SimulationDomain",124,113,0
 "SimulationDomain.jl :: TwoThirds()",87,63,0
 "SimulationDomain.jl :: max_resolved_wavenumber(domain)",220,78,0
