@@ -343,9 +343,9 @@ so, holds ``\\varepsilon``. The viscosity is derived from the grid, or supplied:
         not the Nyquist its energetic band reaches — so equal `κ_max_η` means equally trusted
         dynamics across strategies. Strategies still reach different Reynolds numbers on one grid,
         because their resolved bands differ: with
-        ``\\nu \\propto f_{\\mathrm{res}}^{-4/3}`` (``f_{\\mathrm{res}} = 2/3``, ``4/5``, ``2\\sqrt{2}/3`` for the ``2/3`` rule,
-        `HouLi`, [`PhaseShift`](@ref GBGHomogeneousTurbulence.SimulationDomain.PhaseShift)), `HouLi` gives
-        ``\\mathrm{Re}_\\lambda`` about 13% and `PhaseShift` about 26% above the ``2/3`` rule.
+        ``\\nu \\propto f_{\\mathrm{res}}^{-4/3}``, `HouLi` (``f_{\\mathrm{res}} = 4/5``) gives ``\\mathrm{Re}_\\lambda``
+        about 13% and [`PhaseShift`](@ref GBGHomogeneousTurbulence.SimulationDomain.PhaseShift)
+        (``2\\sqrt{2}/3``) about 26% above the ``2/3`` rule (``f_{\\mathrm{res}} = 2/3``).
 
   * When `viscosity` is supplied, it is used directly; the two are alternatives, and
     passing both raises an `ArgumentError`. A covered forcing's stationary state is still predicted, at the
