@@ -879,7 +879,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Same as the owner's ruling on finding 062: binding the stationary dissipation rate in the controller. The change guard refuses any added, removed or moved formula (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -933,7 +933,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Same as the owner's ruling on finding 077: binding the tracer positions, velocity and times before the Heun display. The change guard refuses any added, removed or moved formula (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -1014,7 +1014,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Same as the owner's ruling on finding 093: the viscosity scaling written with the resolved fraction. The change guard refuses any added, removed or moved formula (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -1041,7 +1041,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Same as the owner's ruling on finding 099: the scalar docstring names the box time unit as a formula. The change guard refuses any added, removed or moved formula (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -1068,7 +1068,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Same as the owner's ruling on finding 103: the seeders bind the box side and the wavevector. The change guard refuses any added, removed or moved formula (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
