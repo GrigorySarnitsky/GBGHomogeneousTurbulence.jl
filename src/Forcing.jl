@@ -168,7 +168,7 @@ abstract type AbstractForcing end
 A `DeferredForcing` is a forcing named before its domain exists. It is built into the concrete
 `AbstractForcing` once the [`FixedDomain`](@ref GBGHomogeneousTurbulence.SimulationDomain.FixedDomain)
 exists, which [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) does for you. A
-forcing argument therefore accepts either a ready-built `AbstractForcing` (from the `domain`-taking
+forcing argument accepts either a ready-built `AbstractForcing` (from the `domain`-taking
 constructor) or a `DeferredForcing`.
 
 These keyword constructors take no domain, and each returns a `DeferredForcing` holding its
@@ -204,11 +204,10 @@ run is set up for:
 
 The stationary state, and ``k_{\\mathrm{band}}`` with it, is the one
 [`predicted_stationary_state`](@ref GBGHomogeneousTurbulence.SimulationRun.predicted_stationary_state)
-returns. The deferred `StochasticOU` may be given its correlation time in box units, as a multiple of
-``(L^{2}/\\varepsilon)^{1/3}`` (``L`` the box side), which the run converts once into the constant time ``T_{\\mathrm{L}}`` the strategy
-holds; its `seed`, left out, is drawn from the random stream the `Simulation` is given as `rng`. A scalar forcing takes only a
+returns. The deferred `StochasticOU` may be given its correlation time in box units, a multiple of
+``(L^{2}/\\varepsilon)^{1/3}`` (``L`` the box side), which the run converts once into the strategy's constant time ``T_{\\mathrm{L}}``; its `seed`, left out, is drawn from the random stream the `Simulation` is given as `rng`. A scalar forcing takes only a
 whole-field target from the run, the scalar's `variance`, since no scalar stationary state
-is modelled; anything else it carries. Otherwise the keywords and defaults are those of the
+is modelled; anything else it carries. Otherwise keywords and defaults are those of the
 `domain`-taking forms documented on each strategy.
 
 # Examples
@@ -477,7 +476,7 @@ holds `target`. The rescale is per-mode, so a divergence-free velocity stays div
 
 **Prefer [`VarianceController`](@ref) for a run whose accuracy in time matters**, which is nearly
 always. It holds the same quantity through a rate the scheme integrates and keeps the scheme's order;
-this one is applied after the step and costs it (see the caveat below). It is kept because it is a published
+this one is applied after the step and costs it (see the caveat below). It is kept as a published
 method a reader may need to reproduce, and because holding a band's value *exactly* is occasionally
 what is wanted.
 
@@ -486,7 +485,7 @@ energy ``\\tfrac{1}{2}\\langle\\lvert\\boldsymbol{u}\\rvert^{2}\\rangle`` for th
 ([`kinetic_energy`](@ref GBGHomogeneousTurbulence.Observables.kinetic_energy)), the scalar variance
 ``\\langle\\varphi^{2}\\rangle`` for the scalar
 ([`scalar_variance`](@ref GBGHomogeneousTurbulence.Observables.scalar_variance)) — each the field's
-``L^{2}`` observable, the ``\\tfrac{1}{2}`` belonging to the kinetic energy's definition rather than
+``L^{2}`` observable, the ``\\tfrac{1}{2}`` belonging to the kinetic energy's definition, not
 to the field being a vector.
 
 # Arguments
@@ -497,7 +496,7 @@ to the field being a vector.
   ``k_{\\mathrm{band}}`` for `over = :band`. That prediction takes the band's share of ``k`` to be the one
   `over = :total` holds on the same band: both rescale the same modes, and they are taken to reach
   the same stationary flow.
-- `over` — *where* the target applies, `:band` or `:total`. It is required because the right
+- `over` — *where* the target applies, `:band` or `:total`. It is required: the right
   choice depends on what the run is calibrated against. A
   [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) deriving ``\\nu`` derives it
   from the assumed kinetic energy, so a `VarianceRescaling` given to it must be `:total`, or that
@@ -616,12 +615,12 @@ transfer of a number from the GPU to the CPU.
 - `domain` — the `FixedDomain` the band is built on.
 - `rate` — the fixed linear rate ``A``. A positive value amplifies the field. The deferred form, a
   [`DeferredForcing`](@ref), may
-  leave it out, and a run then supplies ``A = \\varepsilon/(2 k_{\\mathrm{band}})``, with
+  leave it out; a run then supplies ``A = \\varepsilon/(2 k_{\\mathrm{band}})``, with
   ``k_{\\mathrm{band}}`` the kinetic energy held in the forced band, from the state
   [`predicted_stationary_state`](@ref GBGHomogeneousTurbulence.SimulationRun.predicted_stationary_state) returns.
-  The rate is fixed, not fed back from the measured state, so the run settles near that state rather
-  than exactly at it.
-- `lowest_shell = 1`, `highest_shell = 2` — the forced band, as integer shells in units of the box's
+  The rate is not fed back from the measured state, so the run settles near that state, not
+  exactly at it.
+- `lowest_shell = 1`, `highest_shell = 2` — the forced band, in integer shells of the box's
   fundamental ``2\\pi/L``, ``L`` the box side. A finite band reaching past the dealias cutoff draws a warning: the
   dealiasing keeps those modes empty, so the forcing adds nothing there. `highest_shell = Inf` lifts
   the band limit: every retained mode but the mean is forced, on any grid, and this is Lundgren's
@@ -665,7 +664,7 @@ end
 This is constant-injection-rate forcing, built on the [`FixedDomain`](@ref) `domain`: a banded linear
 forcing ``f = A \\cdot \\texttt{field}`` on the integer shells `lowest_shell` to `highest_shell` (in units
 of the box's fundamental ``2\\pi/L``, ``L`` the box side; default 1–2),
-whose rate ``A`` is re-solved at every stage so the injection rate holds the `injection_rate`. A
+whose rate ``A`` is re-solved at every stage to hold the `injection_rate`. A
 linear rate injects at ``2 A k_{\\mathrm{band}}``, with ``k_{\\mathrm{band}}`` the band's own
 observable, so the rate that holds it is
 
@@ -748,7 +747,7 @@ with ``k_\\infty`` the `target`, ``G`` the `gain` and ``t_\\ell`` the `turnover_
 ``\\mathrm{d}k/\\mathrm{d}t = -G(k - k_\\infty)/t_\\ell`` exactly: the variance relaxes
 exponentially to a stable attractor with settling time ``t_\\ell/G``.
 
-The limit `gain = 0` is the bare *marginal law*, and it is allowed: exact reinjection of the
+The limit `gain = 0`, the bare *marginal law*, is allowed: exact reinjection of the
 instantaneous ``\\varepsilon`` makes ``\\mathrm{d}k/\\mathrm{d}t = 0``, so ``k`` is *conserved at
 its initial value* and `target` never enters the rate. Every level is then a neutral equilibrium
 — the reinjection cancels the cascade's own restoring response, which [`ConstantPower`](@ref)'s
@@ -766,37 +765,37 @@ in the band if the run depends on the controller taking hold.
   returns the deferred form, a [`DeferredForcing`](@ref).
 - `target` — the whole-field variance ``k_\\infty`` to hold, in the field's own convention: the
   kinetic energy for the velocity, ``\\langle\\varphi^{2}\\rangle`` for the scalar. The deferred
-  velocity form may leave it out, and the run then supplies its stationary ``k``.
+  velocity form may leave it out; the run then supplies its stationary ``k``.
 - `gain = 1` — the dimensionless gain ``G``. A larger gain relaxes faster; Bassenne et al. report
-  ``O(1-10)``, and the default sits at that range's gentle end so the controller perturbs the
+  ``O(1-10)``, and the default sits at its gentle end so the controller perturbs the
   dynamics least. `0` is the bare marginal law above.
 - `turnover_time = nothing` — the large-eddy turnover time ``t_\\ell = 2k_\\infty/(3\\varepsilon_\\infty)``,
   ``\\varepsilon_\\infty`` the stationary dissipation rate
   (the convention of Bassenne et al. (2016): ``\\tfrac{2}{3}`` of the eddy-turnover time ``k/\\varepsilon``).
-  Left at `nothing` it is computed for you from that formula. A [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) uses the stationary state it
+  Left at `nothing`, it follows that formula. A [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) uses the stationary state it
   predicts; built on a domain, the controller takes
   ``\\varepsilon_\\infty = (k_\\infty/\\tilde{k})^{3/2}/L``, with ``L`` the box side and ``\\tilde{k}`` its band's placeholder kinetic
   energy in box units
-  ([`kinetic_energy_in_box_units`](@ref)), and refuses a band that model does not cover. A run that
-  sets ``\\nu`` against a very different regime should pass its own value. The
+  ([`kinetic_energy_in_box_units`](@ref)), and refuses a band that model does not cover. A run in
+  a very different regime should pass its own value. The
   derivation reads `target` as a kinetic energy, so it is valid only for the velocity: a
   controller left at the default and handed to
   [`FlowConditions`](@ref GBGHomogeneousTurbulence.Generator.FlowConditions) as a `scalar_forcing` with a
-  positive gain is refused there — a scalar variance is not an energy, and the derived settling
-  time would depend on the scalar's amplitude unit, breaking the scalar equation's exact
+  positive gain is refused — a scalar variance is not an energy, and the derived settling
+  time would depend on the scalar's unit, breaking the scalar equation's
   linearity in ``\\varphi`` (at `gain = 0` the settling time never enters the dynamics and the
   marginal law stays legal). Driving the scalar, pass the *flow's* turnover time
-  ``2k/(3\\varepsilon)`` explicitly.
+  ``2k/(3\\varepsilon)``.
 - `lowest_shell = 1`, `highest_shell = 2` — the forced band, in integer shells of ``2\\pi/L``. A
   finite band reaching past the dealias cutoff draws a warning: the dealiasing keeps those modes
   empty, so the forcing adds nothing there. `highest_shell = Inf` forces every retained mode but the
   mean, on any grid: the band-free linear forcing of Lundgren (2003) that physical-space codes apply, where
-  ``k_{\\mathrm{band}} = k`` — the form Bassenne et al. designed the controller in.
+  ``k_{\\mathrm{band}} = k``, as Bassenne et al. designed it.
 
 This controller is the turbulence counterpart of the Berendsen thermostat of molecular dynamics
 (Berendsen et al. 1984), which relaxes the temperature by the same law. It shares that thermostat's
 known cost: the held quantity's fluctuations are removed, since ``k`` relaxes to ``k_\\infty`` and
-then stays there, and the flow's variability moves into ``\\varepsilon`` and the injected power.
+stays there, and the flow's variability moves into ``\\varepsilon`` and the injected power.
 Per-step rescaling, the cruder thermostat, is `VarianceRescaling` here. Keeping the fluctuations of
 ``k`` takes an extended-variable thermostat, that of Nosé (1984) and Hoover (1985), whose rate is a
 dynamical variable with an equation of motion of its own.
@@ -1018,7 +1017,7 @@ is ``k_{\\mathrm{band}}`` itself. The band that holds everything but the mean (`
 the fraction 1.
 
 # Arguments
-- `forcing` — the velocity forcing, built or in its deferred keyword form, as for
+- `forcing` — the velocity forcing, built or deferred, as for
   [`kinetic_energy_in_box_units`](@ref). For `VarianceRescaling(over = :band)` the fraction is the one
   `over = :total` holds on the same band: both rescale the same modes, one holding the band and the
   other the whole field, so they are taken to reach the same stationary flow.
@@ -1143,7 +1142,7 @@ held at a value.
 Its strength is `forcing_variance`, the stationary mean square
 ``\\sigma^{2} = \\langle\\lvert\\boldsymbol{f}\\rvert^{2}\\rangle`` of the term added: an acceleration
 when it drives the velocity, a rate of change of ``\\varphi`` when it drives the scalar. It is not
-the variance of the field itself, which is what `VarianceController` holds.
+the field's own variance, which `VarianceController` holds.
 
 The forcing lives on the band's Fourier modes — the integer shells `lowest_shell` to `highest_shell` in
 units of the box's fundamental ``\\kappa_0 = 2\\pi/L``, ``L`` the box side:
