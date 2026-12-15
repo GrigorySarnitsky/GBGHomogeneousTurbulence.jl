@@ -127,7 +127,7 @@ pages use in prose, with no function of its own.
 | ``\varepsilon_{\mathrm{target}}`` | the injection rate a [`ConstantPower`](@ref GBGHomogeneousTurbulence.Forcing.ConstantPower) holds: energy for the velocity, scalar variance for the scalar | `ConstantPower(injection_rate=…)` |
 | ``\sigma^{2}`` | the stationary mean square of the term a stochastic forcing adds — an acceleration for the velocity, a rate of change of ``\varphi`` for the scalar. It is not the variance of the field, which a `VarianceController` holds | `forcing_variance`, a [`StochasticOU`](@ref GBGHomogeneousTurbulence.Forcing.StochasticOU) keyword |
 | ``k_{\mathrm{band}}`` | the energy in the forced band, ``\tfrac{1}{2}\sum_{\mathrm{band}} \lvert\hat{\boldsymbol{u}}\rvert^{2}`` over a forcing's shells `lowest_shell` to `highest_shell`: the part of ``k`` the forcing acts on, and for a scalar forcing the band's part of ``\langle\varphi^{2}\rangle``. Its share of the whole is the band energy fraction ``k_{\mathrm{band}}/k`` | [`band_energy_fraction`](@ref GBGHomogeneousTurbulence.Forcing.band_energy_fraction) |
-| ``T_{\mathrm{L}}`` | the correlation time of that term: each forced mode's amplitude decays by ``e^{-\Delta t/T_{\mathrm{L}}}`` per step. Short against the eddy-turnover time ``\tau``, the mean injection is close to ``\sigma^{2} T_{\mathrm{L}}`` | `StochasticOU(correlation_time=…)` |
+| ``T_{\mathrm{L}}`` | the correlation time of that term: each forced mode's amplitude decays by ``e^{-\Delta t/T_{\mathrm{L}}}`` per step. Short against the eddy-turnover time ``\tau``, the mean injection nears ``\sigma^{2} T_{\mathrm{L}}`` into ``k``, twice that into ``\langle\varphi^{2}\rangle`` | `StochasticOU(correlation_time=…)` |
 
 ## Vocabulary
 
