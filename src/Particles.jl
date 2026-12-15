@@ -185,7 +185,7 @@ Build the memory-locality order in which a field is gathered at the tracers: a
 over the tracer set `tracers` on the grid of `domain` (a [`FixedDomain`](@ref)), with the scratch
 that lets it be rebuilt in place. Tracers seeded at random, or mixed by the flow, visit the
 grid in no order at all, so each interpolation stencil is a cache miss; visiting them
-tile-by-tile turns the gather into a sweep, and `GBGPeriodicFields`' `interpolate!` accepts such an
+tile by tile (blocks of neighbouring grid cells) turns the gather into a sweep, and `GBGPeriodicFields`' `interpolate!` accepts such an
 order through its `traversal` keyword. The order only reorders the visits — it changes no value,
 so a run with and without it produces bitwise-identical trajectories and samples.
 
