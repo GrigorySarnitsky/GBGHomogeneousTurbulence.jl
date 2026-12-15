@@ -33,7 +33,7 @@
     Forcing
 
 This module provides the interchangeable energy-injection strategies — one implementation each serving both the velocity
-and the scalar through tensor-order-generic field operators.
+and the scalar through operators that act alike on a vector and a scalar field.
 
 Every strategy is an [`AbstractForcing`](@ref). It enters the time step through four functions, each
 called at its own point of the step and each doing nothing unless the strategy defines a method for it
@@ -609,7 +609,8 @@ integrating factor, so the forced band modes grow at net rate
 ``A - D\\lvert\\boldsymbol{\\kappa}\\rvert^{2}`` (``D`` the field's diffusivity).
 
 It is the only strategy taking that route — exactness there is a statement about a *steady* ``A`` —
-which makes it the cheapest forcing here, at no per-stage reduction and no host readback.
+which makes it the cheapest forcing here: no sum over the field at each stage, and no blocking
+transfer of a number from the GPU to the CPU.
 
 # Arguments
 - `domain` — the `FixedDomain` the band is built on.
