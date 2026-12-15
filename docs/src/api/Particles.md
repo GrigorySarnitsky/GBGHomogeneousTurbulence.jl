@@ -84,8 +84,10 @@ warmup!(sim)
 advance!(sim)
 
 point_positions(sim.tracers.positions)     # one row per tracer, via GBGPeriodicFields
-trail = velocity_at_particles_trail(sim.cache)   # throws if the tracers moved since it was stored
-trail[0].value                             # the velocity at each tracer at the newest sample's time, trail[0].time
+# throws if the tracers moved since it was stored
+trail = velocity_at_particles_trail(sim.cache)
+# the velocity at each tracer at the newest sample's time, trail[0].time
+trail[0].value
 out = new_vector_point_values(sim.tracers)   # allocate once, then reuse
 interpolate_at_particles!(out, velocity_physical(sim.cache), sim.tracers)
 ```

@@ -29,7 +29,8 @@ using AMDGPU
 using HDF5
 using GBGHomogeneousTurbulence
 
-function write_stationary_run(; file_name_write, grid_points_per_axis, element_type, array_family)
+function write_stationary_run(; file_name_write, grid_points_per_axis, element_type,
+                                array_family)
   sim = Simulation(
     grid_points_per_axis = grid_points_per_axis,
     element_type = element_type,
@@ -40,7 +41,8 @@ function write_stationary_run(; file_name_write, grid_points_per_axis, element_t
   )
 
   run!(sim) do s
-    k, ε = kinetic_energy_and_dissipation(s.state.velocity_spectral, s.domain, s.generator.conditions.viscosity)
+    k, ε = kinetic_energy_and_dissipation(s.state.velocity_spectral, s.domain,
+                                          s.generator.conditions.viscosity)
     current_time(s) < 20 * k / ε
   end
   
@@ -76,7 +78,8 @@ function smooth_top_hat(x, L, N)
   return -tanh(L * cos(2π * x / L) / (2π * δ))
 end
 
-function mix_top_hat(; file_name_read, file_name_write, turnovers, snapshots_per_turnover, array_family)
+function mix_top_hat(; file_name_read, file_name_write, turnovers, snapshots_per_turnover,
+                       array_family)
   stationary_sim = h5open(file_name_read, "r") do file
     read_simulation(file, "stationary"; array_family)
   end
@@ -108,7 +111,8 @@ function mix_top_hat(; file_name_read, file_name_write, turnovers, snapshots_per
     count = 0
     
     run!(sim) do s
-      k_current, ε_current = kinetic_energy_and_dissipation(s.state.velocity_spectral, domain, ν)
+      k_current, ε_current = kinetic_energy_and_dissipation(s.state.velocity_spectral,
+                                                            domain, ν)
       push!(k_t, k_current)
       push!(ε_t, ε_current)
       push!(t,   current_time(s))
@@ -228,7 +232,9 @@ end
 Finally, use `ffmpeg` in a terminal to join the frames into the video:
 
 ```console
-ffmpeg -framerate 30 -i figures/frames/%04d.png -c:v libx264 -pix_fmt yuv420p -crf 23 -preset slow -movflags +faststart figures/mixing_slabs_192.mp4
+ffmpeg -framerate 30 -i figures/frames/%04d.png \
+  -c:v libx264 -pix_fmt yuv420p -crf 23 -preset slow -movflags +faststart \
+  figures/mixing_slabs_192.mp4
 ```
 
 ## Mixing on a 512³ grid
