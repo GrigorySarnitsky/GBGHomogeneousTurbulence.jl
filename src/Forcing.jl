@@ -491,7 +491,8 @@ to the field being a vector.
 
 # Arguments
 - `domain` — the `FixedDomain` the band kernel is built on.
-- `target` — the value held, in the field's own observable above. The deferred form may leave it
+- `target` — the value held, in the field's own observable above. The deferred form, a
+  [`DeferredForcing`](@ref), may leave it
   out, and a run then supplies it: its stationary ``k`` for `over = :total`, and the band's predicted
   ``k_{\\mathrm{band}}`` for `over = :band`. That prediction takes the band's share of ``k`` to be the one
   `over = :total` holds on the same band: both rescale the same modes, and they are taken to reach
@@ -612,7 +613,8 @@ which makes it the cheapest forcing here, at no per-stage reduction and no host 
 
 # Arguments
 - `domain` — the `FixedDomain` the band is built on.
-- `rate` — the fixed linear rate ``A``. A positive value amplifies the field. The deferred form may
+- `rate` — the fixed linear rate ``A``. A positive value amplifies the field. The deferred form, a
+  [`DeferredForcing`](@ref), may
   leave it out, and a run then supplies ``A = \\varepsilon/(2 k_{\\mathrm{band}})``, with
   ``k_{\\mathrm{band}}`` the kinetic energy held in the forced band, from the state
   [`predicted_stationary_state`](@ref GBGHomogeneousTurbulence.SimulationRun.predicted_stationary_state) returns.
