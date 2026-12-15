@@ -20,7 +20,7 @@ First we bring the velocity field to a statistically stationary state, into whic
 
 The resolution is set by `κ_max_η = 1.5`, the product ``\kappa_{\max}\eta`` of the largest resolved wavenumber and the Kolmogorov length, from which the viscosity is derived. On a ``192^3`` grid with [`PhaseShift`](@ref GBGHomogeneousTurbulence.SimulationDomain.PhaseShift) dealiasing, the stationary flow reaches ``\mathrm{Re}_\lambda \approx 100`` and ``L/\eta \approx 383``, where ``L`` is the box side.
 
-The run is advanced for twenty large-eddy times ``k/\varepsilon`` and written to an HDF5 file; the scalar runs below start from that file.
+The run is advanced for twenty large-eddy times ``k/\varepsilon``, with ``k`` the turbulent kinetic energy, and written to an HDF5 file; the scalar runs below start from that file.
 
 The code is written for ROCm. To use CUDA, load `CUDA` instead of `AMDGPU`, pass `array_family = CuArray` and use `CUDA.reclaim()`. The run takes about 12 minutes on a Radeon RX 7900 XTX, 9 minutes on a GeForce RTX 5070 Ti and 5 minutes on a GH200 Grace Hopper.
 
