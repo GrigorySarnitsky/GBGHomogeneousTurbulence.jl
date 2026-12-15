@@ -1095,7 +1095,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "The integrating-factor parenthesis would write D equal to the scalar diffusivity, nu over Sc, as a formula. The change guard refuses any added, removed or moved formula (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [

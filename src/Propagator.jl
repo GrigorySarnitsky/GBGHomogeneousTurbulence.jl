@@ -227,7 +227,7 @@ is the general-purpose workhorse, third-order and stable on the imaginary axis (
 unlike [`IFHeun`](@ref).
 
 The diffusive integrating factor ``\\mathcal{E}_D(\\delta t)`` over a substep interval ``\\delta t``
-(``D = \\nu`` for the velocity, the scalar diffusivity ``\\varkappa = \\nu/\\mathrm{Sc}`` for the scalar) takes its
+(``D = \\nu`` for the velocity, ``D = \\varkappa = \\nu/\\mathrm{Sc}``, the scalar diffusivity, for the scalar) takes its
 parameters from the [generator](@ref GBGHomogeneousTurbulence.Generator.ResolvedGenerator), the assembled equations of motion, through
 [`velocity_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.velocity_integrating_factor) /
 [`scalar_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.scalar_integrating_factor) and
