@@ -96,7 +96,7 @@ with `scalar = nothing` carries none, and no scalar setting can be given to it.
   then measuring a truncated field. The package targets ``\\mathrm{Sc} = O(1)``, with no
   Batchelor-range machinery. `Simulation` warns when the run's ``\\kappa_{\\max}\\eta_{\\mathrm{B}}`` falls
   below the ``1.5`` well-resolved floor — in either viscosity mode, since the check reads the
-  resolved ``\\nu`` however it was obtained — a warning, not an error, so a deliberately
+  resolved ``\\nu`` however obtained — a warning, not an error, so a deliberately
   under-resolved scalar stays reachable but not silent; the remedy is `κ_max_η` raised by
   ``\\sqrt{\\mathrm{Sc}}``, or `viscosity` set by hand.
 
