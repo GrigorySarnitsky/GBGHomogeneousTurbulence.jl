@@ -128,8 +128,8 @@ The estimator, at time lag ``s`` after the handoff, is the single-origin ensembl
 ```
 
 the dot product averaged over the ``10^4`` tracers with ``\boldsymbol{u}(0)`` frozen at the
-handoff instant. This package computes it online in the callback passed to [`run!`](@ref) (the
-initial sample is stored once; each instant contributes one scalar); TurTLE's curve is computed
+handoff instant. This package computes it in the callback passed to [`run!`](@ref) (the
+initial sample is stored once; each instant contributes one scalar); TurTLE's
 from its stored trajectory samples with the identical formula. Because both codes share
 ``\boldsymbol{u}(0)`` and the particles, the curves are comparable realization to realization:
 
@@ -140,10 +140,10 @@ from its stored trajectory samples with the identical formula. Because both code
 | 2.0 | 0.066 | ``5.5 \times 10^{-10}`` |
 | 5.0 | 0.006 | ``1.9 \times 10^{-5}`` |
 
-The ensemble average is far more robust to the trajectory-level phase scrambling than any single
-trajectory: the curves are indistinguishable through the entire physical decay, and the largest
+The ensemble average is more robust to the trajectory-level phase scrambling than any single
+trajectory: the curves are indistinguishable through the physical decay, and the largest
 differences (``\sim 2 \times 10^{-2}``) occur only beyond ``s \approx 10``, where ``\rho_u``
-itself is statistical noise of that size.
+itself is noise of that size.
 
 ### Robustness across forcings: the Linear (Lundgren) pair
 
