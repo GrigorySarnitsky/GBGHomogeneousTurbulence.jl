@@ -156,7 +156,7 @@ keeping the resolved band out to
 further than the [`TwoThirds`](@ref) rule's ``\\tfrac{2}{3}\\kappa_{\\mathrm{Ny}}``
 (``\\approx 2.8\\times`` the modes in the retained sphere).
 
-Use it when the recovered bulk of that discarded top third — out to
+Use it when the recovered bulk of the top third of the band that the two-thirds rule discards — out to
 ``\\approx 0.94\\kappa_{\\mathrm{Ny}}``, never the Nyquist-adjacent remainder — is worth the price: a second nonlinear-term transform
 per stage (``2\\times`` the transforms) and the second evaluation's buffers (a field-scale
 spectral-representation array per phase-shifted term). Because it retains energy out to
