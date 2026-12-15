@@ -193,7 +193,7 @@ Fill `û` (a velocity field in spectral representation) with a random, divergenc
 The velocity is concentrated at large scales by a Gaussian envelope
 ``\\exp\\bigl(-\\lvert\\boldsymbol{\\kappa}\\rvert^{2}/(2\\kappa_{\\mathrm{p}}^{2})\\bigr)`` on the mode
 amplitudes, ``\\boldsymbol{\\kappa}`` the wavevector of a mode, zeroed at ``\\boldsymbol{\\kappa} = \\boldsymbol{0}``, the mean mode. The
-shell-summed energy spectrum is then ``\\propto \\kappa^{2}\\exp\\bigl(-\\kappa^{2}/\\kappa_{\\mathrm{p}}^{2}\\bigr)``,
+shell-summed energy spectrum is ``\\propto \\kappa^{2}\\exp\\bigl(-\\kappa^{2}/\\kappa_{\\mathrm{p}}^{2}\\bigr)``,
 with ``\\kappa = \\lvert\\boldsymbol{\\kappa}\\rvert`` the shell magnitude and ``\\kappa^{2}`` the shell's mode count, and peaks at ``\\kappa_{\\mathrm{p}}``. Keep
 ``\\kappa_{\\mathrm{p}}`` below the dealias cutoff: a peak near it puts most of the pre-rescale
 seed into shells the dealiasing zeroes, and the seeder warns at the cutoff.
