@@ -113,8 +113,8 @@ with `scalar = nothing` carries none, and no scalar setting can be given to it.
   [`Linear`](@ref GBGHomogeneousTurbulence.Forcing.Linear) rate, a
   [`StochasticOU`](@ref GBGHomogeneousTurbulence.Forcing.StochasticOU) variance — must be given
   its own. From the flow's stationary state a deferred forcing takes only what is the flow's: a `VarianceController` its
-  omitted `turnover_time`, the large-eddy time ``2k/(3\\varepsilon)``, and a `StochasticOU` the box
-  time a correlation time in box units is converted with.
+  omitted `turnover_time`, the large-eddy time ``2k/(3\\varepsilon)``, and a `StochasticOU` the time
+  unit ``(L^{2}/\\varepsilon)^{1/3}`` that converts a correlation time given in box units.
 
 # Fields
 - `schmidt`, `variance`, `forcing` — the settings above.
