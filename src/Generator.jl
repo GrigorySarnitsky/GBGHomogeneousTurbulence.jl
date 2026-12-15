@@ -385,8 +385,8 @@ Close a step of the generator: apply each of its forcings' post-step projections
 rescale of a [`VarianceRescaling`](@ref GBGHomogeneousTurbulence.Forcing.VarianceRescaling)) to the
 advanced state, velocity first, then the scalar when the run carries one. A scheme calls this once
 after its final stage, so everything that follows the step — the diagnostics, the derived
-observables, the tracer advance — sees the forced end-of-step fields. The name is this protocol's
-step-closing function, unrelated to `Base.finalize`, Julia's garbage-collection finalizer vocabulary.
+observables, the tracer advance — sees the forced end-of-step fields. This `finalize!` is the
+protocol's step-closing function, unrelated to `Base.finalize`, Julia's garbage-collection finalizer.
 
 # Arguments
 - `generator` — the [`ResolvedGenerator`](@ref) whose forcings project.
