@@ -16,7 +16,7 @@ The video below shows the mixing. Its left pane is the scalar on a plane section
 
 ## Preparing the velocity field
 
-First we bring the velocity field to a statistically stationary state, into which the scalar is later released. The run is forced at a constant injection rate ``\varepsilon``, the default [`ConstantPower`](@ref GBGHomogeneousTurbulence.Forcing.ConstantPower) forcing.
+First we bring the velocity field to a statistically stationary state, into which the scalar is later released. The run uses the default [`ConstantPower`](@ref GBGHomogeneousTurbulence.Forcing.ConstantPower) forcing, which injects energy at a constant rate ``\varepsilon``.
 
 The resolution is set by `κ_max_η = 1.5`, the product ``\kappa_{\max}\eta`` of the largest resolved wavenumber and the Kolmogorov length, from which the viscosity is derived. On a ``192^3`` grid with [`PhaseShift`](@ref GBGHomogeneousTurbulence.SimulationDomain.PhaseShift) dealiasing, the stationary flow reaches ``\mathrm{Re}_\lambda \approx 100`` and ``L/\eta \approx 383``, where ``L`` is the box side.
 
