@@ -238,8 +238,8 @@ and a single accumulator ``\\boldsymbol{h}`` through three stages ``i = 1,2,3``,
 
 ```math
 \\begin{aligned}
-\\boldsymbol{h} &\\leftarrow A_i \\boldsymbol{h} + \\Delta t \\widehat{\\boldsymbol{N}}(\\hat q), \\\\
-\\hat q &\\leftarrow \\hat q + B_i \\boldsymbol{h}, \\\\
+\\boldsymbol{h} &\\leftarrow a_i \\boldsymbol{h} + \\Delta t \\widehat{\\boldsymbol{N}}(\\hat q), \\\\
+\\hat q &\\leftarrow \\hat q + b_i \\boldsymbol{h}, \\\\
 \\hat q &\\leftarrow \\mathcal{E}_D(d_i\\Delta t) \\hat q, \\\\
 \\boldsymbol{h} &\\leftarrow \\mathcal{E}_D(d_i\\Delta t) \\boldsymbol{h},
 \\end{aligned}
@@ -248,9 +248,9 @@ and a single accumulator ``\\boldsymbol{h}`` through three stages ``i = 1,2,3``,
 (the accumulator's transport by the integrating factor is skipped at the last stage, where nothing
 reads it again),
 
-with stage coefficients ``A_i = (0, -5/9, -153/128)``, ``B = (1/3, 15/16, 8/15)``, and node
+with stage coefficients ``a_i = (0, -5/9, -153/128)``, ``b_i = (1/3, 15/16, 8/15)``, and node
 increments ``d = (1/3, 5/12, 1/4)`` (abscissae ``c = (0, 1/3, 3/4)``). The velocity and scalar are
-advanced in lockstep (the same ``A,B,d``), each with its own diffusivity, and any forcing's post-step
+advanced in lockstep (the same ``a_i, b_i, d_i``), each with its own diffusivity, and any forcing's post-step
 projection ([`project_forcing!`](@ref GBGHomogeneousTurbulence.Forcing.project_forcing!)) is applied after the third stage.
 
 The cost is three nonlinear evaluations per step and — in Williamson's 2N-storage count, whose
