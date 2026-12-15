@@ -69,7 +69,8 @@ interpolated there, and the ``k``-step Adams–Moulton formula corrects the step
 argument `k` counts the samples the predictor integrates over, from `1` to `7`, and `ABM(1)` is
 [`Heun`](@ref). Beyond `7` the quadrature that computes the weights is no longer exact.
 
-Writing ``\\boldsymbol{f}_{n-j} = \\boldsymbol{u}(t_{n-j}, \\boldsymbol{X}(t_{n-j}))`` for the
+With ``\\boldsymbol{X}`` the tracer positions, ``\\boldsymbol{u}`` the velocity field,
+and ``t_n`` and ``t_{n+1}`` the two ends of the step, writing ``\\boldsymbol{f}_{n-j} = \\boldsymbol{u}(t_{n-j}, \\boldsymbol{X}(t_{n-j}))`` for the
 deposited samples of the velocity at the particles, one step of [`advect!`](@ref) is
 
 ```math
@@ -127,8 +128,9 @@ positions with the start-of-step Lagrangian velocity the previous iteration's cl
 [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) left in the cache and the
 end-of-step velocity field the solver has just produced.
 
-It keeps two samples of the velocity at the particles, the current one and the one before. One
-step of [`advect!`](@ref) over ``\\Delta t`` is
+It keeps two samples of the velocity at the particles, the current one and the one before. With
+``\\boldsymbol{X}`` the tracer positions, ``\\boldsymbol{u}`` the velocity field,
+and ``t_n`` and ``t_{n+1}`` the two ends of the step, one step of [`advect!`](@ref) over ``\\Delta t`` is
 
 ```math
 \\begin{aligned}
@@ -158,7 +160,8 @@ weights is no longer exact. `AB(1)` is forward Euler, too inaccurate for a run.
 
 Where [`ABM`](@ref) interpolates a second time, at predicted positions, Adams–Bashforth
 reuses the Lagrangian samples the run has already deposited at earlier instants and stops there.
-One step of [`advect!`](@ref) is
+With ``\\boldsymbol{X}`` the tracer positions, ``\\boldsymbol{u}`` the velocity field and ``t_n`` the newest sample's time,
+one step of [`advect!`](@ref) is
 
 ```math
 \\boldsymbol{X} \\leftarrow \\boldsymbol{X}
