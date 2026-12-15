@@ -525,7 +525,7 @@ end
 """
     IFSSPRK3()
 
-Integrating-factor strong-stability-preserving third-order Runge–Kutta of Shu & Osher (1988) — the SSPRK3 tableau, in exactly the stage arrangement of
+This is the integrating-factor strong-stability-preserving third-order Runge–Kutta of Shu & Osher (1988), the SSPRK3 tableau, in exactly the stage arrangement of
 TurTLE, the reference pseudospectral solver, so a code-to-code comparison against it shares the time
 discretization. Choose it for that comparison; for everything else it and [`IFLowStorageRK3`](@ref)
 are interchangeable — same order, same three right-hand-side evaluations, same two
