@@ -52,7 +52,8 @@ ceiling. They come in two families: a *mask* strategy
 acts on the assembled quadratic product alone, while a *shift* strategy also changes how that product is
 evaluated. The concrete strategies are [`TwoThirds`](@ref) (the sharp ``2/3`` rule, a mask),
 [`HouLi`](@ref) (the smooth Hou–Li filter, a mask), and [`PhaseShift`](@ref) (the half-cell shift-average, a shift,
-truncated spherically at ``\\tfrac{2\\sqrt{2}}{3}\\kappa_{\\mathrm{Ny}}``). The
+truncated spherically at ``\\tfrac{2\\sqrt{2}}{3}\\kappa_{\\mathrm{Ny}}``, with
+``\\kappa_{\\mathrm{Ny}} = \\tfrac{N}{2}\\cdot\\tfrac{2\\pi}{L}`` the Nyquist wavenumber of ``N`` points per side). The
 [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) constructor that builds a whole
 run from a few keywords defaults to `TwoThirds`.
 """
@@ -440,7 +441,8 @@ run is set up to meet.
 For the sharp-cutoff strategies, `TwoThirds` and `PhaseShift`, resolved and retained coincide: inside a sharp cutoff no mode is damped.
 Under `HouLi` they differ, because the filter applied every step of length ``\\Delta t`` acts as an
 extra damping rate
-``\\mathrm{strength} (\\kappa/\\kappa_{\\mathrm{Ny}})^{\\mathrm{order}}/\\Delta t`` that overtakes
+``\\mathrm{strength} (\\kappa/\\kappa_{\\mathrm{Ny}})^{\\mathrm{order}}/\\Delta t``, with
+``\\kappa_{\\mathrm{Ny}} = \\tfrac{N}{2}\\cdot\\tfrac{2\\pi}{L}`` the Nyquist wavenumber of ``N`` points per side, that overtakes
 the viscous rate ``\\nu\\kappa^{2}`` near ``0.8 \\kappa_{\\mathrm{Ny}}`` at the default
 `order = 36` — beyond that crossover the dynamics is filter-dominated and the energy there is
 numerical residue, not resolved turbulence.
@@ -527,7 +529,8 @@ Apply the run's dealias low-pass kernel `domain.dealias` — `domain` a [`FixedD
 controls the aliasing of the quadratic nonlinearity. The kernel is whatever the run's
 [`DealiasingStrategy`](@ref) built: the sharp ``2/3`` cutoff ([`TwoThirds`](@ref), exact dealiasing),
 the smooth [`HouLi`](@ref) filter (which only damps the aliasing), or the spherical
-``\\tfrac{2\\sqrt{2}}{3}\\kappa_{\\mathrm{Ny}}`` truncation ([`PhaseShift`](@ref)). The `field` may be a vector or
+``\\tfrac{2\\sqrt{2}}{3}\\kappa_{\\mathrm{Ny}}`` truncation ([`PhaseShift`](@ref)), with
+``\\kappa_{\\mathrm{Ny}} = \\tfrac{N}{2}\\cdot\\tfrac{2\\pi}{L}`` the Nyquist wavenumber of ``N`` points per side. The `field` may be a vector or
 scalar field in spectral representation. Returns `field`.
 
 !!! note "This verb truncates; under PhaseShift that is half the dealiasing"
