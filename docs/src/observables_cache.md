@@ -74,7 +74,7 @@ single-``t_n`` rule.
 
 This is where the artifacts of the discretization fall out, and they are worth naming because they
 look observable and are not. A Runge–Kutta stage value
-``\boldsymbol{u}^{*} = \boldsymbol{u}_n + a \Delta t \boldsymbol{f}(\boldsymbol{u}_n)``, with ``\boldsymbol{f}`` here the right-hand side, carries
+``\hat{\boldsymbol{u}}^{*} = \hat{\boldsymbol{u}}_n + a \Delta t \widehat{\boldsymbol{N}}(\hat{\boldsymbol{u}}_n)``, with ``\widehat{\boldsymbol{N}}`` the right-hand side, carries
 ``\Delta t`` and the scheme's coefficient ``a``; change the coefficients and it changes while the
 trajectory does not, so it is the flow at no time at all. The velocity a tracer scheme evaluates at a
 *predicted* position is the same failure in different clothes: the field value is genuine, but the
@@ -380,7 +380,7 @@ combination, from which ``\tfrac{1}{2}\lvert\boldsymbol{u}\rvert^{2}`` must be s
 
 **Three objects are called dissipation.** The viscous term is the first, and §2.2 shows why no array
 holds it. A local dissipation field is the second, and it comes in two forms: the true one
-``2\nu S_{ij}S_{ij}(\boldsymbol{x})``, and the vorticity-based
+``2\nu S_{ij}S_{ij}(\boldsymbol{x})``, with ``S_{ij}`` the components of the strain-rate tensor ``\boldsymbol{S}``, and the vorticity-based
 ``\nu\lvert\boldsymbol{\omega}\rvert^{2}(\boldsymbol{x})``, formable pointwise from the cached
 vorticity. The two differ by a divergence, so they agree only in the mean and are not interchangeable
 pointwise. The rate ``\varepsilon = \nu\langle\lvert\boldsymbol{\omega}\rvert^{2}\rangle`` is the
