@@ -430,7 +430,8 @@ written, not one: `N̂` receives the result, and `ω_consumed` is consumed in pl
   evaluation on the half-cell-shifted grid consults it, and a mask strategy ([`TwoThirds`](@ref),
   [`HouLi`](@ref)) leaves it unused.
 - `u` — the stage velocity in physical representation, only read.
-- `ω_consumed` — the stage vorticity in physical representation, consumed (see the note below).
+- `ω_consumed` — the stage vorticity in physical representation; on return it is overwritten by the
+  negated Lamb vector (see the note below).
 - `domain` — the [`FixedDomain`](@ref) whose dealiasing strategy and transforms assemble the term.
 
 In physical space the rotational form writes the convective term through the Lamb vector
@@ -597,7 +598,8 @@ the result, and `u_consumed` is consumed in place — the `_consumed` suffix mar
 - `generator` — the [`ResolvedGenerator`](@ref) whose conditions and assembly scratch are used.
 - `û`, `φ̂` — the stage velocity and scalar in spectral representation, only read: [`PhaseShift`](@ref GBGHomogeneousTurbulence.SimulationDomain.PhaseShift)
   consults them, and a mask strategy leaves both unused.
-- `u_consumed` — the stage velocity in physical representation, consumed (see the note below).
+- `u_consumed` — the stage velocity in physical representation; on return it is overwritten by the
+  flux (see the note below).
 - `φ` — the stage scalar in physical representation, only read.
 - `domain` — the [`FixedDomain`](@ref) whose dealiasing strategy and transforms assemble the term.
 - `displaced_velocity_current = false` — the reuse promise for `PhaseShift`'s displaced velocity,
