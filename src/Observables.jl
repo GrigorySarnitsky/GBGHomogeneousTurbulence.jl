@@ -598,7 +598,7 @@ and the box side ``L``,
 
 with ``\\tilde{\\nu}`` the viscosity in box units (length unit ``L``, velocity unit
 ``(\\varepsilon L)^{1/3}``). Use it as the Reynolds number on which the
-kinetic energy in box units ``\\tilde{k}`` depends; [`reynolds_taylor`](@ref) gives the
+kinetic energy in box units, ``\\tilde{k} = k/(\\varepsilon L)^{2/3}``, depends; [`reynolds_taylor`](@ref) gives the
 Taylor-microscale Reynolds number of the same run. A run whose viscosity is set by
 ``\\kappa_{\\max}\\eta`` (``\\kappa_{\\max}`` the resolved-band edge) has ``\\mathrm{Re}_{\\mathrm{box}} = (L/\\eta)^{4/3}``, with ``\\eta`` the Kolmogorov length.
 
