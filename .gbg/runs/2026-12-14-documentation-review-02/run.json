@@ -150,7 +150,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "The ruled binding adds the math span k (\"with k the turbulent kinetic energy\"); the change guard counts any new formula as the owner's (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -177,7 +177,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: reynolds_box gains the formula k-tilde = k/(eps L)^{2/3}. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -204,7 +204,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: ARCHITECTURE's irreversible-term paragraph drops d_i and writes the interval as delta t. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -231,7 +231,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: observables_cache's stage value is rewritten in spectral form with N-hat, and S_ij is bound as the components of S. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -258,7 +258,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: delete the tau row's stale 'two unrelated quantities' sentence, which removes a tau formula. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -285,7 +285,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: same deletion as 041 (the tau row's stale sentence), which removes a tau formula. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -312,7 +312,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Same defect as 12-14-01-041/116: deleting the tau row's stale sentence removes a tau formula. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -339,7 +339,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: lambda becomes gamma for the AB compression rate, bare C becomes C_CFL, the RK coefficients A_i, B_i become a_i, b_i. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -366,7 +366,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: the T_L row states sigma^2 T_L into k and twice that into <phi^2>. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -393,7 +393,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: every forcing docstring binds L ('with L the box side') and VarianceController binds eps_infinity. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -420,7 +420,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: Heun/ABM/AB bind X, u, t_n and t_{n+1} in words before their displays. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -447,7 +447,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: DealiasingStrategy, max_resolved_wavenumber and truncate_to_band! bind kappa_Ny = (N/2)(2pi/L). The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -474,7 +474,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: SimulationRun writes nu proportional to f_res^{-4/3} with the three f_res values. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -501,7 +501,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: PassiveScalar names the time unit (L^2/eps)^{1/3}. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -528,7 +528,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: both seeders bind L, the wavevector kappa and the shell magnitude kappa. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -555,7 +555,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: the G row gains dk/dt = -G(k - k_inf)/t_l and the settling time t_l/G. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -582,7 +582,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: the shell index n becomes m in notation, observables_cache and ARCHITECTURE. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -609,7 +609,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: validation.md binds k ('with k the turbulent kinetic energy') and names t_0 as the handoff instant. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -636,7 +636,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: the Hou-Li strength is written texttt{strength} in the formulas, and the lag s is bound. The change guard counts any added or changed formula as the owner's (clause 6), so the ruled edit cannot go through docfix.",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -663,7 +663,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: the time derivative binds t_n as the time of the newest sample, which moves the t_n formula ahead in the sentence. The change guard refuses any added, removed or moved formula (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
@@ -690,7 +690,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Ruled: the time derivative binds t_n as the time of the newest sample, which moves the t_n formula ahead in the sentence. The change guard refuses any added, removed or moved formula (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
