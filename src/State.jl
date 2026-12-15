@@ -187,14 +187,14 @@ Fill `û` (a velocity field in spectral representation) with a random, divergenc
 - `domain` — the [`FixedDomain`](@ref) the field is generated on.
 - `kinetic_energy` — the kinetic energy the seeded field is rescaled to.
 - `peak_shell = 2.0` — the wavenumber ``\\kappa_{\\mathrm{p}}`` at which the seed's spectrum peaks,
-  in units of the fundamental wavenumber ``2\\pi/L``: ``\\kappa_{\\mathrm{p}}`` is `peak_shell` times ``2\\pi/L``.
+  in units of the fundamental wavenumber ``2\\pi/L``, ``L`` the side length of the box: ``\\kappa_{\\mathrm{p}}`` is `peak_shell` times ``2\\pi/L``.
 - `rng = default_rng()` — the random stream.
 
 The velocity is concentrated at large scales by a Gaussian envelope
 ``\\exp\\bigl(-\\lvert\\boldsymbol{\\kappa}\\rvert^{2}/(2\\kappa_{\\mathrm{p}}^{2})\\bigr)`` on the mode
-amplitudes, zeroed at ``\\boldsymbol{\\kappa} = \\boldsymbol{0}`` so the mean mode stays empty. The
+amplitudes, ``\\boldsymbol{\\kappa}`` the wavevector of a mode, zeroed at ``\\boldsymbol{\\kappa} = \\boldsymbol{0}`` so the mean mode stays empty. The
 shell-summed energy spectrum is then ``\\propto \\kappa^{2}\\exp\\bigl(-\\kappa^{2}/\\kappa_{\\mathrm{p}}^{2}\\bigr)``,
-the ``\\kappa^{2}`` being the shell's mode count, and peaks at ``\\kappa_{\\mathrm{p}}``. Keep
+with ``\\kappa = \\lvert\\boldsymbol{\\kappa}\\rvert`` the shell magnitude and ``\\kappa^{2}`` the shell's mode count, and peaks at ``\\kappa_{\\mathrm{p}}``. Keep
 ``\\kappa_{\\mathrm{p}}`` well below the dealias cutoff: a peak near or above it puts most of the pre-rescale
 seed into shells the dealiasing truncation zeroes, and the seeder warns when it reaches the cutoff.
 
@@ -238,8 +238,8 @@ end
 
 Fill `φ̂` (the scalar ``\\varphi`` in spectral representation) with a random, mean-zero scalar
 concentrated at large scales, dealiased and rescaled so the variance ``\\langle\\varphi^{2}\\rangle``
-equals `scalar_variance`. The mean vanishes by construction: the envelope is zeroed at
-``\\boldsymbol{\\kappa}=\\boldsymbol{0}``, and that mode's coefficient *is* the spatial mean
+equals `scalar_variance`. The mean vanishes by construction: the envelope is zeroed at the
+wavevector ``\\boldsymbol{\\kappa}=\\boldsymbol{0}``, and that mode's coefficient *is* the spatial mean
 ``\\langle\\varphi\\rangle``. Returns `φ̂`.
 
 # Arguments
@@ -247,12 +247,12 @@ equals `scalar_variance`. The mean vanishes by construction: the envelope is zer
 - `domain` — the [`FixedDomain`](@ref) the field is generated on.
 - `scalar_variance` — the variance the seeded field is rescaled to.
 - `peak_shell = 2.0` — the wavenumber ``\\kappa_{\\mathrm{p}}`` at which the seed's spectrum peaks,
-  in units of the fundamental wavenumber ``2\\pi/L``: ``\\kappa_{\\mathrm{p}}`` is `peak_shell` times ``2\\pi/L``.
+  in units of the fundamental wavenumber ``2\\pi/L``, ``L`` the side length of the box: ``\\kappa_{\\mathrm{p}}`` is `peak_shell` times ``2\\pi/L``.
 - `rng = default_rng()` — the random stream.
 
 The scalar is concentrated at large scales by a Gaussian envelope
 ``\\exp\\bigl(-\\lvert\\boldsymbol{\\kappa}\\rvert^{2}/(2\\kappa_{\\mathrm{p}}^{2})\\bigr)`` on the mode
-amplitudes, zeroed at the origin as above. Its shell-summed variance spectrum
+amplitudes, zeroed at the origin as above. Its shell-summed variance spectrum, ``\\kappa = \\lvert\\boldsymbol{\\kappa}\\rvert`` the shell magnitude,
 ``\\propto \\kappa^{2}\\exp\\bigl(-\\kappa^{2}/\\kappa_{\\mathrm{p}}^{2}\\bigr)`` then peaks at ``\\kappa_{\\mathrm{p}}``.
 Keep ``\\kappa_{\\mathrm{p}}`` well below the dealias cutoff: a peak near or above it puts most of the
 pre-rescale seed into shells the dealiasing truncation zeroes, and the seeder warns when it reaches
