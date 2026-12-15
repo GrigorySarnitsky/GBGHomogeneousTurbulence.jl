@@ -710,7 +710,7 @@ export write_tracers, read_tracers
 
 Write the [`Tracers`](@ref) `tracers` under `parent` as one self-describing HDF5 group — the
 wrapped positions, the unwrapped positions when tracked, and the interpolation scheme, each
-persisted through `GBGPeriodicFields`' own pairs. Available once the `HDF5` package is loaded; the
+persisted through `GBGPeriodicFields`' own write and read functions. Available once the `HDF5` package is loaded; the
 caller owns the file.
 
 # Arguments
@@ -747,7 +747,7 @@ export write_trail, read_trail
     write_trail(parent::HDF5.H5DataStore, name::AbstractString, trail::ParticleTrail)
 
 Write the [`ParticleTrail`](@ref) `trail` under `parent` as one self-describing HDF5 group: its
-capacity and every sample it holds, the values through `GBGPeriodicFields`' own pair and the
+capacity and every sample it holds, the values through `GBGPeriodicFields`' own write and read functions and the
 times beside them. Available once the `HDF5` package is loaded; the caller owns the file.
 
 A run's checkpoint stores the run's own velocity trail; a trail the caller keeps is the caller's
