@@ -500,7 +500,7 @@ return with the reduction, so a caller needs no transfer of its own.
 Each value is the shell's energy — half the [`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl/) radial spectrum, which sums
 ``\\lvert\\hat{\\boldsymbol{u}}\\rvert^2`` — divided by the shell width
 ``\\Delta\\kappa = 2\\pi/L`` (``L`` the box side), making Parseval the quadrature over the shell
-centres ``\\kappa_n``, ``k = \\sum_n E(\\kappa_n) \\Delta\\kappa`` (exact by construction). At low ``\\kappa`` the
+centres ``\\kappa_m``, ``k = \\sum_m E(\\kappa_m) \\Delta\\kappa`` (exact by construction). At low ``\\kappa`` the
 integer shells hold few lattice modes, so the density estimate is correspondingly lumpy there.
 """
 function energy_spectrum(û, domain::FixedDomain)
@@ -540,8 +540,8 @@ field once.
 
 The integrals above are the idealized continuous definition; they are evaluated as quadrature sums
 over the shells, the common shell width canceling in the ratio. The cancellation is exact; what is
-approximate is the *shell* itself: ``E_n`` is the exact sum over a shell's lattice modes, and
-identifying it with ``E(\\kappa_n)\\Delta\\kappa`` is a midpoint quadrature whose error is largest
+approximate is the *shell* itself: ``E_m`` is the exact sum over a shell's lattice modes, and
+identifying it with ``E(\\kappa_m)\\Delta\\kappa`` is a midpoint quadrature whose error is largest
 at the low shells, where the mode count departs most from the continuum ``4\\pi\\kappa^2``. Those
 are also the shells this ratio weights most, so read ``L_{11}`` as resolution-limited at coarse
 grids.

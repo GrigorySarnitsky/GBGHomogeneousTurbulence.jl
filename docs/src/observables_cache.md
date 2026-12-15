@@ -328,8 +328,8 @@ run's residency, not the cache's contents.
 A push integrates over the trail of the *velocity at the particles*,
 ``\boldsymbol{u}(t_n, \boldsymbol{X}(t_n))`` — the flow velocity sampled at the tracer positions —
 which the cache keeps as its last few samples with their times: two for
-[`Heun`](@ref GBGHomogeneousTurbulence.ParticlePropagator.Heun), ``k`` for [`AB(k)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AB),
-``k + 1`` for [`ABM(k)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.ABM). The earlier samples
+[`Heun`](@ref GBGHomogeneousTurbulence.ParticlePropagator.Heun), `k` for [`AB(k)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AB),
+`k + 1` for [`ABM(k)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.ABM). The earlier samples
 cannot be refilled from the state; they are the one place the cache holds more than the latest
 deposit.
 
@@ -360,7 +360,7 @@ there is no moment to date it to, so no act between iterations builds it either.
 | ``-\nabla\cdot(\boldsymbol{u}\varphi)``, dealiased | spectral, grid | no | not surviving, for the same reason as the row above |
 | ``\boldsymbol{u}\times\boldsymbol{\omega}``, the negated Lamb vector | physical, grid | no | not materialized as its own array: it forms in place over the vorticity slot and is consumed by the projection's transform (§2.3) |
 | ``\varepsilon``, ``k``, ``\langle\varphi^{2}\rangle``, the derivative skewness | one number | no | not surviving: no component of the iteration holds one at its end; each is one reduction between iterations (a constant-energy forcing forms ``k`` mid-step and discards it) |
-| ``E(\kappa_n)``, the spectral density at wavenumber shell ``n`` | per shell | no | not computed: no iteration forms it, and it needs its own binning pass |
+| ``E(\kappa_m)``, the spectral density at wavenumber shell ``m`` | per shell | no | not computed: no iteration forms it, and it needs its own binning pass |
 | the integral scale | one number | no | not computed: no iteration forms it |
 | the strain-rate tensor ``\boldsymbol{S}``, ``\det\boldsymbol{S}`` | physical, grid | no | not computed in an iteration; the derivative-skewness stopping test of [`warmup!`](@ref GBGHomogeneousTurbulence.SimulationRun.warmup!) materializes ``\boldsymbol{S}`` and discards it, while ``\det\boldsymbol{S}`` is formed point by point inside one averaging pass and never materialized at all, at its own cadence |
 | the speed ``\lvert\boldsymbol{u}\rvert`` | physical, grid | no | not computed as a field: [`max_speed`](@ref) forms the magnitude point by point inside its reduction and consumes it immediately, so it is never whole anywhere; materializing it would cost a pass the iteration does not perform (§1.2) |
