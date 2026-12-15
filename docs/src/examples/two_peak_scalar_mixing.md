@@ -65,7 +65,7 @@ AMDGPU.reclaim()
 
 ## Releasing the scalar
 
-Next we release the scalar into the stationary flow prepared in the previous step. At the start the scalar fills the two slabs: ``\varphi = 1`` where ``L/4 < x < 3L/4`` and ``\varphi = -1`` elsewhere. Each edge is a ``\tanh`` profile whose length scale is three grid spacings, so that the grid resolves it. The scalar has Schmidt number one and is unforced, so its variance decays. The velocity is still forced at constant power, so the flow stays stationary.
+Next we release the scalar into the stationary flow prepared in the previous step. At the start the scalar fills the two slabs: ``\varphi = 1`` where ``L/4 < x < 3L/4`` and ``\varphi = -1`` elsewhere. Each edge is a ``\tanh`` profile whose length scale is three grid spacings, so that the grid resolves it. It is then truncated to the wavenumbers the dealiasing keeps. The scalar has Schmidt number one and is unforced, so its variance decays. The velocity is still forced at constant power, so the flow stays stationary.
 
 The run lasts three large-eddy times (``3 k / \varepsilon``), and 180 times per ``k/\varepsilon`` it writes two records to an HDF5 file: the values of ``\varphi`` on the plane ``z = 0``, and a histogram of ``\varphi`` over the whole box, built with [`GBGStreamingStatistics`](https://grigorysarnitsky.github.io/GBGStreamingStatistics.jl), from which ``f(\varphi, t)`` is later estimated. The time averages of ``k`` and ``\varepsilon`` and the resulting ``\mathrm{Re}_\lambda`` are stored in the same file. The run takes about 3 minutes on a Radeon RX 7900 XTX, 2 minutes on a GeForce RTX 5070 Ti and 1.5 minutes on a GH200 Grace Hopper.
 
@@ -97,7 +97,7 @@ function mix_top_hat(; file_name_read, file_name_write, turnovers, snapshots_per
 
   # scalar in the state is stored in spectral representation
   φ̂ = to_spectral(φ, domain.transform_plans)
-  truncate_to_band!(φ̂, domain) # apply dealias low-pass kernel
+  truncate_to_band!(φ̂, domain) # keep only the modes the dealiasing retains
 
   state = ResolvedFields(stationary_sim.state.velocity_spectral, φ̂)
   sim = Simulation(domain; viscosity = ν, state, scalar = PassiveScalar())
