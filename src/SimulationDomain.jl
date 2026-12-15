@@ -65,7 +65,7 @@ The sharp isotropic ``2/3``-rule truncation of Orszag (1971).
 Keep the modes
 ``\\kappa \\le \\kappa_{\\max} = \\tfrac{2}{3}\\kappa_{\\mathrm{Ny}}`` and zero the rest, where
 ``\\kappa_{\\mathrm{Ny}} = \\tfrac{N}{2}\\cdot\\tfrac{2\\pi}{L}`` is the Nyquist wavenumber of ``N``
-points per side of length ``L``, and ``\\kappa_{\\max}`` the resolved-band edge, which a sharp cutoff makes the retained edge too. It dealiases
+points per side of length ``L``, and ``\\kappa_{\\max}`` the [resolved-band](@ref max_resolved_wavenumber) edge, which a sharp cutoff makes the [retained](@ref max_retained_wavenumber) edge too. It dealiases
 the quadratic nonlinearity exactly, with the narrowest retained band of the three and no taper to evaluate.
 
 # References
