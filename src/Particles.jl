@@ -648,7 +648,8 @@ sample, into a newly allocated point-values object: the allocating form of
 [`time_derivative!`](@ref), whose docstring states what is computed and how accurately.
 
 # Arguments
-- `trail` — the `ParticleTrail` to differentiate; one that holds no sample is an `ArgumentError`.
+- `trail` — the `ParticleTrail` to differentiate; it must hold at least `order + 1` samples, or
+  the call is an `ArgumentError`.
 - `order = 1` — the order of the derivative; `0` returns a copy of the newest value.
 """
 function time_derivative(trail::ParticleTrail; order::Integer = 1)
