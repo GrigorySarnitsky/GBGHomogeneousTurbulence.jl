@@ -186,20 +186,20 @@ Fill `û` (a velocity field in spectral representation) with a random, divergenc
 - `û` — the velocity field in spectral representation to fill.
 - `domain` — the [`FixedDomain`](@ref) the field is generated on.
 - `kinetic_energy` — the kinetic energy the seeded field is rescaled to.
-- `peak_shell = 2.0` — the wavenumber ``\\kappa_{\\mathrm{p}}`` at which the seed's spectrum peaks,
-  in units of the fundamental wavenumber ``2\\pi/L``, ``L`` the side length of the box: ``\\kappa_{\\mathrm{p}}`` is `peak_shell` times ``2\\pi/L``.
+- `peak_shell = 2.0` — the wavenumber ``\\kappa_{\\mathrm{p}}`` at which the seed's spectrum peaks:
+  `peak_shell` times the fundamental wavenumber ``2\\pi/L``, ``L`` the side length of the box.
 - `rng = default_rng()` — the random stream.
 
 The velocity is concentrated at large scales by a Gaussian envelope
 ``\\exp\\bigl(-\\lvert\\boldsymbol{\\kappa}\\rvert^{2}/(2\\kappa_{\\mathrm{p}}^{2})\\bigr)`` on the mode
-amplitudes, ``\\boldsymbol{\\kappa}`` the wavevector of a mode, zeroed at ``\\boldsymbol{\\kappa} = \\boldsymbol{0}`` so the mean mode stays empty. The
+amplitudes, ``\\boldsymbol{\\kappa}`` the wavevector of a mode, zeroed at ``\\boldsymbol{\\kappa} = \\boldsymbol{0}``, the mean mode. The
 shell-summed energy spectrum is then ``\\propto \\kappa^{2}\\exp\\bigl(-\\kappa^{2}/\\kappa_{\\mathrm{p}}^{2}\\bigr)``,
 with ``\\kappa = \\lvert\\boldsymbol{\\kappa}\\rvert`` the shell magnitude and ``\\kappa^{2}`` the shell's mode count, and peaks at ``\\kappa_{\\mathrm{p}}``. Keep
-``\\kappa_{\\mathrm{p}}`` well below the dealias cutoff: a peak near or above it puts most of the pre-rescale
-seed into shells the dealiasing truncation zeroes, and the seeder warns when it reaches the cutoff.
+``\\kappa_{\\mathrm{p}}`` below the dealias cutoff: a peak near it puts most of the pre-rescale
+seed into shells the dealiasing zeroes, and the seeder warns at the cutoff.
 
 The seed is a starting point for the warm-up, not an initial condition the package vouches for:
-the field a run begins measuring is the one its warm-up has brought to stationarity.
+the field a run begins measuring is the one its warm-up brought to stationarity.
 """
 function random_solenoidal_velocity_spectral!(û, domain::FixedDomain, kinetic_energy::Real;
                                      peak_shell::Real = DEFAULT_PEAK_SHELL,
@@ -246,17 +246,16 @@ wavevector ``\\boldsymbol{\\kappa}=\\boldsymbol{0}``, and that mode's coefficien
 - `φ̂` — the scalar field in spectral representation to fill.
 - `domain` — the [`FixedDomain`](@ref) the field is generated on.
 - `scalar_variance` — the variance the seeded field is rescaled to.
-- `peak_shell = 2.0` — the wavenumber ``\\kappa_{\\mathrm{p}}`` at which the seed's spectrum peaks,
-  in units of the fundamental wavenumber ``2\\pi/L``, ``L`` the side length of the box: ``\\kappa_{\\mathrm{p}}`` is `peak_shell` times ``2\\pi/L``.
+- `peak_shell = 2.0` — the wavenumber ``\\kappa_{\\mathrm{p}}`` at which the seed's spectrum peaks:
+  `peak_shell` times the fundamental wavenumber ``2\\pi/L``, ``L`` the side length of the box.
 - `rng = default_rng()` — the random stream.
 
 The scalar is concentrated at large scales by a Gaussian envelope
 ``\\exp\\bigl(-\\lvert\\boldsymbol{\\kappa}\\rvert^{2}/(2\\kappa_{\\mathrm{p}}^{2})\\bigr)`` on the mode
 amplitudes, zeroed at the origin as above. Its shell-summed variance spectrum, ``\\kappa = \\lvert\\boldsymbol{\\kappa}\\rvert`` the shell magnitude,
 ``\\propto \\kappa^{2}\\exp\\bigl(-\\kappa^{2}/\\kappa_{\\mathrm{p}}^{2}\\bigr)`` then peaks at ``\\kappa_{\\mathrm{p}}``.
-Keep ``\\kappa_{\\mathrm{p}}`` well below the dealias cutoff: a peak near or above it puts most of the
-pre-rescale seed into shells the dealiasing truncation zeroes, and the seeder warns when it reaches
-the cutoff.
+Keep ``\\kappa_{\\mathrm{p}}`` below the dealias cutoff: a peak near it puts most of the
+pre-rescale seed into shells the dealiasing zeroes, and the seeder warns at the cutoff.
 
 The seed is a starting point for the warm-up, not an initial condition the package vouches for.
 """
