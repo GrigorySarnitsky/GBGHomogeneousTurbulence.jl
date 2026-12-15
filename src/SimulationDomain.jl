@@ -49,13 +49,13 @@ A dealiasing strategy says how the aliasing of the quadratic nonlinearity is con
 with one; it fixes the `domain.dealias` kernel and, through
 [`recommended_cfl`](@ref GBGHomogeneousTurbulence.Propagator.recommended_cfl), the advective-CFL
 ceiling. They come in two families: a *mask* strategy
-acts on the assembled quadratic product alone, while a *shift* strategy also changes how that product is
+acts on the assembled quadratic product alone; a *shift* strategy also changes how it is
 evaluated. The concrete strategies are [`TwoThirds`](@ref) (the sharp ``2/3`` rule, a mask),
 [`HouLi`](@ref) (the smooth Hou–Li filter, a mask), and [`PhaseShift`](@ref) (the half-cell shift-average, a shift,
 truncated spherically at ``\\tfrac{2\\sqrt{2}}{3}\\kappa_{\\mathrm{Ny}}``, with
 ``\\kappa_{\\mathrm{Ny}} = \\tfrac{N}{2}\\cdot\\tfrac{2\\pi}{L}`` the Nyquist wavenumber of ``N`` points per side). The
-[`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) constructor that builds a whole
-run from a few keywords defaults to `TwoThirds`.
+[`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) constructor
+defaults to `TwoThirds`.
 """
 abstract type DealiasingStrategy end
 
@@ -438,14 +438,13 @@ fraction of the [`DealiasingStrategy`](@ref) (``2/3`` for `TwoThirds`, ``4/5`` f
 criterion ``\\kappa_{\\max}\\eta`` — with ``\\eta`` the Kolmogorov (dissipation) microscale — that a
 run is set up to meet.
 
-For the sharp-cutoff strategies, `TwoThirds` and `PhaseShift`, resolved and retained coincide: inside a sharp cutoff no mode is damped.
-Under `HouLi` they differ, because the filter applied every step of length ``\\Delta t`` acts as an
+For the sharp-cutoff strategies, `TwoThirds` and `PhaseShift`, resolved and retained coincide, since a sharp cutoff damps no mode.
+Under `HouLi` they differ, because the filter, applied every step ``\\Delta t``, acts as an
 extra damping rate
 ``\\mathrm{strength} (\\kappa/\\kappa_{\\mathrm{Ny}})^{\\mathrm{order}}/\\Delta t``, with
 ``\\kappa_{\\mathrm{Ny}} = \\tfrac{N}{2}\\cdot\\tfrac{2\\pi}{L}`` the Nyquist wavenumber of ``N`` points per side, that overtakes
 the viscous rate ``\\nu\\kappa^{2}`` near ``0.8 \\kappa_{\\mathrm{Ny}}`` at the default
-`order = 36` — beyond that crossover the dynamics is filter-dominated and the energy there is
-numerical residue, not resolved turbulence.
+`order = 36` — beyond it the dynamics is filter-dominated, its energy numerical residue.
 
 The ``4/5`` value is a convention, but a robust one: the crossover scales as the
 ``1/(\\mathrm{order} - 2)``-th power — the ``1/34``-th at the default — of
@@ -524,13 +523,12 @@ new_tensor_field_physical(domain::FixedDomain) =
 """
     truncate_to_band!(field, domain)
 
-Apply the run's dealias low-pass kernel `domain.dealias` — `domain` a [`FixedDomain`](@ref) — to
-`field` in place: a coefficientwise multiply that
-controls the aliasing of the quadratic nonlinearity. The kernel is whatever the run's
+Apply the dealias kernel `domain.dealias` — `domain` a [`FixedDomain`](@ref) — to
+`field` in place, controlling the quadratic nonlinearity's aliasing. The kernel is what the
 [`DealiasingStrategy`](@ref) built: the sharp ``2/3`` cutoff ([`TwoThirds`](@ref), exact dealiasing),
-the smooth [`HouLi`](@ref) filter (which only damps the aliasing), or the spherical
+the smooth [`HouLi`](@ref) filter (which only damps aliasing), or the spherical
 ``\\tfrac{2\\sqrt{2}}{3}\\kappa_{\\mathrm{Ny}}`` truncation ([`PhaseShift`](@ref)), with
-``\\kappa_{\\mathrm{Ny}} = \\tfrac{N}{2}\\cdot\\tfrac{2\\pi}{L}`` the Nyquist wavenumber of ``N`` points per side. The `field` may be a vector or
+``\\kappa_{\\mathrm{Ny}} = \\tfrac{N}{2}\\cdot\\tfrac{2\\pi}{L}`` the Nyquist wavenumber of ``N`` points per side. The `field` is a vector or
 scalar field in spectral representation. Returns `field`.
 
 !!! note "This verb truncates; under PhaseShift that is half the dealiasing"
