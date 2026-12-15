@@ -36,7 +36,7 @@ Both codes run one forced, stationary case of homogeneous isotropic turbulence:
 | field scheme | [`IFSSPRK3`](@ref) ⇔ TurTLE's native SSPRK3 | same tableau and stage arrangement |
 | timestep | fixed ``\Delta t = 2 \times 10^{-3}`` | identical in both codes |
 | particles | ``10^4`` tracers, fourth-order Adams–Bashforth, cubic-spline interpolation | identical in both codes |
-| window | 18,400 steps = 36.8 time units ≈ 14.9 ``k/\varepsilon`` | from the [frozen handoff state](@ref "The shared initial state, and the import witnesses") |
+| window | 18,400 steps = 36.8 time units ≈ 14.9 ``k/\varepsilon``, with ``k`` the turbulent kinetic energy | from the [frozen handoff state](@ref "The shared initial state, and the import witnesses") |
 
 The viscosity is set by the resolved resolution criterion ``\kappa_{\max}\eta = 1.5`` (resolved
 edge times Kolmogorov microscale): under the smooth filter that edge is 0.8 of
@@ -64,7 +64,7 @@ which at ``N = 128`` gives ``s = 63.463`` — the value the run uses with
 
 ## The shared initial state, and the import witnesses
 
-Both codes started the comparison window from the same TurTLE-generated state: a 50-turnover
+Both codes started, at the handoff instant ``t_0``, from the same TurTLE-generated state: a 50-turnover
 warm-up, then ``10^4`` tracers seeded and advanced 100 steps so the fourth-order Adams–Bashforth
 integrator carried an authentic sample history. The joint state — the vorticity field in spectral
 representation, the tracer positions, and the four-slot history — was frozen as
