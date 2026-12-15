@@ -580,7 +580,7 @@ const _TERMS_PER_PASS = 8
 """
     time_derivative!(out, trail; order = 1) -> out
 
-Differentiate in time the quantity a [`ParticleTrail`](@ref) holds, at the time of its newest
+Differentiate in time the quantity a [`ParticleTrail`](@ref) holds, at the time ``t_n`` of its newest
 sample: writing ``f(t)`` for the quantity at one particle along its trajectory, ``\\mathrm{d}^{m}f/\\mathrm{d}t^{m}``
 at ``t_n``, with ``m`` the order. For the run's velocity trail and ``m = 1`` this is the Lagrangian
 acceleration.
