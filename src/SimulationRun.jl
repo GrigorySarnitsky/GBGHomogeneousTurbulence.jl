@@ -335,8 +335,8 @@ so, holds ``\\varepsilon``. The viscosity is derived from the grid, or supplied:
     refused with an `ArgumentError`: an unforced run (`velocity_forcing = NoForcing()`), a forcing
     that forces no band of shells, and a band that does not start at shell 1 or ends at shell 1.
 
-    !!! note "The criterion measures the resolved band, strategy by strategy"
-        ``\\kappa_{\\max}`` here is each strategy's resolved cutoff — for
+    !!! note "The criterion measures the resolved band, dealiasing strategy by strategy"
+        ``\\kappa_{\\max}`` here is each dealiasing strategy's resolved cutoff — for
         [`HouLi`](@ref GBGHomogeneousTurbulence.SimulationDomain.HouLi) that is
         ``\\tfrac{4}{5}\\kappa_{\\mathrm{Ny}}``, with ``\\kappa_{\\mathrm{Ny}} = N\\pi/L`` the Nyquist
         wavenumber, where its per-step damping overtakes viscosity,
