@@ -153,7 +153,7 @@ Measure the turbulent kinetic energy ``k`` and the viscous dissipation rate ``\\
 together, from one pass over the velocity's spectral coefficients.
 
 The two values are [`kinetic_energy(û)`](@ref GBGHomogeneousTurbulence.Observables.kinetic_energy) and [`dissipation(û, domain,
-viscosity)`](@ref GBGHomogeneousTurbulence.Observables.dissipation) — each formula at its own home; the dissipation is bitwise identical to its single
+viscosity)`](@ref GBGHomogeneousTurbulence.Observables.dissipation) — each defined in its own docstring; the dissipation is bitwise identical to its single
 call, the kinetic energy equal to within summation-order roundoff (a few ulp: the single reduces
 on a threaded tree, the pair serially) — but the pair costs one read of the coefficients and
 one blocking device-to-host readback instead of two. Reach for it wherever both are
@@ -384,7 +384,7 @@ coefficients: the scalar twin of [`kinetic_energy_and_dissipation`](@ref).
 
 The two values are [`scalar_variance(φ̂)`](@ref GBGHomogeneousTurbulence.Observables.scalar_variance)
 and [`scalar_dissipation(φ̂, domain, diffusivity)`](@ref GBGHomogeneousTurbulence.Observables.scalar_dissipation),
-each formula at its own home. The dissipation is bitwise identical to its single call, and the
+each defined in its own docstring. The dissipation is bitwise identical to its single call, and the
 variance equal to within summation-order roundoff, a few ulp. The pair costs one read of the
 coefficients and one blocking device-to-host readback instead of two. Their ratio
 ``\\langle\\varphi^{2}\\rangle/\\varepsilon_\\varphi`` is the scalar's own decay time, which set
