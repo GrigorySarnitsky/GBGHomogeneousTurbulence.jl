@@ -441,14 +441,14 @@ run is set up to meet.
 For the sharp-cutoff strategies, `TwoThirds` and `PhaseShift`, resolved and retained coincide, since a sharp cutoff damps no mode.
 Under `HouLi` they differ, because the filter, applied every step ``\\Delta t``, acts as an
 extra damping rate
-``\\mathrm{strength} (\\kappa/\\kappa_{\\mathrm{Ny}})^{\\mathrm{order}}/\\Delta t``, with
-``\\kappa_{\\mathrm{Ny}} = \\tfrac{N}{2}\\cdot\\tfrac{2\\pi}{L}`` the Nyquist wavenumber of ``N`` points per side, that overtakes
+``\\texttt{strength} (\\kappa/\\kappa_{\\mathrm{Ny}})^{\\texttt{order}}/\\Delta t``, with
+`strength` and `order` the parameters of `HouLi` and ``\\kappa_{\\mathrm{Ny}} = \\tfrac{N}{2}\\cdot\\tfrac{2\\pi}{L}`` the Nyquist wavenumber of ``N`` points per side, that overtakes
 the viscous rate ``\\nu\\kappa^{2}`` near ``0.8 \\kappa_{\\mathrm{Ny}}`` at the default
 `order = 36` — beyond it the dynamics is filter-dominated, its energy numerical residue.
 
 The ``4/5`` value is a convention, but a robust one: the crossover scales as the
-``1/(\\mathrm{order} - 2)``-th power — the ``1/34``-th at the default — of
-``\\nu \\kappa_{\\mathrm{Ny}}^{2} \\Delta t/\\mathrm{strength}``, so it stays near ``0.8`` for
+``1/(\\texttt{order} - 2)``-th power — the ``1/34``-th at the default — of
+``\\nu \\kappa_{\\mathrm{Ny}}^{2} \\Delta t/\\texttt{strength}``, so it stays near ``0.8`` for
 any practical viscosity, timestep, and filter strength. The convention is pinned to the default
 order: a `HouLi` built with another `order` still reports ``\\tfrac{4}{5}``, which overstates the
 resolved range at a lower order (the crossover moves inward) and understates it at a higher one.

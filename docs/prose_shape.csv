@@ -284,7 +284,7 @@ unit,words,longest_paragraph,admonitions
 "SimulationDomain.jl :: PhaseShift()",278,73,1
 "SimulationDomain.jl :: SimulationDomain",124,113,0
 "SimulationDomain.jl :: TwoThirds()",87,63,0
-"SimulationDomain.jl :: max_resolved_wavenumber(domain)",212,74,0
+"SimulationDomain.jl :: max_resolved_wavenumber(domain)",220,78,0
 "SimulationDomain.jl :: max_retained_wavenumber(domain)",169,82,0
 "SimulationDomain.jl :: new_scalar_field_physical(domain)",18,17,0
 "SimulationDomain.jl :: new_scalar_field_spectral(domain)",18,17,0
