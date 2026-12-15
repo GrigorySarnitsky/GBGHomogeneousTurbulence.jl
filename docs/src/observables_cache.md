@@ -326,8 +326,8 @@ representation at once. The vorticity is deposited at the iteration's end either
 run's residency, not the cache's contents.
 
 A push integrates over the trail of the *velocity at the particles*,
-``\boldsymbol{u}(t_n, \boldsymbol{X}(t_n))`` — the flow velocity sampled at the tracer positions —
-which the cache keeps as its last few samples with their times: two for
+``\boldsymbol{u}(t_n, \boldsymbol{X}(t_n))`` — the flow velocity at the tracer positions —
+which the cache keeps as its last samples with their times: two for
 [`Heun`](@ref GBGHomogeneousTurbulence.ParticlePropagator.Heun), `k` for [`AB(k)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AB),
 `k + 1` for [`ABM(k)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.ABM). The earlier samples
 cannot be refilled from the state; they are the one place the cache holds more than the latest
