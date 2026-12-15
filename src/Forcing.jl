@@ -735,7 +735,7 @@ Prefer it to [`VarianceRescaling`](@ref) whenever accuracy in time matters, whic
 it enters the right-hand side as a smooth rate the scheme integrates and keeps its order, where a
 rescaling is a post-step projection capping the iteration at first order.
 
-The rate is the marginal law ``A = \\varepsilon/2k_{\\mathrm{band}}``, with ``k_{\\mathrm{band}}`` the variance held in
+The rate is the marginal law, the rate that reinjects exactly the instantaneous dissipation, ``A = \\varepsilon/2k_{\\mathrm{band}}``, with ``k_{\\mathrm{band}}`` the variance held in
 the forced band, plus a proportional restoring term:
 
 ```math
