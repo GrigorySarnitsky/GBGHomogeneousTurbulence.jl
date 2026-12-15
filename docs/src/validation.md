@@ -34,11 +34,11 @@ Both codes run one forced, stationary case of homogeneous isotropic turbulence:
 | forcing | constant power ``\varepsilon_{\mathrm{target}} = 1`` into shells 1–2 | ``\varepsilon = 1`` exactly at stationarity |
 | dealiasing | smooth (Hou–Li) filter, exactly matched | see below |
 | field scheme | [`IFSSPRK3`](@ref) ⇔ TurTLE's native SSPRK3 | same tableau and stage arrangement |
-| timestep | fixed ``\Delta t = 2 \times 10^{-3}`` | identical in both codes |
-| particles | ``10^4`` tracers, fourth-order Adams–Bashforth, cubic-spline interpolation | identical in both codes |
+| timestep | fixed ``\Delta t = 2 \times 10^{-3}`` | identical |
+| particles | ``10^4`` tracers, fourth-order Adams–Bashforth, cubic-spline interpolation | identical |
 | window | 18,400 steps = 36.8 time units ≈ 14.9 ``k/\varepsilon``, with ``k`` the turbulent kinetic energy | from the [frozen handoff state](@ref "The shared initial state, and the import witnesses") |
 
-The viscosity is set by the resolved resolution criterion ``\kappa_{\max}\eta = 1.5`` (resolved
+The viscosity is set by the resolution criterion ``\kappa_{\max}\eta = 1.5`` (resolved
 edge times Kolmogorov microscale): under the smooth filter that edge is 0.8 of
 the Nyquist wavenumber, ``\kappa_{\max} = 0.8 \kappa_{\mathrm{Ny}} = 51.2``
 (the per-step filter damping overtakes the viscous rate ``\nu\kappa^{2}`` there), so
@@ -69,8 +69,8 @@ warm-up, then ``10^4`` tracers seeded and advanced 100 steps so the fourth-order
 integrator carried an authentic sample history. The joint state — the vorticity field in spectral
 representation, the tracer positions, and the four-slot history — was frozen as
 `handoff_initial_state_iter100.h5`. TurTLE continued from it natively; this package imported it:
-an axis permutation between the storage layouts, an amplitude rescale (TurTLE stores Fourier
-*mode amplitudes*; this package stores the unnormalized-transform convention — a factor
+an axis permutation between storage layouts, an amplitude rescale (TurTLE stores Fourier
+*mode amplitudes*; this package the unnormalized-transform convention — a factor
 ``N^{3}``), the inverse curl
 ``\hat{\boldsymbol{u}} = \mathrm{i} \boldsymbol{\kappa} \times \hat{\boldsymbol{\omega}} / \lvert\boldsymbol{\kappa}\rvert^{2}``,
 and the tracer positions and history into the run's tracers and [observables cache](observables_cache.md).
