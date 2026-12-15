@@ -555,9 +555,9 @@ midpoint, forward again. The velocity and scalar are advanced in lockstep, each 
 diffusivity, and any forcing's post-step projection
 ([`project_forcing!`](@ref GBGHomogeneousTurbulence.Forcing.project_forcing!)) is applied after the third stage.
 
-The cost is three nonlinear evaluations per step and two registers per field — the stage state and
-the right-hand-side register — the same count as `IFLowStorageRK3` (one pointwise pass fewer, since
-no accumulator is transported by the integrating factor).
+The cost is three nonlinear evaluations per step and two registers per field — the state's own array
+and the stage state (`stage1`) — counted as for `IFLowStorageRK3`, whose second is its accumulator;
+both also write through `nonlinear` (one pointwise pass fewer here, since no accumulator is transported).
 
 !!! note "The midpoint stage transports backward"
     At wavenumber magnitude ``\\kappa``, the ``\\mathcal{E}(-\\Delta t/2)`` factor is
