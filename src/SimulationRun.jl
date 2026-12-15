@@ -1506,8 +1506,7 @@ decaying run a fixed-length loop instead, which is a three-line callback (see `r
 
 At each iteration it measures the dissipation ``\\varepsilon`` and the kinetic energy ``k`` and
 accumulates the eddy-turnover clock ``\\Delta t \\varepsilon/k`` over the timestep ``\\Delta t``. Once
-per sample — one per `window_turnovers / 40` of turnover time, about forty across the trailing
-window — it banks its signals and tests ``\\varepsilon`` for flatness over that window; it stops the run when
+per sample — one per fortieth of the trailing window of `window_turnovers` turnover times — it banks its signals and tests ``\\varepsilon`` for flatness over that window; it stops the run when
 every gate holds, or gives up with a warning at `max_turnovers`. The velocity gate reads
 ``\\varepsilon``, not ``k``: the small scales settle last, so a flat ``\\varepsilon`` is the strict
 indicator. A rescale or a controller holds ``k``, whose flatness would
