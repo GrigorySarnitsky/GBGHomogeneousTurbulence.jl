@@ -63,7 +63,7 @@ export AbstractIntegrator, IFHeun, IFLowStorageRK3, IFLowStorageRK4, IFSSPRK3, I
 """
     AbstractIntegrator
 
-Supertype of the time-marching schemes: [`IFLowStorageRK3`](@ref) (the default),
+This is the supertype of the time-marching schemes: [`IFLowStorageRK3`](@ref) (the default),
 [`IFLowStorageRK4`](@ref), [`IFSSPRK3`](@ref) and [`IFHeun`](@ref). A scheme implements
 [`step!(scheme, state, generator, domain, buffers, cache, dt)`](@ref GBGHomogeneousTurbulence.Propagator.step!), advancing the `state`'s
 velocity ``\\hat{\\boldsymbol{u}}`` and scalar ``\\hat\\varphi`` (both in spectral representation) by one
@@ -86,8 +86,8 @@ end
 """
     IntegratorBuffers
 
-The preallocated per-step scratch the scheme writes into, sized so a step allocates no field-sized
-memory. Built per scheme by [`allocate_buffers(scheme, domain; scalar)`](@ref GBGHomogeneousTurbulence.Propagator.allocate_buffers), which allocates
+This is the preallocated per-step scratch the scheme writes into, sized so a step allocates no field-sized
+memory. It is built per scheme by [`allocate_buffers(scheme, domain; scalar)`](@ref GBGHomogeneousTurbulence.Propagator.allocate_buffers), which allocates
 exactly that scheme's working set: an array another scheme would use is left `nothing`, never
 allocated.
 
@@ -177,7 +177,7 @@ function allocate_buffers end
     step!(scheme, state, generator, domain, buffers, cache, dt)
 
 Advance the velocity ``\\hat{\\boldsymbol{u}}`` and passive scalar ``\\hat\\varphi`` held in `state`
-by one timestep `dt` in place. Dispatches on the concrete `scheme` type (the schemes are
+by one timestep `dt` in place. The call dispatches on the concrete `scheme` type (the schemes are
 catalogued under [`AbstractIntegrator`](@ref)).
 
 # Arguments
@@ -222,7 +222,7 @@ function step! end
 """
     IFLowStorageRK3()
 
-Integrating-factor third-order low-storage Runge–Kutta of the Williamson (1980) 2N-array family. It
+This is the integrating-factor third-order low-storage Runge–Kutta of the Williamson (1980) 2N-array family. It
 is the general-purpose workhorse, third-order and stable on the imaginary axis (limit ``\\sqrt{3}``),
 unlike [`IFHeun`](@ref).
 
@@ -277,7 +277,7 @@ end
 """
     IFLowStorageRK4()
 
-Integrating-factor fourth-order low-storage Runge–Kutta of Carpenter & Kennedy (1994): five stages in the same
+This is the integrating-factor fourth-order low-storage Runge–Kutta of Carpenter & Kennedy (1994): five stages in the same
 Williamson 2N form as [`IFLowStorageRK3`](@ref), with its two [registers](@ref IntegratorBuffers) per field and its stage
 loop, and exact rational coefficients (abscissae ``c \\approx (0, 0.1497, 0.3704, 0.6223, 0.9583)``).
 
@@ -416,7 +416,7 @@ end
 """
     IFHeun()
 
-Integrating-factor Heun — the two-stage, second-order Runge–Kutta. With the velocity and scalar integrating
+This is the integrating-factor Heun scheme, the two-stage, second-order Runge–Kutta. With the velocity and scalar integrating
 factors ``\\mathcal{E}_\\nu`` and ``\\mathcal{E}_\\varkappa`` (the generator's
 [`velocity_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.velocity_integrating_factor) /
 [`scalar_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.scalar_integrating_factor) at ``D = \\nu`` and
@@ -816,7 +816,7 @@ end
 """
     recommended_cfl(scheme, domain)
 
-A conservative advective-CFL (Courant–Friedrichs–Lewy) ceiling ``C_{\\mathrm{CFL}}`` for the scheme
+The function returns a conservative advective-CFL (Courant–Friedrichs–Lewy) ceiling ``C_{\\mathrm{CFL}}`` for the scheme
 `scheme` on the [`FixedDomain`](@ref) `domain`, for a timestep
 ``\\Delta t = C_{\\mathrm{CFL}} \\Delta x / \\max_{\\boldsymbol{x}}\\lvert\\boldsymbol{u}\\rvert``,
 with ``\\Delta x = L/N`` the grid spacing, ``L`` the box side and ``N`` the grid points per
