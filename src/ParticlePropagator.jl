@@ -93,7 +93,7 @@ The run's trail of the velocity at the particles
 ([`velocity_at_particles_trail`](@ref GBGHomogeneousTurbulence.Cache.velocity_at_particles_trail))
 keeps ``k + 1`` samples under this scheme. The scheme has no samples to work from at the start, so
 the first ``k - 1`` steps are taken with `ABM(1)`, …, `ABM(k - 1)`. Those lower-order steps leave
-an error of third order behind, and every step between the trail's samples is a full one after
+an error of third order behind, and every step between the trail's samples is taken at the scheme's own order after
 ``2k - 1`` iterations: a measurement that needs the full accuracy either discards those iterations or sets
 `shortened_first_steps` on
 [`ParticleTracking`](@ref GBGHomogeneousTurbulence.SimulationRun.ParticleTracking).
@@ -172,7 +172,7 @@ The run's trail of the velocity at the particles
 ([`velocity_at_particles_trail`](@ref GBGHomogeneousTurbulence.Cache.velocity_at_particles_trail))
 keeps ``k`` samples under this scheme. The scheme has no samples to work from at the start, so the
 first ``k - 1`` steps are taken with `ABM(1)`, …, `ABM(k - 1)`. Those lower-order steps leave
-an error of third order behind, and every step between the trail's samples is a full one after
+an error of third order behind, and every step between the trail's samples is taken at the scheme's own order after
 ``2k - 2`` iterations: a measurement that needs the full accuracy either discards those iterations or sets
 `shortened_first_steps` on
 [`ParticleTracking`](@ref GBGHomogeneousTurbulence.SimulationRun.ParticleTracking).
