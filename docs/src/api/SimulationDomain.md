@@ -8,7 +8,7 @@ Order   = [:module]
 ## The discretized box
 
 The [`FixedDomain`](@ref GBGHomogeneousTurbulence.SimulationDomain.FixedDomain) is the reusable, read-only frame every buffer is allocated from, a fixed, unsheared
-periodic cube (a sheared frame is deferred).
+periodic cube (a sheared frame is not yet supported).
 
 ```@docs
 FixedDomain

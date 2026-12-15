@@ -49,7 +49,7 @@ A dealiasing strategy says how the aliasing of the quadratic nonlinearity is con
 with one; it fixes the `domain.dealias` kernel and, through
 [`recommended_cfl`](@ref GBGHomogeneousTurbulence.Propagator.recommended_cfl), the advective-CFL
 ceiling. They come in two families: a *mask* strategy
-acts on the assembled product alone, while a *shift* strategy also changes how that product is
+acts on the assembled quadratic product alone, while a *shift* strategy also changes how that product is
 evaluated. The concrete strategies are [`TwoThirds`](@ref) (the sharp ``2/3`` rule, a mask),
 [`HouLi`](@ref) (the smooth Hou–Li filter, a mask), and [`PhaseShift`](@ref) (the half-cell shift-average, a shift,
 truncated spherically at ``\\tfrac{2\\sqrt{2}}{3}\\kappa_{\\mathrm{Ny}}``). The
@@ -158,7 +158,7 @@ further than the [`TwoThirds`](@ref) rule's ``\\tfrac{2}{3}\\kappa_{\\mathrm{Ny}
 
 Use it when the recovered bulk of the top third of the band that the two-thirds rule discards — out to
 ``\\approx 0.94\\kappa_{\\mathrm{Ny}}``, never the Nyquist-adjacent remainder — is worth the price: a second nonlinear-term transform
-per stage (``2\\times`` the transforms) and the second evaluation's buffers (a field-scale
+per time-integration stage (``2\\times`` the transforms) and the second evaluation's buffers (a field-scale
 spectral-representation array per phase-shifted term). Because it retains energy out to
 ``\\tfrac{2\\sqrt{2}}{3}\\kappa_{\\mathrm{Ny}}`` it takes a proportionally smaller advective-CFL step
 than the ``2/3`` rule — handled automatically by
@@ -407,9 +407,9 @@ Retained is not resolved: a mode can carry energy while its dynamics is dominate
 rather than by Navier–Stokes — [`max_resolved_wavenumber`](@ref) bounds the trusted band. The
 retained cutoff is the one for everything that must see every energetic mode: the advective-CFL
 step ([`recommended_cfl`](@ref GBGHomogeneousTurbulence.Propagator.recommended_cfl)), the
-random seed's warning on its spectrum's peak
+random initial velocity field's warning on its spectrum's peak
 ([`random_solenoidal_velocity_spectral!`](@ref GBGHomogeneousTurbulence.State.random_solenoidal_velocity_spectral!)),
-and each forcing's check of its band against it.
+and each forcing's check of the wavenumber band it drives against it.
 """
 function max_retained_wavenumber(domain::FixedDomain)
   N = field_physical_shape(domain.grid, Val(0))[1]
