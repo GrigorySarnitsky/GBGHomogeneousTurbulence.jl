@@ -260,7 +260,7 @@ writes into it mid-iteration.
 It is the checked read of the [`ObservablesCache`](@ref) `cache`: it serves the deposited
 samples or throws an `ErrorException`, like every cached read. The samples belong to the
 particles' time, so they are current exactly while the positions have not moved since the newest
-was taken. Throws an `ArgumentError` when the run advects no tracers.
+was taken. It throws an `ArgumentError` when the run advects no tracers.
 """
 function velocity_at_particles_trail(cache::ObservablesCache)
   trail = cache.velocity_at_particles_trail
