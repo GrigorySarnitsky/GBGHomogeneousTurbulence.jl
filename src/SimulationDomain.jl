@@ -45,7 +45,7 @@ export FixedDomain,
 """
     DealiasingStrategy
 
-How the aliasing of the quadratic nonlinearity is controlled. A [`FixedDomain`](@ref) is built
+A dealiasing strategy says how the aliasing of the quadratic nonlinearity is controlled. A [`FixedDomain`](@ref) is built
 with one; it fixes the `domain.dealias` kernel and, through
 [`recommended_cfl`](@ref GBGHomogeneousTurbulence.Propagator.recommended_cfl), the advective-CFL
 ceiling. They come in two families: a *mask* strategy
