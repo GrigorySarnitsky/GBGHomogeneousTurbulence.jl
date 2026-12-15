@@ -277,8 +277,8 @@ so no magnitude field is materialized.
 
 The second form reads the number back from an
 [`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache), where the run writes it
-at the end of every time step — the same quantity, measured once per step and served without a reduction (or a device readback); it throws an `ErrorException` when that
-value is not current, like every cached read.
+at the end of every time step — the same quantity, served without a reduction (or a device readback); it throws an `ErrorException` when that
+value is not current, that is, when the state has changed since the step that stored it.
 
 !!! note "A grid maximum, not a continuum supremum"
     The reduction runs over grid points, so between them the flow can be faster than any sampled
