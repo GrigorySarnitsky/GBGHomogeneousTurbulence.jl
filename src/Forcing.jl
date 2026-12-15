@@ -965,7 +965,8 @@ _placeholder_band_energy_fraction(highest_shell, k̃) =
 
 
 """
-    kinetic_energy_in_box_units(forcing; reynolds_box = nothing, reynolds_taylor = nothing)
+    kinetic_energy_in_box_units(forcing; reynolds_box = nothing,
+                                reynolds_taylor = nothing)
 
 The function predicts the kinetic energy a flow driven by `forcing` holds in its stationary state, in box units,
 ``\\tilde{k} \\equiv k/(\\varepsilon L)^{2/3}``: the kinetic energy ``k`` over the energy

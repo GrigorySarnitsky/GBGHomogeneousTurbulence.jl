@@ -235,7 +235,8 @@ domain = FixedDomain(; grid_points_per_axis = 128, side_length = 2π,
                        array_family = Array)
 
 wide = FixedDomain(; grid_points_per_axis = 128, side_length = 2π,
-                     dealiasing = HouLi(), element_type = Float64, array_family = Array)
+                     dealiasing = HouLi(), element_type = Float64,
+                     array_family = Array)
 ```
 
 !!! note "Nothing here defaults"

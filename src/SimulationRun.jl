@@ -446,7 +446,8 @@ The run group, `kwargs...` in both signatures
 The domain-building and domain-taking forms, with the viscosity derived or supplied:
 
 ```julia
-# Derived viscosity — a 128³ forced-stationary run, ν set from the resolution criterion:
+# Derived viscosity — a 128³ forced-stationary run,
+# ν set from the resolution criterion:
 sim = Simulation(grid_points_per_axis = 128)
 
 # The same, given its dissipation rate, or held at k by a controller
@@ -454,7 +455,8 @@ sim = Simulation(grid_points_per_axis = 128)
 sim = Simulation(grid_points_per_axis = 128, dissipation = 0.4)
 sim = Simulation(grid_points_per_axis = 128, velocity_forcing = VarianceController())
 
-# Supplied viscosity — set ν directly, carry a passive scalar, force at constant power:
+# Supplied viscosity — set ν directly, carry a passive scalar,
+# force at constant power:
 sim = Simulation(grid_points_per_axis = 128, viscosity = 1e-2;
                  scalar = PassiveScalar(),
                  velocity_forcing = ConstantPower(injection_rate = 0.1))
