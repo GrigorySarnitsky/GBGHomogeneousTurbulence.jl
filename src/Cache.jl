@@ -121,7 +121,7 @@ depends on.
 
 - `velocity_at_particles_epoch` — the particles epoch the trail's newest sample was taken at.
 
-- `fields_epoch` — the resolved fields' counter, advanced by every completed step. A field-derived
+- `fields_epoch` — the counter of the velocity and scalar fields the run advances, raised by every completed step. A field-derived
   slot is readable exactly when its epoch equals this.
 
 - `particles_epoch` — the tracer positions' counter, advanced by every tracer advance,
