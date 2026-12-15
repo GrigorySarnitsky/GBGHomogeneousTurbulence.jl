@@ -87,7 +87,7 @@ through the ``k`` samples, and ``\\beta^{*}``, ``\\beta_j`` the polynomial throu
 ``\\boldsymbol{f}^{*}`` (Hairer, Nørsett & Wanner 1993). They are recomputed every step from the samples' actual times, because the
 run's timestep changes from one iteration to the next.
 
-Against `AB(k + 1)`, which has the same order and keeps the same number of samples, this scheme
+Against `AB(k + 1)`, which has the same order and keeps as many samples, this scheme
 interpolates twice per step and makes a smaller error.
 
 The run's trail of the velocity at the particles
