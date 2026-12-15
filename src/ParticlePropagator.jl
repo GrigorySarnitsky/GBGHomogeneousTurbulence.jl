@@ -182,7 +182,7 @@ The interval of stability shrinks fast with ``k``. A displacement of the traject
 the flow compresses at the rate ``\\lambda`` is damped only while ``\\lambda\\Delta t`` stays below
 ``0.30`` for `AB(4)`, ``0.088`` for `AB(6)` and ``0.024`` for `AB(8)`, and a region of intense
 strain can exceed the last two at an ordinary timestep. The corrected scheme of the same order,
-`ABM(k - 1)`, keeps ``1.9``, ``1.0`` and ``0.58``: above ``k = 4`` it is the one to use.
+`ABM(k - 1)`, stays stable up to ``1.9``, ``1.0`` and ``0.58`` respectively: above ``k = 4`` it is the one to use.
 
 !!! warning "The interpolant sets a floor no timestep can cross"
     Interpolating the velocity perturbs the field the tracers follow, and that perturbation does not
