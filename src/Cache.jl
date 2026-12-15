@@ -25,12 +25,12 @@ The cache provides these operations:
   reads of the cached fields (the velocity, vorticity, and scalar in physical representation).
 - [`max_speed`](@ref GBGHomogeneousTurbulence.Observables.max_speed) reads the cached largest flow
   speed, the number the timestep choice reads; the same function measures it on the field, and is
-  documented with `Observables`.
+  documented with the measurements, in `Observables`.
 - [`velocity_at_particles_trail`](@ref) is the checked read of the velocity sampled along each
   trajectory, its last few samples with their times.
 
 The field slots are filled by [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!), which
-`Propagator` owns rather than this module because it needs the time-integration scheme's working
+the time-integration module `Propagator` owns rather than this one because it needs the scheme's working
 arrays to recover the fields. The solver's side of the contract is that `deposit!` fills every
 field-derived slot at the iteration's end and sets its epoch; the trail of the velocity at the
 particles receives its new sample from the particle method of `deposit!`, after the tracers advance.
