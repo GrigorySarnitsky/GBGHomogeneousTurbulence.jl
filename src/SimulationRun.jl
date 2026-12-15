@@ -28,7 +28,7 @@ This module holds the run layer:
 - [`PassiveScalar`](@ref) — the passive scalar a run carries, with its Schmidt number, variance
   and forcing, as `Simulation`'s `scalar` setting.
 - [`ParticleTracking`](@ref) — the Lagrangian tracking a run carries: the tracer set, seeded or
-  adopted, its integration scheme and its traversal mode, as `Simulation`'s `particles` setting.
+  taken from an existing set, its integration scheme and the order the tracers are visited in, as `Simulation`'s `particles` setting.
 - [`predicted_stationary_state`](@ref) — the stationary state a forced run is set up for.
 - [`advance!`](@ref), [`run!`](@ref) — advance one iteration; advance until the *stopping
   criterion* returns `false`, the criterion being any function of the run, called at the start and
@@ -320,7 +320,7 @@ so, holds ``\\varepsilon``. The viscosity is derived from the grid, or supplied:
     ``\\mathrm{Re}_{\\mathrm{box}} = (L/\\eta)^{4/3}`` — the highest the grid resolves to that
     criterion — at which ``\\tilde{k}`` is read, and then
     ``\\nu = \\varepsilon^{1/3}\\eta^{4/3}``. Since ``\\kappa_{\\max}\\eta = f_{\\mathrm{res}}\\pi\\eta/\\Delta x`` with ``f_{\\mathrm{res}}`` the
-    fraction of the Nyquist wavenumber the strategy resolves, and ``\\Delta x = L/N`` the spacing of ``N`` grid points per side, `κ_max_η = 2` gives ``\\Delta x \\approx \\eta`` under the default
+    fraction of the Nyquist wavenumber the dealiasing strategy resolves, and ``\\Delta x = L/N`` the spacing of ``N`` grid points per side, `κ_max_η = 2` gives ``\\Delta x \\approx \\eta`` under the default
     ``2/3`` rule. The chosen ``\\nu``, ``k``, ``\\varepsilon`` and ``\\mathrm{Re}_\\lambda`` are logged, with what
     the forcing guarantees.
 
