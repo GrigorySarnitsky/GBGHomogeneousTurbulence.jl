@@ -295,8 +295,8 @@ Its three terms are the seam made explicit, and the time-stepping treats each ac
 - **The irreversible term.** The diffusion ``\nu\nabla^{2}\boldsymbol{u}`` is the flow's *irreversible*,
   net-dissipative generator. Being diagonal in Fourier, it is integrated *exactly* through the flow map
   ``\mathcal{E}(\boldsymbol{\kappa}) = \exp\bigl((A(\boldsymbol{\kappa}) - D\lvert\boldsymbol{\kappa}\rvert^2) \delta t\bigr)``
-  — the exact propagator of the linear part over an interval ``\delta t`` (a Runge–Kutta stage substep, the fraction
-  ``d_i\Delta t`` of the step, or the whole step ``\Delta t``), with diffusivity ``D = \nu`` for the velocity and
+  — the exact propagator of the linear part over an interval ``\delta t`` (a Runge–Kutta stage substep or the
+  whole step ``\Delta t``), with diffusivity ``D = \nu`` for the velocity and
   ``D = \varkappa = \nu/\mathrm{Sc}`` for the scalar, and ``A(\boldsymbol{\kappa})`` an optional linear
   forcing rate (the source, below). ``\mathcal{E}`` is never materialized (decision 39): the factor
   pair `velocity_integrating_factor` / `scalar_integrating_factor` supplies its *parameters* — the coefficient on
