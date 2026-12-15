@@ -379,14 +379,13 @@ means solving its Poisson equation separately; what the rotational form suppress
 combination, from which ``\tfrac{1}{2}\lvert\boldsymbol{u}\rvert^{2}`` must be subtracted.
 
 **Three objects are called dissipation.** The viscous term is the first, and §2.2 shows why no array
-holds it. A local dissipation field is the second, and it comes in two forms: the true one
+holds it. A local dissipation field is the second, in two forms: the true one
 ``2\nu S_{ij}S_{ij}(\boldsymbol{x})``, with ``S_{ij}`` the components of the strain-rate tensor ``\boldsymbol{S}``, and the vorticity-based
 ``\nu\lvert\boldsymbol{\omega}\rvert^{2}(\boldsymbol{x})``, formable pointwise from the cached
-vorticity. The two differ by a divergence, so they agree only in the mean and are not interchangeable
-pointwise. The rate ``\varepsilon = \nu\langle\lvert\boldsymbol{\omega}\rvert^{2}\rangle`` is the
+vorticity. The two differ by a divergence, so they agree only in the mean. The rate ``\varepsilon = \nu\langle\lvert\boldsymbol{\omega}\rvert^{2}\rangle`` is the
 third — a number, obtained by summing over wavenumbers without building any field, and what
 [`dissipation`](@ref) returns when applied to the state between iterations. It may be written with
-either form precisely because they agree in the mean.
+either form because they agree in the mean.
 
 **Only the trail's samples reflect the flow.** Each,
 ``\boldsymbol{u}(t_{n-j}, \boldsymbol{X}(t_{n-j}))``, is the velocity at a particle's own position and
