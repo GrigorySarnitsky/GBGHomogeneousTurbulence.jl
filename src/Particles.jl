@@ -328,7 +328,7 @@ end
     new_vector_point_values(tracers)
 
 Allocate a [`VectorPointValues`](@extref GBGPeriodicFields GBGPeriodicFields.Points.VectorPointValues) of
-shape `(M, 3)`, with `M` the number of tracers in `tracers`, as the `out` of
+shape ``(M, 3)``, with ``M`` the number of tracers in `tracers`, as the `out` of
 [`interpolate_at_particles!`](@ref) when sampling the velocity at the tracers.
 """
 new_vector_point_values(tracers::Tracers) = VectorPointValues(similar(point_positions(tracers.positions)))
