@@ -458,9 +458,9 @@ statistically stationary state.
 !!! note "This is the run's largest transient allocation"
     The rank-2 strain tensor is allocated per call rather than kept resident — an occasional
     diagnostic should not hold field-scale storage for a whole run — but while it lives it is the
-    biggest single memory episode a default configuration reaches, larger than the resident working
-    set. The `warmup!` driver calls this on its
-    sampling interval when its skewness gate is on (`gate_skewness = true`; off by default), so a
+    most memory any call of a default run holds at once, more than the fields kept throughout.
+    The `warmup!` driver calls this on its sampling interval when it stops on the skewness
+    (`gate_skewness = true`; off by default), so a
     run near its memory ceiling should size for the diagnostic rather than for the steady state.
 
 # References
