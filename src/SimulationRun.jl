@@ -325,13 +325,13 @@ so, holds ``\\varepsilon``. The viscosity is derived from the grid, or supplied:
     the forcing guarantees.
 
     What is guaranteed follows what the forcing holds. A forcing holding ``\\varepsilon``, as the
-    default does, meets `κ_max_η` in the stationary mean whatever ``\\tilde{k}`` truly is, and leaves
+    default does, meets `κ_max_η` in the stationary mean whatever ``\\tilde{k}`` is, and leaves
     ``k`` the prediction. One holding ``k`` makes ``\\varepsilon``, and with it the resolution, the
     prediction. One holding neither, given its own strength — a [`Linear`](@ref GBGHomogeneousTurbulence.Forcing.Linear) rate, a [`StochasticOU`](@ref GBGHomogeneousTurbulence.Forcing.StochasticOU)
     variance, a `VarianceRescaling(over = :band)` target — draws a warning, since ``\\nu`` then
     describes a stationary state the run may not reach.
 
-    A forcing the prediction does not cover has no stationary state to derive ``\\nu`` from, and is
+    A forcing the prediction does not cover has no stationary state to derive ``\\nu`` from and is
     refused with an `ArgumentError`: an unforced run (`velocity_forcing = NoForcing()`), a forcing
     that forces no band of shells, and a band that does not start at shell 1 or ends at shell 1.
 
@@ -341,12 +341,11 @@ so, holds ``\\varepsilon``. The viscosity is derived from the grid, or supplied:
         ``\\tfrac{4}{5}\\kappa_{\\mathrm{Ny}}``, with ``\\kappa_{\\mathrm{Ny}} = N\\pi/L`` the Nyquist
         wavenumber, where its per-step damping overtakes viscosity,
         not the Nyquist its energetic band reaches — so equal `κ_max_η` means equally trusted
-        dynamics across strategies. Strategies still reach different Reynolds numbers on the same
-        grid, but for the honest reason that their resolved bands differ: with
+        dynamics across strategies. Strategies still reach different Reynolds numbers on one grid,
+        because their resolved bands differ: with
         ``\\nu \\propto f_{\\mathrm{res}}^{-4/3}`` (``f_{\\mathrm{res}} = 2/3``, ``4/5``, ``2\\sqrt{2}/3`` for the ``2/3`` rule,
-        `HouLi`, `PhaseShift`), `HouLi` gives ``\\mathrm{Re}_\\lambda`` about 13% and
-        [`PhaseShift`](@ref GBGHomogeneousTurbulence.SimulationDomain.PhaseShift) about 26% above the
-        ``2/3`` rule.
+        `HouLi`, [`PhaseShift`](@ref GBGHomogeneousTurbulence.SimulationDomain.PhaseShift)), `HouLi` gives
+        ``\\mathrm{Re}_\\lambda`` about 13% and `PhaseShift` about 26% above the ``2/3`` rule.
 
   * When `viscosity` is supplied, it is used directly; the two are alternatives, and
     passing both raises an `ArgumentError`. A covered forcing's stationary state is still predicted, at the
@@ -440,7 +439,7 @@ The run group, `kwargs...` in both signatures
     - a forcing state it carries, as a `StochasticOU` checkpoint does,
       continues where it left off, while a forcing whose state is absent starts a fresh one;
     - with a derived ``\\nu``, the constructor measures the adopted state's kinetic energy and warns
-      when it is far from the ``k`` of the run's stationary state. Adopting a state is also how a run
+      when it is far from the run's stationary ``k``. Adopting a state is how a run
       starts from an energy other than the one it will hold.
 
 # Examples
