@@ -50,16 +50,16 @@ fixes the injection rate, ``\varepsilon`` is an *input*; the velocity scale ``u'
 
 ## Matching the smooth filter exactly
 
-Both codes damp each mode by ``\exp(-s (\kappa/\kappa_{\mathrm{M}})^{36})``, but they normalize
+Both codes damp each mode by ``\exp(-\texttt{strength} (\kappa/\kappa_{\mathrm{M}})^{36})``, but they normalize
 differently: TurTLE by ``\kappa_{\mathrm{M}} = (N/2 - 1)`` (its highest mode with a nonzero conjugate
 partner), this package by the Nyquist ``N/2``. The two filters are made *identical to machine
 precision* by choosing this package's strength as
 
 ```math
-s = 36 \Bigl(1 - \frac{2}{N}\Bigr)^{-36},
+\texttt{strength} = 36 \Bigl(1 - \frac{2}{N}\Bigr)^{-36},
 ```
 
-which at ``N = 128`` gives ``s = 63.463`` — the value the run uses with
+which at ``N = 128`` gives ``\texttt{strength} = 63.463`` — the value the run uses with
 `HouLi(order = 36, strength = 63.463)`.
 
 ## The shared initial state, and the import witnesses
@@ -121,7 +121,7 @@ independent phases.
 
 ### Lagrangian velocity autocorrelation, ``\rho_u(s)``
 
-The estimator is the single-origin ensemble form,
+The estimator, at time lag ``s`` after the handoff, is the single-origin ensemble form,
 
 ```math
 \rho_u(s) = \frac{\langle \boldsymbol{u}(s)\cdot\boldsymbol{u}(0) \rangle}{\langle \lvert\boldsymbol{u}(0)\rvert^{2} \rangle},
