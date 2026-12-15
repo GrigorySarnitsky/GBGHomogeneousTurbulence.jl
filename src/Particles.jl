@@ -83,8 +83,8 @@ readouts such as acceleration statistics. Each takes its stencil width in grid p
 
 A run carries tracers when [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) is given a count;
 [`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) then advances them with the
-fields and records the Lagrangian velocity each iteration, so both reads below are current between
-iterations:
+fields and records the Lagrangian velocity each iteration, one time step of the run, so both reads
+below are current between iterations:
 
 ```julia
 sim = Simulation(grid_points_per_axis = 64, scalar = PassiveScalar(),
