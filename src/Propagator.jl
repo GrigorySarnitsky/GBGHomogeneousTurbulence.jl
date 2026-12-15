@@ -291,9 +291,9 @@ y_{\\mathrm{s}} = \\sqrt{\\tfrac{5(\\sqrt{2041} - 5)}{18}} \\approx 3.3407,
 
 a factor ``1.93`` above the ``\\sqrt{3}`` of `IFLowStorageRK3`. A step of five stages costs
 ``5/3`` as much as one of three, so a stability-limited run advances
-``1.93/(5/3) \\approx 1.16`` times the physical time per unit compute. The tracers keep its
-fourth order with the settings
-[`ParticleTracking`](@ref GBGHomogeneousTurbulence.SimulationRun.ParticleTracking) names.
+``1.93/(5/3) \\approx 1.16`` times the physical time per unit compute. Lagrangian tracers a run carries
+keep its fourth order with `ABM(3)` and shortened first steps, as
+[`ParticleTracking`](@ref GBGHomogeneousTurbulence.SimulationRun.ParticleTracking) states.
 
 # References
 - Carpenter, M. H. & Kennedy, C. A. (1994). [*Fourth-order 2N-storage Runge–Kutta schemes.*](https://ntrs.nasa.gov/citations/19940028444) NASA TM-109112. *(No DOI.)*
