@@ -32,7 +32,7 @@
 """
     Forcing
 
-The interchangeable energy-injection strategies — one implementation each serving both the velocity
+This module provides the interchangeable energy-injection strategies — one implementation each serving both the velocity
 and the scalar through tensor-order-generic field operators.
 
 Every strategy is an [`AbstractForcing`](@ref). It enters the time step through four functions, each
@@ -470,7 +470,7 @@ struct NoForcing <: AbstractForcing end
 """
     VarianceRescaling(domain; target, over, lowest_shell = 1, highest_shell = 2)
 
-The deterministic rescaling forcing of Sullivan, Mahalingam & Kerr (1994), built on the [`FixedDomain`](@ref)
+This is the deterministic rescaling forcing of Sullivan, Mahalingam & Kerr (1994), built on the [`FixedDomain`](@ref)
 `domain`: after each step the in-band Fourier modes — the integer shells `lowest_shell` to
 `highest_shell`, in units of the box's fundamental ``2\\pi/L`` — are rescaled by a single factor that
 holds `target`. The rescale is per-mode, so a divergence-free velocity stays divergence-free.
