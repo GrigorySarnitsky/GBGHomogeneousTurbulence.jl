@@ -94,19 +94,10 @@ allocated.
 Each such array is a *register*: storage a scheme computes one stage into and overwrites at the
 next, holding nothing a caller should read between steps.
 
-There are deliberately no physical-representation registers here. The step recovers each stage's
-velocity, vorticity and scalar in physical representation into the slots of the run's
-[`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache), its storage of one
-observable each, taken as scratch mid-iteration and refilled at the iteration's end by
-[`deposit!`](@ref); a cached field is therefore meaningful only between iterations.
-Likewise there is no integrating-factor register: the exact linear subflow is applied by the
-backend's fused exponential convolution
-([`exponential_convolve!`](@extref GBGPeriodicFields GBGPeriodicFields.Convolution.exponential_convolve!)),
-evaluated per mode from the factor's parameters, so no
-kernel field is ever built or stored. The right-hand-side assembly scratch (the quadratic
-products, the buffers of phase-shift dealiasing, any steady forcing rate) lives with the generator, on the
-[`ResolvedGenerator`](@ref GBGHomogeneousTurbulence.Generator.ResolvedGenerator), and the buffers
-here are only the scheme's own spectral stage registers.
+The buffers hold only the scheme's spectral stage registers: the stages' fields in physical
+representation use the slots of the run's
+[`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache), and the assembly scratch
+lives on the [`ResolvedGenerator`](@ref GBGHomogeneousTurbulence.Generator.ResolvedGenerator).
 
 # Fields
 - `stage1` — the first Runge–Kutta stage register, allocated by every scheme (the accumulator for
@@ -205,10 +196,6 @@ physical-representation fields into that same storage, so the step allocates not
 stage registers. The cache's fields epoch — the freshness counter every new deposit is recorded
 at — is advanced when the step completes.
 
-The two calls of a hand-run loop align: `step!` leads with the dispatch tag and mutates its second
-argument, while `deposit!` leads with `cache`, the object it mutates; after that first argument,
-the shared trio `state`, `domain`, `buffers` appears in the same relative order in both.
-
 Returns `state`.
 
 !!! note "A step alone leaves the cache mid-iteration"
@@ -217,6 +204,9 @@ Returns `state`.
     state — a hand-run loop is `step!` then `deposit!`, and the run's [`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) does both.
 """
 function step! end
+# The two calls of a hand-run loop align: `step!` leads with the dispatch tag and mutates its second
+# argument, while `deposit!` leads with `cache`, the object it mutates; after that first argument,
+# the shared trio `state`, `domain`, `buffers` appears in the same relative order in both.
 
 
 """
@@ -856,15 +846,15 @@ scaled value is only as trustworthy as its base. This is the value [`Simulation`
 override `cfl` for a specific run.
 
 !!! warning "The IFHeun margin does not know the viscosity"
-    This function takes no ``\\nu``, by design — a CFL ceiling is a property of the scheme and the
-    grid — but `IFHeun`'s margin is the one value that depends on a quantity it cannot see.
+    `IFHeun`'s margin is the one value that depends on a quantity this function cannot see.
     The same `0.25` is returned at every Reynolds number while the viscous damping it rests on
-    weakens as ``\\nu`` falls. No code-level guard exists — adding one would give a grid-and-scheme
-    property a physics argument. The practical course at high Reynolds number is to prefer
+    weakens as ``\\nu`` falls. The practical course at high Reynolds number is to prefer
     `IFLowStorageRK3`, whose ceiling has no such dependence, or to pass an explicit `cfl` and
     verify stability directly: the run's energy must stay bounded over a trial stretch.
 """
 function recommended_cfl end
+# It takes no viscosity, and there is no guard on IFHeun at high Reynolds number: a CFL ceiling is a
+# property of the scheme and the grid, and a guard would give it a physics argument.
 
 # The base (2/3-calibrated) advective-CFL ceiling per scheme — internal; the public `recommended_cfl`
 # corrects it for the domain's dealiasing band.

@@ -1122,7 +1122,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Moving the design rationale out of six docstrings (the maximum speed, the CFL ceiling, the step, the fused pair, the integrator buffers, the controller) into comments takes formulas out of the rendered text, which the change guard refuses (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [

@@ -154,8 +154,7 @@ together, from one pass over the velocity's spectral coefficients.
 
 The two values are [`kinetic_energy(û)`](@ref GBGHomogeneousTurbulence.Observables.kinetic_energy) and [`dissipation(û, domain,
 viscosity)`](@ref GBGHomogeneousTurbulence.Observables.dissipation) — each defined in its own docstring; the dissipation is bitwise identical to its single
-call, the kinetic energy equal to within summation-order roundoff (a few ulp: the single reduces
-on a threaded tree, the pair serially) — but the pair costs one read of the coefficients and
+call, the kinetic energy equal to within summation-order roundoff — but the pair costs one read of the coefficients and
 one blocking device-to-host readback instead of two. Reach for it wherever both are
 wanted at the same state, as for the eddy-turnover time ``k/\\varepsilon``.
 
@@ -287,15 +286,6 @@ value is not current, that is, when the state has changed since the step that st
     its margin. A CFL condition bounds the *stability* of the explicit advective term; it is not by
     itself a guarantee of accuracy.
 
-!!! note "Why this observable alone has a cached form"
-    The cache holds exactly what a time step already computes and leaves alive at its end, a set
-    fixed when the cache is built. The maximum speed qualifies because the run itself needs it: when
-    the timestep adapts to the CFL condition, the next one is chosen from it, so the
-    reduction happens whether or not anyone reads the value. Under a hand-fixed timestep ``\\Delta t`` nothing
-    consumes it and the pass is spent anyway, since that set does not vary with how the run is
-    driven. The observables [`kinetic_energy`](@ref) and [`dissipation`](@ref) have no cached form
-    because no part of a step leaves one alive at its end; caching either would mean adding a
-    reduction the run does not otherwise perform, which is the one thing the cache may not do.
 """
 function max_speed end
 

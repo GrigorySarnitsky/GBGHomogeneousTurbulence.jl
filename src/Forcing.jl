@@ -802,7 +802,7 @@ dynamical variable with an equation of motion of its own.
 
 !!! note "The settling time, not the gain, is the physical parameter"
     Only the ratio ``t_\\ell/G`` is observable: it is how long the variance takes to return after a
-    disturbance. The two are kept separate because that is how the source states them.
+    disturbance.
 
 # References
 - Bassenne, M., Urzay, J., Park, G. I. & Moin, P. (2016). [*Constant-energetics physical-space forcing methods for improved convergence to homogeneous-isotropic turbulence with application to particle-laden flows*](https://doi.org/10.1063/1.4944629). *Phys. Fluids* 28, 035114.
