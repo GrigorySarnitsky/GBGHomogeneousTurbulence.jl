@@ -234,8 +234,9 @@ buffers for evaluating on the half-cell-shifted grid.
 That scratch is the generator's own storage, distinct from the run's
 [`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache). The two
 do meet at one point: the physical quadratic products are formed *in place over the cache's arrays*,
-the negated Lamb vector ``\\boldsymbol{u}\\times\\boldsymbol{\\omega}`` over the cached vorticity and the scalar flux over the
-cached velocity, so no product field in physical representation is allocated anywhere.
+the negated Lamb vector ``\\boldsymbol{u}\\times\\boldsymbol{\\omega}``, with ``\\boldsymbol{u}`` the velocity and
+``\\boldsymbol{\\omega}`` its vorticity, over the cached vorticity, and the scalar flux ``\\boldsymbol{u}\\varphi`` of the
+passive scalar ``\\varphi`` over the cached velocity, so no product field in physical representation is allocated anywhere.
 
 A time-marching scheme consumes the generator through a fixed protocol: [`prepare!`](@ref) once per
 step, [`velocity_rhs!`](@ref) / [`scalar_rhs!`](@ref) at each stage state,
@@ -271,7 +272,7 @@ you.
 - `phase_shift` — the displaced-evaluation scratch and translation kernels (`PhaseShift` dealiasing
   only), else `nothing`.
 - `velocity_rate`, `scalar_rate` — each field's steady linear forcing rate
-  ``A(\\boldsymbol{\\kappa})``, as its forcing's
+  ``A(\\boldsymbol{\\kappa})`` of the wavevector ``\\boldsymbol{\\kappa}``, as its forcing's
   [`steady_linear_rate`](@ref GBGHomogeneousTurbulence.Forcing.steady_linear_rate) returned it when
   the generator was built. For [`Linear`](@ref GBGHomogeneousTurbulence.Forcing.Linear) it is a
   radial kernel, evaluated per mode from the wavenumber magnitude and never stored. The

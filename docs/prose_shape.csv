@@ -194,7 +194,7 @@ unit,words,longest_paragraph,admonitions
 "GBGHomogeneousTurbulence.md § GBGHomogeneousTurbulence",15,15,0
 "Generator.jl :: FlowConditions(; viscosity, schmidt, velocity_forcing, scala",249,52,2
 "Generator.jl :: Generator",136,96,0
-"Generator.jl :: ResolvedGenerator(domain, conditions; scalar = false)",545,235,1
+"Generator.jl :: ResolvedGenerator(domain, conditions; scalar = false)",563,239,1
 "Generator.jl :: finalize!(generator, state, domain)",105,78,0
 "Generator.jl :: prepare!(generator, state, domain, dt)",98,56,0
 "Generator.jl :: scalar_diffusivity(conditions) -> Float64",17,14,0
