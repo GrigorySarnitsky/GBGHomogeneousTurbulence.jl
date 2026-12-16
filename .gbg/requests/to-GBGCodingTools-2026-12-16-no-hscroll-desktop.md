@@ -33,5 +33,4 @@ agent chose one. The owner ruled that the GBG sites target the desktop only.
 
 ## What HT does meanwhile
 
-HT closes finding 02-140 as not a defect: all five displays fit the desktop width by the finding's
-own account, and the two `\qquad` pairs are allowed on the owner's reading.
+HT keeps finding 02-140 open until the tool rules on items 1 and 3; the owner then answers it.
