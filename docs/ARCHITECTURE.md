@@ -3619,6 +3619,15 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     This supersedes decision 5's default. Decision 57's "smoothness caps nothing" holds for the floor only: at a fixed grid a ``C^m``
     interpolant caps the order at ``m + 2``.
 
+124. **(2026-12-16, user-directed) A run assembled by hand is a supported use.** Building the
+    pieces `Simulation` builds — `ResolvedFields`, `ResolvedGenerator`, `allocate_buffers`,
+    `ObservablesCache` — and driving them with `step!` and `deposit!` is part of the public
+    interface, not only a path for the tests. It is how a new scheme or a changed loop is tried
+    without editing `Simulation`. So a check that refuses a mismatched hand assembly serves a real
+    caller: a state carrying a scalar the cache or the buffers have no room for, and a state lacking
+    a forcing's part, are refused at the call rather than corrupting the run. The two checks the
+    2026-11-14 review listed as exercised only by the tests stay, for that reason.
+
 ## References
 
 Works are cited author–year above and given in full here, each with its DOI where the work has one. Four do not,
