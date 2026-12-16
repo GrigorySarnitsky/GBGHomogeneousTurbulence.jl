@@ -180,7 +180,8 @@ and are not given again. A run built with `particles = nothing` carries no trace
   The defaults keep the third order of the third-order field schemes. For fourth order under
   [`IFLowStorageRK4`](@ref GBGHomogeneousTurbulence.Propagator.IFLowStorageRK4), give `ABM(3)` (or
   [`AB(4)`](@ref GBGHomogeneousTurbulence.ParticlePropagator.AB)), `shortened_first_steps = true`,
-  and an interpolation scheme that is ``C^2`` or smoother and reproduces cubics, such as the default.
+  and an interpolation scheme that is ``C^2`` or smoother and reproduces cubics; whether the fourth
+  order shows is set by the interpolation scheme (see the warning below).
 
 - `shortened_first_steps = false` — whether the run shortens its first timesteps, the fields'
   included, so that the lower-order steps a multistep scheme starts with are as accurate as its
@@ -199,6 +200,24 @@ and are not given again. A run built with `particles = nothing` carries no trace
   [`rebuild_traversal!`](@ref GBGHomogeneousTurbulence.Particles.rebuild_traversal!) in the `run!`
   callback ([`every_steps`](@ref) / [`every_time`](@ref) set the cadence); `:none` holds no order
   and gathers in tracer order. The order is never persisted; a restored run rebuilds it.
+
+!!! warning "Interpolation sets the floor"
+    Interpolating the velocity at the tracers makes an error that does not shrink with the
+    timestep, so it sets a floor under the trajectory error. A more accurate time scheme pays only
+    while its own error is above that floor.
+
+    The floor depends on the dealiasing. The interpolation scheme that brings it down to the time
+    error at the run's own step:
+    - `TwoThirds`: `LalescuSpline(6)`, the default, with
+      [`IFLowStorageRK3`](@ref GBGHomogeneousTurbulence.Propagator.IFLowStorageRK3) and `ABM(2)`;
+      `LalescuSpline(8)` with `IFLowStorageRK4` and `ABM(3)`.
+    - `HouLi`: no width reaches it. `LalescuSpline(12)` and `LalescuSpline(14)` come within a
+      factor of 2 of the third-order time error.
+    - `PhaseShift`: no width reaches it. Even `LalescuSpline(14)` stays three to five times above
+      the time error.
+
+    Under `HouLi` and `PhaseShift`, a fourth-order particle scheme therefore buys nothing, and
+    `ABM(2)` is enough.
 
 # Fields
 - `tracers` — the set to adopt, or the seeding request (the count, the interpolation scheme and

@@ -300,7 +300,7 @@ unit,words,longest_paragraph,admonitions
 "SimulationDomain.md § Persistence",18,18,0
 "SimulationDomain.md § Scratch-field allocators",16,16,0
 "SimulationDomain.md § The discretized box",24,24,0
-"SimulationRun.jl :: ParticleTracking(; number_of_particles, interpolation_scheme",484,109,0
+"SimulationRun.jl :: ParticleTracking(; number_of_particles, interpolation_scheme",626,99,1
 "SimulationRun.jl :: PassiveScalar(; schmidt = 1.0, variance = 1.0, forcing = NoF",310,108,0
 "SimulationRun.jl :: Simulation(; grid_points_per_axis, κ_max_η = nothing, kineti",2175,782,3
 "SimulationRun.jl :: SimulationRun",264,227,0

@@ -3631,6 +3631,34 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     2026-11-14 review listed as exercised only by the tests stay, for that reason, and so does the
     documented turnover-time default of a `VarianceController` built directly on a domain.
 
+125. **(2026-12-16, user-directed) Interpolation sets the floor, and the floor depends on the
+    dealiasing.** Decision 123's measurement ran under `TwoThirds` alone, from seeded flows. It was
+    repeated from developed turbulence (``\mathrm{Re}_\lambda \approx 65``, ``\kappa_{\max}\eta = 2``,
+    derivative skewness ``-0.5``) under each rule at a nearly equal resolved band: `TwoThirds` on
+    ``192^3``, `HouLi` on ``160^3`` and `PhaseShift` on ``128^3``, in `Float32` on an RTX 5070 Ti.
+    For 256 tracers over five Kolmogorov times, the floor (the rms position error against tracers
+    advanced in the Fourier sum of the same grid values) was compared with the time error at the
+    run's own step.
+
+    The rms floors, in units of the box side over ``2\pi``: `CatmullRom` ``2.7\times10^{-4}``,
+    ``5.9\times10^{-4}`` and ``1.2\times10^{-3}`` under `TwoThirds`, `HouLi` and `PhaseShift`;
+    `LalescuSpline(6)` ``6.1\times10^{-5}``, ``2.2\times10^{-4}`` and ``5.0\times10^{-4}``;
+    `LalescuSpline(8)` ``2.5\times10^{-5}``, ``1.3\times10^{-4}`` and ``2.9\times10^{-4}``. Wider
+    stencils, measured under `HouLi` and `PhaseShift`: `LalescuSpline(10)` ``8.5\times10^{-5}`` and
+    ``2.0\times10^{-4}``, `LalescuSpline(12)` ``6.4\times10^{-5}`` and ``1.5\times10^{-4}``,
+    `LalescuSpline(14)` ``5.0\times10^{-5}`` and ``1.2\times10^{-4}``.
+
+    The time error was ``3.4`` to ``5\times10^{-5}`` under `IFLowStorageRK3` with `ABM(2)` and
+    ``2.3`` to ``2.7\times10^{-5}`` under `IFLowStorageRK4` with `ABM(3)`. So under `TwoThirds`
+    `LalescuSpline(6)` reaches the third-order time error and `LalescuSpline(8)` the fourth-order
+    one. Under `HouLi` and `PhaseShift` no width reaches either, and a fourth-order particle scheme
+    buys nothing.
+
+    Widening pays less at each step: from 8 to 14 the floor falls 2.5-fold under `HouLi` and
+    2.4-fold under `PhaseShift`, while the particle step with ``10^6`` tracers grows from 4.5 to
+    20 ms, against a `PhaseShift` field step of 5.6 ms at ``128^3`` and 69 ms at ``256^3``. The
+    defaults stay; `ParticleTracking` carries the warning.
+
 ## References
 
 Works are cited author–year above and given in full here, each with its DOI where the work has one. Four do not,
