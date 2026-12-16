@@ -852,7 +852,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Paired display equations would be split onto separate rows. The change guard refuses any added, removed or moved formula (clause 6).",
-            "answer": "not a defect"
+            "answer": null
         },
         {
             "options": [
