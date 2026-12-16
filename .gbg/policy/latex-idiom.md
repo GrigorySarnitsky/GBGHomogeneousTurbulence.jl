@@ -1,4 +1,4 @@
-<!-- gbg:managed begin v2.8.0 — rewritten by `gbg sync`; do not edit -->
+<!-- gbg:managed begin v2.8.1 — rewritten by `gbg sync`; do not edit -->
 # LaTeX idiom — `RULE.TEX.*`
 
 What renders, and how mathematics is written so that it renders the same way everywhere. 19 rules, written from the rule values themselves,
@@ -77,9 +77,9 @@ Covered by a program.
 This package may set `mathbf_allowed`; unset, it is `String[]`.
 
 ### RULE.TEX.NO_HSCROLL
-No horizontal scroll: hand-wrap long signatures and display formulas with aligned/gathered.
+No horizontal scroll on the desktop page: a signature or a display formula wider than the article column is hand-wrapped, the formula with aligned/gathered.
 
-Neither a rendered code block nor display math auto-wraps; inline math reflows and is exempt. Never pack several equations on one line behind `\quad`.
+Neither a rendered code block nor display math auto-wraps; inline math reflows and is exempt. The target is the article column at its full width, which the site's theme gives every window 1200 px wide or wider: 816 px on a page, holding 93 monospace characters, and 788 px inside a docstring, holding 90 [measured in headless Chromium, 2026-12-16]; a narrower window and a phone are out of scope. Several equations on one line, joined by `\quad` or `\qquad` or set in the columns of `aligned`, are a defect only when that line scrolls at this width [ruled 2026-12-16, on GBGHomogeneousTurbulence's request: a reader had chosen its own narrow viewport].
 
 Covered by a reader given rendered.
 
