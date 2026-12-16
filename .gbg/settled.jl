@@ -55,4 +55,15 @@
             locations = [
                 Location(file = "src/Observables.jl", node = "integral_length", text = "For reference, two related scales follow from the same spectrum.", line = 545),
             ]),
+    Settled(question = "2026-12-14-documentation-review-02-140-code",
+            text = "not a defect",
+            date = "2026-12-16",
+            locations = [
+                Location(file = "src/Forcing.jl", node = "StochasticOU", text = "\\\\qquad \\\\alpha = e^{-\\\\Delta t / T_{\\\\mathrm{L}}},", line = 1159),
+                Location(file = "docs/src/observables_cache.md", node = "The observables cache / 2. The system / 2.1 The equations", text = "&\\qquad \\nabla\\cdot\\boldsymbol{u} &= 0, \\\\[4pt]", line = 258),
+                Location(file = "docs/src/index.md", node = "GBGHomogeneousTurbulence.jl / What it solves", text = "  + \\nu\\nabla^{2}\\boldsymbol{u} + \\boldsymbol{f}, &", line = 86),
+                Location(file = "src/ParticlePropagator.jl", node = "Heun", text = "\\\\boldsymbol{v}_1 &= \\\\boldsymbol{u}(t_n, \\\\boldsymbol{X}), &", line = 135),
+                Location(file = "src/ParticlePropagator.jl", node = "ABM", text = "\\\\boldsymbol{X}^{*} &= \\\\boldsymbol{X} + \\\\sum_{j=0}^{k-1} b_j \\\\boldsymbol{f}_{n-j}, &", line = 77),
+                Location(file = "docs/src/observables_cache.md", node = "The observables cache / 2. The system / 2.1 The equations", text = "  + \\nu\\nabla^{2}\\boldsymbol{u} + \\boldsymbol{f}, &", line = 257),
+            ]),
 ]

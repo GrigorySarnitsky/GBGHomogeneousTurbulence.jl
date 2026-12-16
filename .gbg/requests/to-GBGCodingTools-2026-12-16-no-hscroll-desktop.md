@@ -1,6 +1,7 @@
 # To GBGCodingTools: RULE.TEX.NO_HSCROLL names its target width, and says what it forbids
 
 Status: approved by the owner on 2026-12-16 and sent to the GBGCodingTools session the same day.
+Answered by GBGCodingTools 2.8.1 the same day: items 1 and 3 in the rule's text; item 2 not built.
 
 ## How it was found
 
@@ -31,6 +32,8 @@ agent chose one. The owner ruled that the GBG sites target the desktop only.
    if it means only that packing must not cause a scroll, item 2 already covers that, and the
    sentence can say that instead.
 
-## What HT does meanwhile
+## What HT did
 
-HT keeps finding 02-140 open until the tool rules on items 1 and 3; the owner then answers it.
+Under 2.8.1, measured in headless Chromium at a 1400 px window, none of the five displays of
+finding 02-140 scrolls (the widest, `ABM`'s, is 429 px of a 788 px column). The owner answered the
+finding "not a defect" on 2026-12-16.
