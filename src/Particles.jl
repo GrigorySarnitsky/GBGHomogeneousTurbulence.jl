@@ -83,7 +83,7 @@ readouts such as acceleration statistics. Each takes its stencil width in grid p
 
 A run carries tracers when [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) is given a count;
 [`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) then advances them with the
-fields and records the Lagrangian velocity each iteration, one time step of the run, so both reads
+fields and records the Lagrangian velocity each iteration, so both reads
 below are current between iterations:
 
 ```julia
@@ -128,8 +128,8 @@ of [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) writes them i
   the one storage, always wrapped — the dynamical state. `GBGPeriodicFields`' `point_positions`
   serves its `(M, 3)` matrix view, with ``M`` the tracer count.
 - `interpolation_scheme` — the scheme used to evaluate a field at the tracer positions.
-- `unwrapped_positions` — the opt-in unwrapped positions (`unwrapped = true`) as a `PointSet`, advanced
-  at every particle step by the same displacement as `positions`, never reduced to the box; `nothing`
+- `unwrapped_positions` — the opt-in unwrapped positions (`unwrapped = true`) as a `PointSet`, moved
+  by the same displacements as `positions` but never reduced to the box; `nothing`
   when untracked. Read it through `unwrapped_positions`.
 """
 struct Tracers{PSX, S, UP}
