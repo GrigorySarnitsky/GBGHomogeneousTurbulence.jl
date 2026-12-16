@@ -63,10 +63,11 @@ abstract type AbstractParticleIntegrator end
 """
     ABM(k)
 
-The ``k``-step Adams–Bashforth–Moulton predictor–corrector advances the tracer positions to order
+The ``k``-step Adams–Bashforth–Moulton predictor–corrector (``k`` the argument, the number of samples the
+predictor integrates over) advances the tracer positions to order
 ``k + 1``: an [`AB`](@ref) step over ``k`` samples predicts the positions, the velocity is
 interpolated there, and the ``k``-step Adams–Moulton formula corrects the step with it. The
-argument `k` counts the samples the predictor integrates over, from `1` to `7`, and `ABM(1)` is
+argument `k` runs from `1` to `7`, and `ABM(1)` is
 [`Heun`](@ref). Beyond `7` the quadrature that computes the weights is no longer exact.
 
 With ``\\boldsymbol{X}`` the tracer positions, ``\\boldsymbol{u}`` the velocity field,
@@ -152,10 +153,11 @@ const Heun = ABM{1}
 """
     AB(k)
 
-The variable-step Adams–Bashforth scheme of order ``k`` integrates the trajectories, buying accuracy
+The variable-step Adams–Bashforth scheme of order ``k`` (``k`` the argument, the number of samples a step
+integrates over) integrates the trajectories, buying accuracy
 in time at no extra field evaluation and no extra interpolation per step; the pseudospectral code
-TurTLE uses it for its tracers, at ``k = 4`` (Lalescu et al. 2022). The argument `k` is the
-number of samples used, from `1` to `8`, the order beyond which the quadrature that computes the
+TurTLE uses it for its tracers, at ``k = 4`` (Lalescu et al. 2022). The argument `k`
+runs from `1` to `8`, the order beyond which the quadrature that computes the
 weights is no longer exact. `AB(1)` is forward Euler, too inaccurate for a run.
 
 Where [`ABM`](@ref) interpolates a second time, at predicted positions, Adams–Bashforth

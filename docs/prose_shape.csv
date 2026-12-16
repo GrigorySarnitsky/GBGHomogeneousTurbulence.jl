@@ -233,8 +233,8 @@ unit,words,longest_paragraph,admonitions
 "Observables.md § The fused energy–dissipation pairs",33,33,0
 "Observables.md § Timestep control",19,19,0
 "Observables.md § Vorticity recovery",29,29,0
-"ParticlePropagator.jl :: AB(k)",540,82,1
-"ParticlePropagator.jl :: ABM(k)",300,86,0
+"ParticlePropagator.jl :: AB(k)",544,82,1
+"ParticlePropagator.jl :: ABM(k)",304,82,0
 "ParticlePropagator.jl :: AbstractParticleIntegrator",104,58,0
 "ParticlePropagator.jl :: Heun()",283,99,1
 "ParticlePropagator.jl :: ParticlePropagator",86,67,0
