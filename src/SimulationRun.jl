@@ -161,7 +161,7 @@ and are not given again. A run built with `particles = nothing` carries no trace
 
 - `interpolation_scheme = LalescuSpline(6)` — the spatial scheme that evaluates a field at the
   tracer positions, a [`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl/)
-  scheme; forwarded to `Tracers`, whose docstring compares the schemes.
+  spline scheme; forwarded to `Tracers`, whose docstring compares the schemes.
 
 - `unwrapped = false` — whether to also track the winding-preserving unwrapped positions (read
   with [`unwrapped_positions`](@ref GBGHomogeneousTurbulence.Particles.unwrapped_positions) —

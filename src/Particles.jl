@@ -58,7 +58,7 @@ backend and element type. Supplying both, or neither, raises an `ArgumentError`,
 array in place of the `PointSet`: coordinates cross into the package only through the
 `GBGPeriodicFields` point types.
 
-The `interpolation_scheme` is the `GBGPeriodicFields` scheme used to evaluate the velocity — and any
+The `interpolation_scheme` is the `GBGPeriodicFields` spline scheme used to evaluate the velocity — and any
 sampled field — at the tracer positions.
 [`CatmullRom`](@extref GBGPeriodicFields GBGPeriodicFields.Interpolation.CatmullRom), the narrow
 ``C^1`` scheme, is a ready-made value passed bare; a run defaults to the ``C^2`` `LalescuSpline(6)`. [`LalescuSpline`](@extref GBGPeriodicFields GBGPeriodicFields.Interpolation.LalescuSpline)
@@ -73,7 +73,7 @@ readouts such as acceleration statistics. Each takes its stencil width in grid p
 - `domain` — the [`FixedDomain`](@ref) whose backend, element type and box the set is built on.
 - `number_of_particles` — seed this many tracers uniformly at random in the box.
 - `positions` — or copy this `PointSet` in instead; give exactly one of the two.
-- `interpolation_scheme` — the scheme used to evaluate a field at the tracer positions.
+- `interpolation_scheme` — the spline scheme used to evaluate a field at the tracer positions.
 - `unwrapped = false` — set to `true` to also track the winding-preserving unwrapped positions
   [`unwrapped_positions`](@ref) serves; the wrapped positions stay the dynamical state either way.
 - `rng` — the random stream seeding the positions (used with `number_of_particles`, ignored with
@@ -127,7 +127,7 @@ of [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) writes them i
   [`PointSet`](@extref GBGPeriodicFields GBGPeriodicFields.Points.PointSet) every operation takes:
   the one storage, always wrapped — the dynamical state. `GBGPeriodicFields`' `point_positions`
   serves its `(M, 3)` matrix view, with ``M`` the tracer count.
-- `interpolation_scheme` — the scheme used to evaluate a field at the tracer positions.
+- `interpolation_scheme` — the spline scheme used to evaluate a field at the tracer positions.
 - `unwrapped_positions` — the opt-in unwrapped positions (`unwrapped = true`) as a `PointSet`, moved
   by the same displacements as `positions` but never reduced to the box; `nothing`
   when untracked. Read it through `unwrapped_positions`.
@@ -149,6 +149,10 @@ function Tracers(domain::FixedDomain; interpolation_scheme, positions = nothing,
   count(!isnothing, (positions, number_of_particles)) == 1 ||
     throw(ArgumentError("give exactly one of `positions` (a `PointSet` of tracer positions) or " *
                         "`number_of_particles` (a count to seed at random)"))
+  interpolation_scheme isa Union{DirectDFT, NUFFT} &&
+    throw(ArgumentError("the tracers take a spline interpolation scheme (`LalescuSpline`, " *
+                        "`LagrangeSpline` or `CatmullRom`); `$(nameof(typeof(interpolation_scheme)))` " *
+                        "is not supported"))
   T = _real_type(domain)
   if isnothing(positions)
     M = Int(number_of_particles)

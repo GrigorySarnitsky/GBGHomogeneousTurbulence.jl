@@ -12,7 +12,7 @@ using GBGHomogeneousTurbulence.Cache: advance_fields_epoch!, advance_particles_e
                                     restore_velocity_at_particles!
 using GBGHomogeneousTurbulence.ParticlePropagator: _adams_weights, _steps, _order_of_accuracy
 using GBGHomogeneousTurbulence.SimulationRun: _startup_growth
-using GBGPeriodicFields: point_positions, npoints
+using GBGPeriodicFields: point_positions, npoints, DirectDFT, NUFFT
 using GBGPeriodicFields: VectorFieldPhysical, ScalarFieldPhysical, field_data, to_physical, PointSet,
                          CatmullRom, LagrangeSpline, point_values
 using Random
@@ -128,6 +128,16 @@ measured_order(errors) = log2(errors[end-1] / errors[end])
                                  fill(0.01, 10))
       X = point_positions(tracers.positions)
       @test all(isfinite, X) && all(0 .<= X .< L)
+    end
+    # The spectral-domain schemes are refused with a message naming the supported ones.
+    for scheme in (DirectDFT(), NUFFT(Array, domain.grid, Val(1)))
+      err = try
+        Tracers(domain; number_of_particles = 4, interpolation_scheme = scheme); nothing
+      catch e
+        e
+      end
+      @test err isa ArgumentError && occursin("LalescuSpline", err.msg) &&
+            occursin(string(nameof(typeof(scheme))), err.msg)
     end
   end
 
