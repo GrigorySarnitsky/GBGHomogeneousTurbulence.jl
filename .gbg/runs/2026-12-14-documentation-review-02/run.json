@@ -771,7 +771,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Same class as the owner's rulings on finding 042 and 124: renaming the Adams step count, the compression rate and the peak wavenumber symbols. The change guard refuses any added, removed or moved formula (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
