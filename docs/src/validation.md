@@ -36,7 +36,7 @@ Both codes run one forced, stationary case of homogeneous isotropic turbulence:
 | field scheme | [`IFSSPRK3`](@ref) ⇔ TurTLE's native SSPRK3 | same tableau and stage arrangement |
 | timestep | fixed ``\Delta t = 2 \times 10^{-3}`` | identical |
 | particles | ``10^4`` tracers, fourth-order Adams–Bashforth, cubic-spline interpolation | identical |
-| window | 18,400 steps = 36.8 time units ≈ 14.9 ``k/\varepsilon``, with ``k`` the turbulent kinetic energy | from the [frozen handoff state](@ref "The shared initial state, and the import witnesses") |
+| window | 18,400 steps = 36.8 time units ≈ 14.9 ``k/\varepsilon``, with ``k`` the turbulent kinetic energy and ``k/\varepsilon = 2.47`` measured at the handoff | from the [frozen handoff state](@ref "The shared initial state, and the import witnesses") |
 
 The viscosity is set by the resolution criterion ``\kappa_{\max}\eta = 1.5`` (resolved
 edge times Kolmogorov microscale): under the smooth filter that edge is 0.8 of

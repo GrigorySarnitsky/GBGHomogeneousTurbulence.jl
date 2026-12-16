@@ -375,6 +375,6 @@ unit,words,longest_paragraph,admonitions
 "validation.md § Reproducing the comparison",105,60,0
 "validation.md § Robustness across forcings: the Linear (Lundgren) pair",284,196,0
 "validation.md § Robustness across integrators: `IFLowStorageRK4` at its adap",250,159,0
-"validation.md § The physics point",229,123,0
+"validation.md § The physics point",234,129,0
 "validation.md § The shared initial state, and the import witnesses",202,102,0
 "validation.md § Validation — code-to-code comparison against TurTLE",213,132,2

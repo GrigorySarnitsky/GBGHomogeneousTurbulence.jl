@@ -825,7 +825,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "The validation window length in turnover times, a number set as a formula, would be recomputed; it first needs checking against the data. The change guard refuses any added, removed or moved formula (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         },
         {
             "options": [
