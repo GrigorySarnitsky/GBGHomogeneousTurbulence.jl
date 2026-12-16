@@ -265,9 +265,9 @@ unit,words,longest_paragraph,admonitions
 "Particles.md § Wiring tracers into a run",30,30,0
 "Propagator.jl :: AbstractIntegrator",47,46,0
 "Propagator.jl :: IFHeun()",141,60,1
-"Propagator.jl :: IFLowStorageRK3()",240,73,0
+"Propagator.jl :: IFLowStorageRK3()",246,79,0
 "Propagator.jl :: IFLowStorageRK4()",155,78,0
-"Propagator.jl :: IFSSPRK3()",316,84,1
+"Propagator.jl :: IFSSPRK3()",318,84,1
 "Propagator.jl :: IntegratorBuffers",329,128,0
 "Propagator.jl :: Propagator",140,96,0
 "Propagator.jl :: allocate_buffers(scheme, domain; scalar = false) -> Integrat",145,51,0

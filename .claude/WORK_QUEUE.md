@@ -13,7 +13,6 @@
 - [ ] 2026-12-14-documentation-review-02-140 These display formulas put two equations on one line, either behind \qquad or in a second aligned column. That is the packing the rule names: a display block does not wrap, so a pair that fits at desktop width scrolls on a narrow viewport. Writing each equation on its own row (in aligned or gathered) removes the risk. — `src/Forcing.jl` (StochasticOU) "\\qquad \\alpha = e^{-\\Delta t / T_{\\mathrm{L}}}," — waits on the owner's answer: `gbg answer 2026-12-14-documentation-review-02-140-code "<option>"`
 - [ ] 2026-12-14-documentation-review-02-149 The wavenumber symbol is never bound on the page. Its first appearance is as an argument of the forcing rate, and later uses write the magnitude kappa and the mode kappa = 0, but no sentence says that boldsymbol kappa is the wavenumber vector and kappa its magnitude. The velocity, vorticity and scalar symbols are likewise introduced only by context (u x omega 'over the cached vorticity', the flux u varphi), never bound in words. — `src/Generator.jl` (ResolvedGenerator) "`velocity_rate`, `scalar_rate` — each field's steady linear forcing rate $A(\boldsymbol{\kappa})$, as its forcing's" — waits on the owner's answer: `gbg answer 2026-12-14-documentation-review-02-149-code "<option>"`
 - [ ] 2026-12-14-documentation-review-02-161 The page uses 'iteration' and 'step' (including 'particle step') as package terms of the run's time loop without defining either or saying whether they differ. A cold reader cannot tell whether an iteration is one time step, and so cannot tell when the 'current between iterations' reads hold. — `src/Particles.jl` (Tracers) "then advances them with the fields and records the Lagrangian velocity each iteration, so both reads below are current between iterations"
-- [ ] 2026-12-14-documentation-review-02-166 In the IFLowStorageRK3 and IFSSPRK3 docstrings, the substep interval δt is bound in plain language, but the step Δt used in the displayed formulas is bound nowhere. A reader is left to guess how δt and Δt relate. Only IFHeun binds Δt ('over the step Δt'). — `src/Propagator.jl` (IFLowStorageRK3) "over a substep interval $\delta t$" — waits on the owner's answer: `gbg answer 2026-12-14-documentation-review-02-166-code "<option>"`
 
 ## API shaped by the tests (review of 2026-11-14)
 
@@ -30,6 +29,7 @@ Behind the middle two: whether assembling a run piece by piece and driving it by
 supported use at all. Only `Simulation` and the tests do it today.
 
 ## Code the owner asked for
+
 
 
 

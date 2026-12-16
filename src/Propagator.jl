@@ -234,7 +234,7 @@ parameters from the [generator](@ref GBGHomogeneousTurbulence.Generator.Resolved
 is applied per mode by [`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl/)' fused exponential convolution,
 [`exponential_convolve!`](@extref GBGPeriodicFields GBGPeriodicFields.Convolution.exponential_convolve!), never built as a field. With
 ``\\widehat{\\boldsymbol{N}}`` each field's right-hand side, the step carries a state ``\\hat q``
-and a single accumulator ``\\boldsymbol{h}`` through three stages ``i = 1,2,3``,
+and a single accumulator ``\\boldsymbol{h}`` through three stages ``i = 1,2,3`` of a step of length ``\\Delta t``,
 
 ```math
 \\begin{aligned}
@@ -538,7 +538,7 @@ With ``\\mathcal{E}(\\delta t)`` the diffusive integrating factor over a span ``
 [`velocity_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.velocity_integrating_factor) /
 [`scalar_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.scalar_integrating_factor);
 applied per mode by the fused exponential convolution, never built as a field) and
-``\\widehat{\\boldsymbol{N}}`` each field's right-hand side, one step of a field ``\\hat q`` is the
+``\\widehat{\\boldsymbol{N}}`` each field's right-hand side, one step of a field ``\\hat q`` over ``\\Delta t`` is the
 Shu–Osher convex-combination form, each term transported to its stage's time:
 
 ```math
