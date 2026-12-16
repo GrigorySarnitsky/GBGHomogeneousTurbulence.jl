@@ -9,6 +9,7 @@ here is read as the entry states it.
 - `RULE.GIT.TRACKED` — leaves the validation folder out of GitHub's language count (the owner, 2026-10-20) (`.gitattributes`)
 - `RULE.DOC.JULIA_MANUAL` — the owner's own worked example, which uses `do` blocks without the manual link (the owner, 2026-10-20) (`docs/src/examples/two_peak_scalar_mixing.md`)
 - `RULE.TEX.SPACING` — the owner's own worked example, whose plot title is a LaTeX string in Julia code that the page never renders as mathematics (the owner, 2026-10-21) (`docs/src/examples/two_peak_scalar_mixing.md`)
+- `RULE.TEX.NO_HSCROLL` — the owner's own worked example, maintained by hand: its code is the code the owner runs, kept in the owner's layout even where a line scrolls (the owner, 2026-12-16) (`docs/src/examples/two_peak_scalar_mixing.md`)
 
 Rules this package adds for itself, which are nobody else's:
 

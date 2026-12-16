@@ -2,8 +2,6 @@
 
 ## From the last review
 
-- [ ] 2026-12-14-documentation-review-01-051 Code blocks on three built pages carry lines too long for the content column, so the block scrolls sideways even at the widest layout. Measured in headless Chromium at a 1400 px window, where the article is 816 px wide: the code element's scrollWidth exceeds its clientWidth (965/812, 898/812, 898/812 and 1267/812 on the example page, and 830/812 on the Particles API page and on the observables-cache page). Lines of about 94 characters or more overflow. — `docs/src/examples/two_peak_scalar_mixing.md` (Two-peak scalar mixing / Preparing the velocity field) "function write_stationary_run(; file_name_write, grid_points_per_axis, element_type, array_family)"
-- [ ] 2026-12-14-documentation-review-02-138 These code lines are longer than the rendered code column, which holds about 91 monospace characters on a page body. They scroll horizontally on a desktop-width page. In the example page, the trailing comments, the long call arguments and the ffmpeg line can all be hand-wrapped. — `docs/src/api/Particles.md` (Particles / Wiring tracers into a run) "trail = velocity_at_particles_trail(sim.cache)   # throws if the tracers moved since it was stored"
 
 ## API shaped by the tests (review of 2026-11-14)
 

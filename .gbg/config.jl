@@ -20,6 +20,8 @@ Config(
                reason = "the owner's own worked example, which uses `do` blocks without the manual link (the owner, 2026-10-20)"),
         Switch(target = Symbol("RULE.TEX.SPACING"), files = ["docs/src/examples/two_peak_scalar_mixing.md"],
                reason = "the owner's own worked example, whose plot title is a LaTeX string in Julia code that the page never renders as mathematics (the owner, 2026-10-21)"),
+        Switch(target = Symbol("RULE.TEX.NO_HSCROLL"), files = ["docs/src/examples/two_peak_scalar_mixing.md"],
+               reason = "the owner's own worked example, maintained by hand: its code is the code the owner runs, kept in the owner's layout even where a line scrolls (the owner, 2026-12-16)"),
     ],
     generated = ["docs/src/architecture.md", "docs/src/decisions.md", "docs/src/gbg.md"],
     disciplines = [:turbulence_theory, :spectral_numerics, :software_architecture],
