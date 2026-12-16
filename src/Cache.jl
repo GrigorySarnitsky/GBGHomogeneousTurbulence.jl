@@ -13,14 +13,11 @@
 The observables cache is where the iteration leaves the observables it produces, so that the run's
 own components, and the caller between iterations, read them instead of computing them again.
 
-Each value sits in a *slot* and is *deposited*, written at the iteration's end together with its *epoch*,
-the version of the state it was computed from. The cache counts that version twice: the fields
-counter rises by one with each step, and the particles counter with each advance of the tracers. A
-slot's epoch is the value of the counter its observable depends on, and the slot is readable exactly
-while the two are equal, so a read can be refused rather than served stale.
+Each value is stored with the version of the state it came from, and a read of a value that is no
+longer current is refused; [`ObservablesCache`](@ref) gives the rules.
 
 The cache provides these operations:
-- [`ObservablesCache`](@ref) is the cache itself, holding the slots, their epochs, and the two counters.
+- `ObservablesCache` is the cache itself.
 - [`velocity_physical`](@ref), [`vorticity_physical`](@ref), [`scalar_physical`](@ref) are the checked
   reads of the cached fields (the velocity, vorticity, and scalar in physical representation).
 - [`max_speed`](@ref GBGHomogeneousTurbulence.Observables.max_speed) reads the cached largest flow
@@ -29,12 +26,7 @@ The cache provides these operations:
 - [`velocity_at_particles_trail`](@ref) is the checked read of the velocity sampled along each
   trajectory, its last few samples with their times.
 
-The field slots are filled by [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!), which
-the time-integration module `Propagator` owns rather than this one because it needs the scheme's working
-arrays to recover the fields. The solver's side of the contract is that `deposit!` fills every
-field-derived slot at the iteration's end and sets its epoch; the trail of the velocity at the
-particles receives its new sample from the particle method of `deposit!`, after the tracers advance.
-A caller reads through the accessors.
+The slots are filled by [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) in `Propagator`.
 """
 module Cache
 

@@ -36,8 +36,7 @@ This module provides the interchangeable energy-injection strategies — one imp
 and the scalar through operators that act alike on a vector and a scalar field.
 
 Every strategy is an [`AbstractForcing`](@ref). It enters the time step through four functions, each
-called at its own point of the step and each doing nothing unless the strategy defines a method for it
-(in software terms, *hooks*: functions a framework calls at fixed points, which a plug-in may supply):
+called at its own point of the step:
 
 - [`steady_linear_rate`](@ref) — a *steady* linear rate, folded into the integrating factor once, when
   the run is set up.

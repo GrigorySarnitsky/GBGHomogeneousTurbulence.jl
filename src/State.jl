@@ -20,15 +20,6 @@ This module holds the evolving state a run advances, and seeds it:
   is loaded).
 
 All of them are sized to a [`FixedDomain`](@ref).
-
-The recoveries do not disturb the state. An inverse transform consumes the coefficients it runs from,
-which is a property of the FFT backends rather than a choice, so a naive recovery would destroy the
-state it read. Recovery therefore goes through the four-argument
-[`to_physical!`](@extref GBGPeriodicFields GBGPeriodicFields.Fields.to_physical!), whose extra
-argument is a scratch field the transform consumes in the state's place; the vorticity comes from
-[`vorticity_physical!`](@ref GBGHomogeneousTurbulence.Observables.vorticity_physical!) instead. The
-recovered values are deposited into the
-[`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache).
 """
 module State
 

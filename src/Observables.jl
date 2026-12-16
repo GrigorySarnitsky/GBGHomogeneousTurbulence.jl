@@ -36,13 +36,6 @@ the spectral density sampled on the wavenumber shells, and the vorticity recover
 field. Each returns
 the field's own real element type, not a fixed `Float64`, so a `Float32` run measures in
 `Float32`.
-
-None dealiases first: the quadratic reductions are exactly alias-free when the dealiasing leaves
-the Nyquist modes empty (see `kinetic_energy` for the condition;
-[`HouLi`](@ref GBGHomogeneousTurbulence.SimulationDomain.HouLi) meets it only to machine precision),
-and the cubic skewness carries a slight aliasing residual — its docstring states, per strategy, whether
-that residual is accounted for (yes for [`TwoThirds`](@ref GBGHomogeneousTurbulence.SimulationDomain.TwoThirds) and
-[`PhaseShift`](@ref GBGHomogeneousTurbulence.SimulationDomain.PhaseShift), no for `HouLi`'s taper).
 """
 module Observables
 

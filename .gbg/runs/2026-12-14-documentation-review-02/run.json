@@ -1149,7 +1149,7 @@
             "decision": "This finding needs a change only you may make. Will you make it?",
             "direction": "",
             "context": "Cutting four module docstrings (Observables, Cache, State, Forcing) down to their maps removes formulas and moves the aliasing statement to one home, which the change guard refuses (clause 6).",
-            "answer": null
+            "answer": "I make the change"
         }
     ],
     "rulebook": "a1816e32dcc71c9b3043fdef95fcf4dc3fecfaecb6ca1600db659700abf911ab",
