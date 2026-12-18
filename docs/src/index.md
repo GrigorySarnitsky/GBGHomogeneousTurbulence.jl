@@ -55,8 +55,7 @@ sim = Simulation(grid_points_per_axis = 64)
 
 warmup!(sim)
 # Run until the flow is statistically stationary. The default forcing,
-# ConstantPower, holds the energy injection rate fixed, so the kinetic
-# energy k settles freely; read its docstring before measuring k.
+# ConstantPower, holds the energy injection rate fixed.
 
 t_end = current_time(sim) + 5.0
 # Advance by 5 units of simulation time. The function given to run! is
@@ -67,8 +66,8 @@ run!(sim) do s
 end
 
 # The state is always current. The observables cache holds what the last
-# iteration (one advance of the run) stored at its end; reading a value
-# after a later change to the state throws an error.
+# iteration stored at its end; reading a value after a later change to
+# the state throws an error.
 kinetic_energy(sim.state.velocity_spectral)  # computed from the state
 velocity_physical(sim.cache)                 # stored by the last iteration
 ```
