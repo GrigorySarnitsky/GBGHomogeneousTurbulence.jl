@@ -100,9 +100,9 @@ dealiased by the default ``2/3`` rule (other strategies are available).
 
 ## Components
 
-First comes `SimulationRun`, through which a user runs a simulation; the others follow in
-dependency order, none using one below it. The
-[API overview](api.md) follows the same order.
+The components are modules. `SimulationRun`, through which a user runs a simulation, comes
+first; the other modules follow in dependency order, none using one below it, as in the
+[API overview](api.md).
 
 - [`SimulationRun`](api/SimulationRun.md): `Simulation`, and the
   Courant–Friedrichs–Lewy (CFL) adaptive loop ([`advance!`](@ref GBGHomogeneousTurbulence.SimulationRun.advance!) / [`run!`](@ref GBGHomogeneousTurbulence.SimulationRun.run!) / [`warmup!`](@ref GBGHomogeneousTurbulence.SimulationRun.warmup!)) that drives it. Given a `Simulation` `sim`, read the state through `sim.state`, and through
