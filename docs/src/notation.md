@@ -117,7 +117,6 @@ pages use in prose, with no function of its own.
 | ``\kappa_{\max}`` | resolved-band edge ``f_{\mathrm{res}}\kappa_{\mathrm{Ny}}``, with ``f_{\mathrm{res}}`` the resolved fraction — the highest wavenumber whose dynamics is genuine Navier–Stokes, the ``\kappa_{\max}`` of the resolution criterion ``\kappa_{\max}\eta``; equals the retained edge for the sharp-cutoff strategies, ``\tfrac{4}{5}`` of Nyquist for `HouLi` | [`max_resolved_wavenumber`](@ref) |
 | ``a_i, b_i, d_i`` | the low-storage Runge–Kutta stage coefficients and node increments | [`IFLowStorageRK3`](@ref GBGHomogeneousTurbulence.Propagator.IFLowStorageRK3) |
 | ``y_{\mathrm{s}}`` | a scheme's imaginary-axis stability limit (``\sqrt{3}`` for `IFLowStorageRK3` and [`IFSSPRK3`](@ref GBGHomogeneousTurbulence.Propagator.IFSSPRK3); ``\approx 3.34`` for [`IFLowStorageRK4`](@ref GBGHomogeneousTurbulence.Propagator.IFLowStorageRK4); ``0`` for the imaginary-axis-unstable [`IFHeun`](@ref GBGHomogeneousTurbulence.Propagator.IFHeun)) | [`recommended_cfl`](@ref GBGHomogeneousTurbulence.Propagator.recommended_cfl) |
-| ``T`` | the real element type ([`Float32`](@extref Julia :jl:type:Core.Float32) / [`Float64`](@extref Julia :jl:type:Core.Float64)) | the `element_type` keyword of `Simulation` |
 
 ## Forcing
 

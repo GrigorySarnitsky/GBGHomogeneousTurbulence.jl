@@ -870,7 +870,7 @@ function VarianceController(domain::FixedDomain; target::Real, gain::Real = 1,
   (isfinite(tℓ) && tℓ > 0) ||
     throw(ArgumentError("`turnover_time` must be finite and positive, got $tℓ" *
                         (turnover_time === nothing ?
-                         " (derived from `target` = $target and the box side; pass " *
+                         " (derived from `target` = $target and the domain side; pass " *
                          "`turnover_time` explicitly)" : "")))
   return VarianceController(band, target, gain, tℓ, turnover_time === nothing,
                             Int(lowest_shell), _shell_bound(highest_shell))
