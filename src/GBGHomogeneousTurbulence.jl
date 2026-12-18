@@ -69,7 +69,8 @@ Statistics over the flow and its samples are the caller's analysis:
 reductions, [`GBGStreamingStatistics`](https://grigorysarnitsky.github.io/GBGStreamingStatistics.jl/)
 the online estimators.
 
-The `GBG` in the name is Göteborg (Gothenburg, Sweden), its birthplace.
+The `GBG` part in the name comes from the city of Göteborg (Gothenburg, Sweden), where the primary
+development took place.
 """
 module GBGHomogeneousTurbulence
 

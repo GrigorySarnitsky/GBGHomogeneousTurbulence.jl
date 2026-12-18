@@ -13,6 +13,9 @@ preallocated buffers and allocates nothing that grows with the grid or the numbe
 [Memory footprint on a GPU](gpu.md) gives what a run needs on a card, and how CUDA's unified memory
 lets a run outgrow one.
 
+The `GBG` part in the name comes from the city of Göteborg (Gothenburg, Sweden), where the primary
+development took place.
+
 ## Installation
 
 Install it by name from the GBG packages' registry,

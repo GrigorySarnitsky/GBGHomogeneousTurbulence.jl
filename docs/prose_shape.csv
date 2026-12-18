@@ -190,7 +190,7 @@ unit,words,longest_paragraph,admonitions
 "Forcing.md § Forcing strategies",96,96,0
 "Forcing.md § Persistence",19,19,0
 "Forcing.md § The stationary-state model",39,39,0
-"GBGHomogeneousTurbulence.jl :: GBGHomogeneousTurbulence",111,29,0
+"GBGHomogeneousTurbulence.jl :: GBGHomogeneousTurbulence",120,29,0
 "GBGHomogeneousTurbulence.md § GBGHomogeneousTurbulence",15,15,0
 "Generator.jl :: FlowConditions(; viscosity, schmidt, velocity_forcing, scala",249,52,2
 "Generator.jl :: Generator",136,96,0
@@ -335,7 +335,7 @@ unit,words,longest_paragraph,admonitions
 "gpu.md § Memory footprint on a GPU",115,93,1
 "gpu.md § What a run keeps in memory",406,164,0
 "index.md § Components",301,279,0
-"index.md § GBGHomogeneousTurbulence.jl",130,82,0
+"index.md § GBGHomogeneousTurbulence.jl",137,69,0
 "index.md § Installation",30,14,0
 "index.md § Quick start",21,21,0
 "index.md § What it solves",102,54,0
