@@ -96,9 +96,9 @@ the Leray-projected state a run advances), with the strain-rate tensor
 
 Two methods measure the same rate; take the one whose input is already in hand. The vorticity
 method, `dissipation(ω, viscosity)`, reduces the vorticity as the normalized inner product
-(Parseval) — use it where ``\\boldsymbol{\\omega}`` exists for its own sake, as the cached vorticity
+(Parseval's theorem) — use it where ``\\boldsymbol{\\omega}`` exists for its own sake, as the cached vorticity
 does. The velocity method, `dissipation(û, domain, viscosity)`, measures straight from the
-velocity, with no vorticity formed at all — use it to measure off the state, where a
+velocity, with no vorticity formed — use it to measure off the state, where a
 ``\\boldsymbol{\\omega}`` would be built only to be reduced away.
 
 # Arguments
@@ -482,9 +482,9 @@ return with the reduction, so a caller needs no transfer of its own.
 
 Each value is the shell's energy — half the [`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl/) radial spectrum, which sums
 ``\\lvert\\hat{\\boldsymbol{u}}\\rvert^2`` — divided by the shell width
-``\\Delta\\kappa = 2\\pi/L`` (``L`` the box side), making Parseval the quadrature over the shell
+``\\Delta\\kappa = 2\\pi/L`` (``L`` the box side), making Parseval's theorem the quadrature over the shell
 centres ``\\kappa_m``, ``k = \\sum_m E(\\kappa_m) \\Delta\\kappa`` (exact by construction). At low ``\\kappa`` the
-integer shells hold few lattice modes, so the density estimate is correspondingly lumpy there.
+integer shells hold few lattice modes, so the density estimate is lumpy there.
 """
 function energy_spectrum(û, domain::FixedDomain)
   shells, spec = radial_spectrum(û, domain.multipliers)
