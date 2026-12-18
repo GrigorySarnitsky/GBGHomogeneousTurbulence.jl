@@ -16,6 +16,8 @@ Config(
                reason = "the parked reference-law module Phenomenology — its source, tests and pages kept whole, loaded and built by nothing, in the layout of the standalone package it becomes when extracted (the owner, 2026-10-16, decision 113)"),
         Switch(target = Symbol("RULE.GIT.TRACKED"), files = [".gitattributes"],
                reason = "leaves the validation folder out of GitHub's language count (the owner, 2026-10-20)"),
+        Switch(target = Symbol("RULE.GIT.TRACKED"), files = ["docs/make_pdf.jl"],
+               reason = "builds the documentation as one PDF on demand, from the pages and setup of docs/make.jl, which nothing else calls (the owner, 2026-12-18)"),
         Switch(target = Symbol("RULE.DOC.JULIA_MANUAL"), files = ["docs/src/examples/two_peak_scalar_mixing.md"],
                reason = "the owner's own worked example, which uses `do` blocks without the manual link (the owner, 2026-10-20)"),
         Switch(target = Symbol("RULE.TEX.SPACING"), files = ["docs/src/examples/two_peak_scalar_mixing.md"],

@@ -14,6 +14,7 @@ inspiration/
 Manifest.toml
 docs/build/
 docs/site/
+docs/build-pdf/
 # Rationale doc copied into the Documenter source tree at build time (docs/make.jl); the
 # single source is docs/ARCHITECTURE.md.
 docs/src/architecture.md
