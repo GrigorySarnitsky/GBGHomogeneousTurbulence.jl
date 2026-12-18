@@ -9,7 +9,7 @@ Lagrangian particle trajectories.
 It is built on [`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl), which
 supplies every field operation — transforms, differential operators, convolution,
 interpolation, and reductions. The GPU is the primary target, so each time step works in place over
-preallocated buffers and allocates nothing that grows with the grid (occasional diagnostics allocate per call, and the threaded CPU path allocates a little per pass for its tasks).
+preallocated buffers and allocates nothing that grows with the grid or the number of tracers.
 [Memory footprint on a GPU](gpu.md) gives what a run needs on a card, and how CUDA's unified memory
 lets a run outgrow one.
 
