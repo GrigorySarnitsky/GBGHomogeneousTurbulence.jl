@@ -62,7 +62,7 @@ Six strategies are provided; each but `NoForcing` acts on a *band*, an annulus o
 Two functions predict the stationary state of a forced run, from provisional values:
 
 - [`kinetic_energy_in_box_units`](@ref), [`band_energy_fraction`](@ref) — the kinetic energy
-  ``\\tilde{k}`` in units set by the box side and the dissipation rate, and the band's share of it.
+  ``\\tilde{k}`` in units set by the domain side and the dissipation rate, and the band's share of it.
 
 Three objects serve construction and persistence:
 
@@ -204,7 +204,7 @@ run is set up for:
 The stationary state, and ``k_{\\mathrm{band}}`` with it, is the one
 [`predicted_stationary_state`](@ref GBGHomogeneousTurbulence.SimulationRun.predicted_stationary_state)
 returns. The deferred `StochasticOU` may be given its correlation time in box units, a multiple of
-``(L^{2}/\\varepsilon)^{1/3}`` (``L`` the box side), which the run converts once into the strategy's constant time ``T_{\\mathrm{L}}``; its `seed`, left out, is drawn from the random stream the `Simulation` is given as `rng`. A scalar forcing takes only a
+``(L^{2}/\\varepsilon)^{1/3}`` (``L`` the domain side), which the run converts once into the strategy's constant time ``T_{\\mathrm{L}}``; its `seed`, left out, is drawn from the random stream the `Simulation` is given as `rng`. A scalar forcing takes only a
 whole-field target from the run, the scalar's `variance`, since no scalar stationary state
 is modelled; anything else it carries. Otherwise keywords and defaults are those of the
 `domain`-taking forms documented on each strategy.
@@ -470,7 +470,7 @@ struct NoForcing <: AbstractForcing end
 
 This is the deterministic rescaling forcing of Sullivan, Mahalingam & Kerr (1994), built on the [`FixedDomain`](@ref)
 `domain`: after each step the in-band Fourier modes — the integer shells `lowest_shell` to
-`highest_shell`, in units of the box's fundamental ``2\\pi/L``, ``L`` the box side — are rescaled by a single factor that
+`highest_shell`, in units of the domain's fundamental ``2\\pi/L``, ``L`` the domain side — are rescaled by a single factor that
 holds `target`. The rescale is per-mode, so a divergence-free velocity stays divergence-free.
 
 **Prefer [`VarianceController`](@ref) for a run whose accuracy in time matters**, which is nearly
@@ -620,7 +620,7 @@ transfer of a number from the GPU to the CPU.
   The rate is not fed back from the measured state, so the run settles near that state, not
   exactly at it.
 - `lowest_shell = 1`, `highest_shell = 2` — the forced band, in integer shells of the box's
-  fundamental ``2\\pi/L``, ``L`` the box side. A finite band reaching past the dealias cutoff draws a warning: the
+  fundamental ``2\\pi/L``, ``L`` the domain side. A finite band reaching past the dealias cutoff draws a warning: the
   dealiasing keeps those modes empty, so the forcing adds nothing there. `highest_shell = Inf` lifts
   the band limit: every retained mode but the mean is forced, on any grid, and this is Lundgren's
   forcing itself — the form a physical-space code applies.
@@ -662,7 +662,7 @@ end
 
 This is constant-injection-rate forcing, built on the [`FixedDomain`](@ref) `domain`: a banded linear
 forcing ``f = A \\cdot \\texttt{field}`` on the integer shells `lowest_shell` to `highest_shell` (in units
-of the box's fundamental ``2\\pi/L``, ``L`` the box side; default 1–2),
+of the domain's fundamental ``2\\pi/L``, ``L`` the domain side; default 1–2),
 whose rate ``A`` is re-solved at every stage to hold the `injection_rate`. A
 linear rate injects at ``2 A k_{\\mathrm{band}}``, with ``k_{\\mathrm{band}}`` the band's own
 observable, so the rate that holds it is
@@ -773,7 +773,7 @@ in the band if the run depends on the controller taking hold.
   (the convention of Bassenne et al. (2016): ``\\tfrac{2}{3}`` of the eddy-turnover time ``k/\\varepsilon``).
   Left at `nothing`, it follows that formula. A [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) uses the stationary state it
   predicts; built on a domain, the controller takes
-  ``\\varepsilon_\\infty = (k_\\infty/\\tilde{k})^{3/2}/L``, with ``L`` the box side and ``\\tilde{k}`` its band's placeholder kinetic
+  ``\\varepsilon_\\infty = (k_\\infty/\\tilde{k})^{3/2}/L``, with ``L`` the domain side and ``\\tilde{k}`` its band's placeholder kinetic
   energy in box units
   ([`kinetic_energy_in_box_units`](@ref)), and refuses a band that model does not cover. A run in
   a very different regime should pass its own value. The
@@ -969,9 +969,9 @@ _placeholder_band_energy_fraction(highest_shell, k̃) =
 
 The function predicts the kinetic energy a flow driven by `forcing` holds in its stationary state, in box units,
 ``\\tilde{k} \\equiv k/(\\varepsilon L)^{2/3}``: the kinetic energy ``k`` over the energy
-``(\\varepsilon L)^{2/3}`` of an inertial-range eddy the size of the box, with ``L`` the box side and
+``(\\varepsilon L)^{2/3}`` of an inertial-range eddy the size of the domain, with ``L`` the domain side and
 ``\\varepsilon`` the dissipation rate. Its ``3/2`` power is the large-eddy length
-``k^{3/2}/\\varepsilon`` as a fraction of the box side. It is what a run predicts its state with: given
+``k^{3/2}/\\varepsilon`` as a fraction of the domain side. It is what a run predicts its state with: given
 ``k``, the dissipation is ``\\varepsilon = (k/\\tilde{k})^{3/2}/L``, and given ``\\varepsilon``, the
 energy is ``k = \\tilde{k} (\\varepsilon L)^{2/3}``. Its companion [`band_energy_fraction`](@ref) is the share of
 ``k`` held in the forced band.
@@ -1027,7 +1027,7 @@ Returns a `Float64`, and refuses what `kinetic_energy_in_box_units` refuses.
 !!! warning "Placeholder values"
     Until it is measured, the fraction is the inertial-range estimate: the energy
     ``\\tfrac{3}{2}C_{\\mathrm{K}} \\varepsilon^{2/3}\\kappa_{\\mathrm{c}}^{-2/3}`` above the band's outer edge
-    ``\\kappa_{\\mathrm{c}} = (h + \\tfrac{1}{2}) 2\\pi/L``, with ``h`` the `highest_shell`, ``L`` the box side and
+    ``\\kappa_{\\mathrm{c}} = (h + \\tfrac{1}{2}) 2\\pi/L``, with ``h`` the `highest_shell`, ``L`` the domain side and
     ``C_{\\mathrm{K}} = 1.5``, subtracted from ``k``, so that
     ``k_{\\mathrm{band}}/k = 1 - \\tfrac{3}{2}C_{\\mathrm{K}}/[\\tilde{k}(2\\pi(h + \\tfrac{1}{2}))^{2/3}]`` with
     ``\\tilde{k}`` the placeholder kinetic energy in box units. It gives about 0.50 for shells 1–2 and
@@ -1144,7 +1144,7 @@ when it drives the velocity, a rate of change of ``\\varphi`` when it drives the
 the field's own variance, which `VarianceController` holds.
 
 The forcing lives on the band's Fourier modes — the integer shells `lowest_shell` to `highest_shell` in
-units of the box's fundamental ``\\kappa_0 = 2\\pi/L``, ``L`` the box side:
+units of the domain's fundamental ``\\kappa_0 = 2\\pi/L``, ``L`` the domain side:
 
 ```math
 \\boldsymbol{f}(\\boldsymbol{x}, t) = \\sum_{\\boldsymbol{\\kappa}} \\boldsymbol{a}_{\\boldsymbol{\\kappa}}(t) e^{\\mathrm{i}\\boldsymbol{\\kappa}\\cdot\\boldsymbol{x}},

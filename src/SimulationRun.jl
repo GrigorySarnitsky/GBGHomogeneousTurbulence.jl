@@ -384,7 +384,7 @@ The domain group:
 - `domain` — a pre-built `FixedDomain`: the positional argument of the domain-taking form,
   standing in for every other keyword of this group.
 - `grid_points_per_axis` — the number of grid points ``N`` along each side; required.
-- `side_length = 2π` — the box side ``L``.
+- `side_length = 2π` — the domain side ``L``.
 - `dealiasing = TwoThirds()` — the [`DealiasingStrategy`](@ref) (``2/3`` sharp, `HouLi` smooth, or
   `PhaseShift`); it sets the retained band, the modes it keeps energetic (hence the CFL step), and
   the resolved band, those whose dynamics is genuine Navier–Stokes (hence the ``\\kappa_{\\max}`` of `κ_max_η`).
@@ -421,7 +421,7 @@ The run group, `kwargs...` in both signatures
   `kinetic_energy` or `dissipation` beside it is refused; under a derived ``\\nu``, a forcing that holds neither quantity draws the
   warning above.
 - `peak_shell = 2.0` — the wavenumber ``\\kappa_{\\mathrm{p}}`` at which the random seed's spectrum peaks,
-  in units of the box's fundamental ``2\\pi/L`` as the forcing bands are, for the velocity and the
+  in units of the domain's fundamental ``2\\pi/L`` as the forcing bands are, for the velocity and the
   scalar alike. Keep ``\\kappa_{\\mathrm{p}}`` well below the dealias cutoff: a peak near or above
   it concentrates the seed, before its energy rescale, in shells the dealiasing holds empty, and the
   constructor warns when the peak reaches the cutoff. The seed's shape is deliberately the
@@ -435,7 +435,7 @@ The run group, `kwargs...` in both signatures
   and off unless set. The adaptive step is the smallest of three bounds:
   the advective rule ``\\Delta t = C_{\\mathrm{CFL}}\\Delta x / u_{\\max}`` (``C_{\\mathrm{CFL}}`` the `cfl` coefficient, ``u_{\\max}``
   the fastest flow speed on the grid), the longest mode's diffusive-decay
-  time ``1/(D\\kappa_{\\min}^{2})`` — with ``\\kappa_{\\min} = 2\\pi/L`` the box's fundamental
+  time ``1/(D\\kappa_{\\min}^{2})`` — with ``\\kappa_{\\min} = 2\\pi/L`` the domain's fundamental
   wavenumber and ``D`` the larger of the run's diffusivities (``\\nu``,
   and ``\\varkappa = \\nu/\\mathrm{Sc}`` when a scalar rides), since the faster-diffusing field
   decays first — and this. The advective
@@ -597,7 +597,7 @@ The stationary state a forced run on `domain` is predicted to settle in: the kin
 the dissipation rate ``\\varepsilon``, the energy ``k_{\\mathrm{band}}`` held in the forced band, the
 viscosity ``\\nu`` and the two Reynolds numbers. It is what [`Simulation`](@ref) sets a run up for, so
 calling it first shows what a run will be given, and it serves the planning of studies. The
-prediction goes through the kinetic energy in box units — lengths in the box side ``L``,
+prediction goes through the kinetic energy in box units — lengths in the domain side ``L``,
 velocities in ``(\\varepsilon L)^{1/3}`` —
 ([`kinetic_energy_in_box_units`](@ref GBGHomogeneousTurbulence.Forcing.kinetic_energy_in_box_units)),
 ``k = \\tilde{k} (\\varepsilon L)^{2/3}``, and the band's share of it
@@ -606,7 +606,7 @@ the run's box Reynolds number ``\\mathrm{Re}_{\\mathrm{box}} = \\varepsilon^{1/3
 
 # Arguments
 - `domain` — the [`FixedDomain`](@ref GBGHomogeneousTurbulence.SimulationDomain.FixedDomain), which fixes
-  the box side ``L`` and the largest resolved wavenumber ``\\kappa_{\\max}``.
+  the domain side ``L`` and the largest resolved wavenumber ``\\kappa_{\\max}``.
 - `velocity_forcing` — the velocity forcing, built, or named before its domain exists as a
   [`DeferredForcing`](@ref GBGHomogeneousTurbulence.Forcing.DeferredForcing). A forcing that
   is given its own target (a [`ConstantPower`](@ref GBGHomogeneousTurbulence.Forcing.ConstantPower) injection rate, a [`VarianceController`](@ref GBGHomogeneousTurbulence.Forcing.VarianceController) or

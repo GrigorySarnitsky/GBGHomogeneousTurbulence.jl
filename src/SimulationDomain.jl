@@ -398,7 +398,7 @@ cutoff, the edge of the *retained* band
 \\kappa_{\\max}^{\\mathrm{ret}} = f_{\\mathrm{ret}} \\frac{N}{2} \\frac{2\\pi}{L},
 ```
 
-with ``N`` the grid points per side, ``L`` the box side, ``f_{\\mathrm{ret}}`` the retained-Nyquist
+with ``N`` the grid points per side, ``L`` the domain side, ``f_{\\mathrm{ret}}`` the retained-Nyquist
 fraction of the [`DealiasingStrategy`](@ref) (``2/3`` for `TwoThirds`, ``1`` for `HouLi`,
 ``\\tfrac{2\\sqrt{2}}{3}`` for `PhaseShift`). For the sharp-cutoff strategies, `TwoThirds` and `PhaseShift`, the cutoff sits strictly
 below the grid Nyquist ``\\tfrac{N}{2}\\tfrac{2\\pi}{L}`` — they zero the modes above it each
@@ -433,7 +433,7 @@ genuine Navier–Stokes — the *resolved*-band edge
 \\kappa_{\\max} = f_{\\mathrm{res}} \\frac{N}{2} \\frac{2\\pi}{L},
 ```
 
-with ``N`` the grid points per side, ``L`` the box side, ``f_{\\mathrm{res}}`` the resolved-Nyquist
+with ``N`` the grid points per side, ``L`` the domain side, ``f_{\\mathrm{res}}`` the resolved-Nyquist
 fraction of the [`DealiasingStrategy`](@ref) (``2/3`` for `TwoThirds`, ``4/5`` for `HouLi`,
 ``\\tfrac{2\\sqrt{2}}{3}`` for `PhaseShift`). This is the ``\\kappa_{\\max}`` of the resolution
 criterion ``\\kappa_{\\max}\\eta`` — with ``\\eta`` the Kolmogorov (dissipation) microscale — that a

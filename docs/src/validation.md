@@ -28,7 +28,7 @@ Both codes run one forced, stationary case of homogeneous isotropic turbulence:
 
 | quantity | value | notes |
 |:---|:---|:---|
-| grid, box side | ``128^3``, ``L = 2\pi`` | |
+| grid, domain side | ``128^3``, ``L = 2\pi`` | |
 | precision | `Float64` both codes | |
 | viscosity | ``\nu = 9.032 \times 10^{-3}`` | from the criterion below |
 | forcing | constant power ``\varepsilon_{\mathrm{target}} = 1`` into shells 1–2 | ``\varepsilon = 1`` exactly at stationarity |

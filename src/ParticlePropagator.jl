@@ -142,7 +142,7 @@ and ``t_n`` and ``t_{n+1}`` the two ends of the step, one step of [`advect!`](@r
 \\end{aligned}
 ```
 
-with positions wrapped into ``[0, L)``, ``L`` the box side. With two samples the Lagrangian
+with positions wrapped into ``[0, L)``, ``L`` the domain side. With two samples the Lagrangian
 acceleration [`time_derivative`](@ref GBGHomogeneousTurbulence.Particles.time_derivative) takes from
 them is first order in time; `ABM(2)`, the default scheme of
 [`ParticleTracking`](@ref GBGHomogeneousTurbulence.SimulationRun.ParticleTracking), keeps three.
@@ -309,7 +309,7 @@ scheme `scheme`, whose docstring gives the update.
 # Arguments
 - `scheme` — the particle integration scheme, an [`AbstractParticleIntegrator`](@ref).
 - `tracers` — the [`Tracers`](@ref GBGHomogeneousTurbulence.Particles.Tracers) whose positions advance.
-- `domain` — the [`FixedDomain`](@ref), which supplies the box side the positions are wrapped into.
+- `domain` — the [`FixedDomain`](@ref), which supplies the domain side the positions are wrapped into.
 - `cache` — the run's [`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache). The
   step reads two things from it: the velocity field at the end of the step, which the field form of
   [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) has just left there, and the

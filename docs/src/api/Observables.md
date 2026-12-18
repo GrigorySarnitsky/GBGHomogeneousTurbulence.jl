@@ -37,7 +37,7 @@ scalar_variance_and_dissipation
 
 ## Energy and dissipation below a scale
 
-These are the kinetic energy and the dissipation held in scales below each box side the grid offers —
+These are the kinetic energy and the dissipation held in scales below each subdomain side the grid offers —
 what a box of that side measures once its own mean is removed, averaged over every position.
 
 ```@docs

@@ -40,7 +40,7 @@ constitutive physics over a thin numerical core, `GBGHomogeneousTurbulence` carr
 over rich, interchangeable numerics and statistics. That inversion is the single fact that explains most
 of what follows.
 
-**The first scientific goal** is to measure the kinetic energy in box units (built from the box side ``L`` and the dissipation rate ``\varepsilon``)
+**The first scientific goal** is to measure the kinetic energy in box units (built from the domain side ``L`` and the dissipation rate ``\varepsilon``)
 ``\tilde{k} = k/(\varepsilon L)^{2/3}`` as a law ``\tilde{k}(\text{forcing}, \mathrm{Re}, \text{band})``,
 integrate it so that a run's derived viscosity is calibrated for the forcing it actually uses, and
 publish it (decisions 94 and 101). This ``\tilde{k}`` is the constant by which the run layer turns a requested
@@ -364,7 +364,7 @@ states the physical quantity first, then the reduction that computes it:
   over the shell width — the *density*, the same object a model law gives — and `integral_length`
   derived from it;
 - `kinetic_energy_and_dissipation_below_scale`, the kinetic energy ``k(l)`` and dissipation
-  ``\varepsilon(l)`` held in scales below each box side ``l`` the grid offers — what a box of side ``l``
+  ``\varepsilon(l)`` held in scales below each subdomain side ``l`` the grid offers — what a subdomain of side ``l``
   measures once its own mean velocity (or mean strain rate) is removed, averaged over its positions — as the
   weighted reductions ``\tfrac{1}{2}\sum(1 - W_l^2)\lvert\hat{\boldsymbol{u}}\rvert^2`` and
   ``\nu\sum\lvert\boldsymbol{\kappa}\rvert^2(1 - W_l^2)\lvert\hat{\boldsymbol{u}}\rvert^2`` over

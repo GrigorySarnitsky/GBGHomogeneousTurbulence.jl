@@ -810,7 +810,7 @@ end
 The function returns a conservative advective-CFL (Courant–Friedrichs–Lewy) ceiling ``C_{\\mathrm{CFL}}`` for the scheme
 `scheme` on the [`FixedDomain`](@ref) `domain`, for a timestep
 ``\\Delta t = C_{\\mathrm{CFL}} \\Delta x / \\max_{\\boldsymbol{x}}\\lvert\\boldsymbol{u}\\rvert``,
-with ``\\Delta x = L/N`` the grid spacing, ``L`` the box side and ``N`` the grid points per
+with ``\\Delta x = L/N`` the grid spacing, ``L`` the domain side and ``N`` the grid points per
 axis.
 
 The advective eigenvalues of the dealiased system are imaginary, of magnitude up to

@@ -15,7 +15,7 @@ This module measures functions of the flow state, the velocity and scalar fields
 - [`kinetic_energy_and_dissipation`](@ref), [`scalar_variance_and_dissipation`](@ref) — each pair
   from one pass over the field.
 - [`kinetic_energy_and_dissipation_below_scale`](@ref) — the kinetic energy and dissipation held in
-  scales below each box side ``l`` the grid offers.
+  scales below each subdomain side ``l`` the grid offers.
 - [`derivative_skewness`](@ref) — the velocity-derivative skewness, the classical marker of a
   developed cascade.
 - [`max_speed`](@ref) — the fastest flow speed on the grid, which sets the advective-CFL step (its
@@ -170,7 +170,7 @@ end
 """
     kinetic_energy_and_dissipation_below_scale(û, domain, viscosity)
 
-The function measures the kinetic energy and the dissipation rate held in scales below a box side ``l``, for every side
+The function measures the kinetic energy and the dissipation rate held in scales below a subdomain side ``l``, for every side
 ``l = nL/N`` (``n = 1, \\dots, N``) of an ``N^{3}`` grid on a box of side ``L``.
 
 Cut from the flow a cubic box of side ``l``, remove the box's own mean velocity, and take the kinetic
@@ -482,7 +482,7 @@ return with the reduction, so a caller needs no transfer of its own.
 
 Each value is the shell's energy — half the [`GBGPeriodicFields`](https://grigorysarnitsky.github.io/GBGPeriodicFields.jl/) radial spectrum, which sums
 ``\\lvert\\hat{\\boldsymbol{u}}\\rvert^2`` — divided by the shell width
-``\\Delta\\kappa = 2\\pi/L`` (``L`` the box side), making Parseval's theorem the quadrature over the shell
+``\\Delta\\kappa = 2\\pi/L`` (``L`` the domain side), making Parseval's theorem the quadrature over the shell
 centres ``\\kappa_m``, ``k = \\sum_m E(\\kappa_m) \\Delta\\kappa`` (exact by construction). At low ``\\kappa`` the
 integer shells hold few lattice modes, so the density estimate is lumpy there.
 """
@@ -572,8 +572,8 @@ end
     reynolds_box(side_length, dissipation, viscosity)
 
 The function computes the box Reynolds number ``\\mathrm{Re}_{\\mathrm{box}}`` from three scalars: the Reynolds number
-of an eddy the size of the box, with the inertial-range velocity ``(\\varepsilon L)^{1/3}`` of that eddy
-and the box side ``L``,
+of an eddy the size of the domain, with the inertial-range velocity ``(\\varepsilon L)^{1/3}`` of that eddy
+and the domain side ``L``,
 
 ```math
 \\mathrm{Re}_{\\mathrm{box}} = \\frac{(\\varepsilon L)^{1/3} L}{\\nu} = \\frac{\\varepsilon^{1/3} L^{4/3}}{\\nu} = \\frac{1}{\\tilde{\\nu}},
@@ -586,7 +586,7 @@ Taylor-microscale Reynolds number of the same run. A run whose viscosity is set 
 ``\\kappa_{\\max}\\eta`` (``\\kappa_{\\max}`` the resolved-band edge) has ``\\mathrm{Re}_{\\mathrm{box}} = (L/\\eta)^{4/3}``, with ``\\eta`` the Kolmogorov length.
 
 # Arguments
-- `side_length` — the box side ``L``.
+- `side_length` — the domain side ``L``.
 - `dissipation` — the dissipation rate ``\\varepsilon``, such as a run's measured time mean.
 - `viscosity` — the kinematic viscosity ``\\nu``.
 
@@ -617,7 +617,7 @@ scalars, with ``u' = \\sqrt{2k/3}`` the root-mean-square velocity of one compone
 
 It is the Reynolds number turbulence results are usually compared on. Its companion [`reynolds_box`](@ref) gives the
 box Reynolds number of the same run, and the two are tied by the kinetic energy in box units
-``\\tilde{k} = k/(\\varepsilon L)^{2/3}`` (``L`` the box side),
+``\\tilde{k} = k/(\\varepsilon L)^{2/3}`` (``L`` the domain side),
 ``\\mathrm{Re}_\\lambda = \\tilde{k}\\sqrt{(20/3)\\mathrm{Re}_{\\mathrm{box}}}``.
 
 # Arguments

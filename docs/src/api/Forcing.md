@@ -37,7 +37,7 @@ StochasticOUState
 ## The stationary-state model
 
 Two functions predict the stationary state a forcing drives: the kinetic energy in box units
-``\tilde{k}`` (scaled by the box side and the dissipation rate) and the forced band's share of it,
+``\tilde{k}`` (scaled by the domain side and the dissipation rate) and the forced band's share of it,
 both provisional placeholders until they are measured.
 
 ```@docs
