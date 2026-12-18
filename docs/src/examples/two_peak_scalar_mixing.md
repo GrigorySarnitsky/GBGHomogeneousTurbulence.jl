@@ -1,6 +1,6 @@
 # Two-peak scalar mixing
 
-This example uses `GBGHomogeneousTurbulence` to study a classic problem of scalar mixing: the relaxation of a two-peak scalar distribution in stationary isotropic turbulence. The two peaks can be set up in several ways. Here the box is split into two equal slabs, with ``\varphi = -1`` in one and ``\varphi = 1`` in the other. Up to the smoothed edges of the slabs, the initial probability density function of ``\varphi`` is then a pair of delta functions,
+This example uses `GBGHomogeneousTurbulence` to study a classic problem of scalar mixing: the relaxation of a two-peak scalar distribution in stationary isotropic turbulence. The two peaks can be set up in several ways. Here the box is split into two equal slabs, with the scalar value ``\varphi = -1`` in one and ``\varphi = 1`` in the other. Up to the smoothed edges of the slabs, the initial probability density function of ``\varphi`` is then a pair of delta functions,
 
 ```math
 f(\varphi, 0) = \frac{1}{2}\bigl[\delta(\varphi + 1) + \delta(\varphi - 1)\bigr].
