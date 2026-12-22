@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-22
 
 The velocity at the particles is kept as a public trail of time-labelled samples, from which the
 Lagrangian acceleration is one call, and the particle integration schemes are the Adams family with
@@ -39,11 +39,14 @@ a predictor–corrector member. Several names and the file format change.
 - Breaking: every group a checkpoint writes now carries schema version 3, so 0.2 refuses any file
   written by this version, with or without tracers.
 - Breaking: the forcing states of `ResolvedFields` are two fields, `velocity_forcing_state` and
-  `scalar_forcing_state`, where they were the pair `modeled`. The positional constructor takes them
-  as its third and fourth arguments. A checkpoint written by 0.2 still continues its forcing.
+  `scalar_forcing_state`, where they were the pair `modeled`. The constructor that wraps
+  existing fields takes them as keywords of those names. A checkpoint written by 0.2 still continues
+  its forcing.
 - `velocity_at_particles_trail` is stale only once the positions have moved. The old
   `velocity_at_particles` was stale also after a field step; a sample is the velocity at the time
   the positions were taken, which a later field step does not change.
+- `Tracers` refuses the field library's `DirectDFT` and `NUFFT` as its interpolation scheme and names
+  the spline schemes it takes; before, it accepted them and the run failed at its first sampling.
 - `advance!` refuses a step that is infinite, or too small to move the clock, for every run; before,
   only a step that was not positive was refused.
 - A run with tracers under the `Heun` scheme holds one array of the tracers' size fewer,
