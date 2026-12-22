@@ -1,4 +1,4 @@
-<!-- gbg:managed begin v2.8.1 — rewritten by `gbg sync`; do not edit -->
+<!-- gbg:managed begin v2.9.0 — rewritten by `gbg sync`; do not edit -->
 # LaTeX idiom — `RULE.TEX.*`
 
 What renders, and how mathematics is written so that it renders the same way everywhere. 19 rules, written from the rule values themselves,
@@ -69,9 +69,9 @@ KaTeX's blackboard font covers A–Z and k alone, so anything else — a digit, 
 Covered by a program.
 
 ### RULE.TEX.MATHBF
-Bold is admitted only for the strings a package lists, plus the identity, which every package is granted.
+Bold is `\boldsymbol`, always admitted; `\mathbf` is admitted only for the strings a package lists, plus the identity, which every package is granted.
 
-Bold means one thing in one package and another in the next; unlisted, it is a reader's guess.
+`\boldsymbol` sets a symbol bold italic, as ISO 80000-2 sets a vector or a tensor, and is the default; `\mathbf` sets it bold upright and does not embolden lowercase Greek. A `\mathbf` the package has not listed is a notation slip, caught by the list.
 
 Covered by a program.
 This package may set `mathbf_allowed`; unset, it is `String[]`.
@@ -119,9 +119,9 @@ A span that renders as its own source is a formula the reader never sees, and th
 Covered by a program.
 
 ### RULE.TEX.SPACING
-Spacing inside a formula is the renderer's: no thin space except before a differential, no medium or thick space, no negative thin space before a sized delimiter, and none of them doubled.
+Spacing inside a formula is the renderer's, but for the thin spaces typesetting sets: no thin space except before a differential, before a unit or between units, and between the digit groups of a number; no medium or thick space, no negative thin space before a sized delimiter, and none of them doubled.
 
-Hand spacing is tuned to one renderer at one font size and is wrong in every other setting.
+Hand spacing is tuned to one renderer at one font size and is wrong in every other setting. The thin spaces excepted are typesetting's own, not tuning: a differential is set off from its integrand, and the SI Brochure (BIPM, 9th edition, 2019) separates a number from its unit by a space, the unit symbols of a product by a space or a half-high dot, and the digits of a long number into groups of three by a thin space. The rule excepted the differential alone until the owner's ruling of 2026-12-20, and so asked a package to print 287.05J/kgK.
 
 Covered by a program.
 
