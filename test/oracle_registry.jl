@@ -96,7 +96,7 @@ const ORACLE_PROVENANCE = Dict{Symbol, Tuple{Symbol, String}}(
   :velocity_at_particles_trail => (:structural, "reads the cache's trail of samples"),
   :unwrapped_positions   => (:structural, "returns the tracers' unwrapped position record"),
   # a trail as a collection: which sample an offset names, written out in the test
-  :getindex              => (:independent, "particles.jl — the times and values pushed, read back by offset: the newest at 0, the one before at −1"),
+  :getindex              => (:independent, "particles.jl — the times and values pushed, read back by offset: the newest at 0, the one before at −1, and `:middle` for one to five samples"),
   :iterate               => (:independent, "particles.jl — the times pushed, oldest to newest, the dropped ones gone"),
   :length                => (:independent, "particles.jl — the count pushed, capped at the capacity"),
   :isempty               => (:independent, "particles.jl — true before the first sample"),

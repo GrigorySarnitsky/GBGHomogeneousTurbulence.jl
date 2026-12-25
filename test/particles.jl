@@ -588,8 +588,14 @@ end
     trail = ParticleTrail(new_scalar_point_values, tracers, 5)
     for (n, middle) in ((1, 1.0), (2, 2.0), (3, 2.0), (4, 3.0), (5, 3.0), (6, 4.0))   # the sixth drops the first
       push!(fill_with(Float64(n)), trail, Float64(n))
+      @test trail[:middle].time == middle
+      @test all(==(middle), point_values(trail[:middle].value))
       @test time_derivative(trail; order = 0, at = :middle).time == middle
     end
+    @test trail[:middle].value === trail[-2].value             # the trail's own storage, no copy
+    @test collect(keys(trail)) == -4:0                         # a name for an offset, not a further key
+    @test_throws ArgumentError trail[:newest]
+    @test_throws ArgumentError ParticleTrail(new_scalar_point_values, tracers, 3)[:middle]   # empty
   end
 
   @testset "what the derivative refuses" begin

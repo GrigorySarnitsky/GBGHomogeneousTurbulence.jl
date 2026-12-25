@@ -373,10 +373,10 @@ it serves derivatives, and a long history is the caller's to keep, more sparsely
 - `capacity` — the largest number of samples kept, at least 1.
 
 A sample is read by its offset in steps from the newest: `trail[0]` is the newest, `trail[-1]` the
-one before it, and each is a named pair, `trail[-1].time` and `trail[-1].value`. A positive
-index, or one further back than the samples present, is an `ArgumentError`. `length(trail)` is the
-number of samples present, and iteration runs from the oldest to the newest. A value is the
-trail's own storage, to be read and never written.
+one before, each a named pair `(time, value)`. `trail[:middle]` is the middle one, for an even
+number the newer of the two. An index with no sample is an `ArgumentError`. `length(trail)`
+counts the samples present, and iteration runs oldest to newest. A value is the trail's own
+storage, to be read and never written.
 
 A sample is added with `push!`, which hands the storage to a function to fill — here a
 [`do` block](https://docs.julialang.org/en/v1/manual/functions/#Do-Block-Syntax-for-Function-Arguments) —
@@ -531,6 +531,13 @@ function Base.getindex(trail::ParticleTrail, offset::Integer)
   return (time = trail.times[slot], value = trail.values[slot])
 end
 
+function Base.getindex(trail::ParticleTrail, name::Symbol)
+  name === :middle ||
+    throw(ArgumentError("a trail is indexed by a sample's offset, such as `0` or `-1`, or by " *
+                        "`:middle`; got $(repr(name))"))
+  return trail[-((trail.filled - 1) ÷ 2)]
+end
+
 Base.iterate(trail::ParticleTrail, offset::Int = firstindex(trail)) =
   offset > 0 ? nothing : (trail[offset], offset + 1)
 
@@ -602,9 +609,8 @@ particles cross cell faces, the interpolation scheme can lower the order.
 - `trail` — the `ParticleTrail` to differentiate; it must hold at least `order + 1` samples, or
   the call is an `ArgumentError`.
 - `order = 1` — the order ``m`` of the derivative; `0` copies the sample's value.
-- `at = 0` — the sample at whose time to differentiate, by its offset in the trail: `0` is the newest,
-  `-1` the one before it. `:middle` is the middle one of the samples present, the newer of the two
-  middle ones when their number is even.
+- `at = 0` — the sample at whose time to differentiate, by its index in the trail: `0` is the newest,
+  `-1` the one before it, and `:middle` the middle one. `trail[at]` is that sample.
 
 The weights come from the samples' times by the recursion of Fornberg (1988); nothing is allocated
 at the particles' scale.
@@ -622,10 +628,7 @@ function time_derivative!(out::AbstractPointValues, trail::ParticleTrail; order:
   any(value -> value === out, trail.values) &&
     throw(ArgumentError("`out` is one of the trail's own values; a derivative is written into " *
                         "storage the caller owns"))
-  at isa Integer || at === :middle ||
-    throw(ArgumentError("`at` must be a sample's offset in the trail, such as `0` or `-1`, or " *
-                        "`:middle`; got $(repr(at))"))
-  sample = trail[at === :middle ? -((n - 1) ÷ 2) : at]
+  sample = trail[at]
   # A broadcast would spread a scalar per particle over the three components of a vector `out`
   # without complaint, so the kind is checked here; the count is the broadcast's own check.
   (point_value_tensor_order(out) == point_value_tensor_order(sample.value) &&
@@ -664,7 +667,7 @@ accurately.
 - `trail` — the `ParticleTrail` to differentiate; it must hold at least `order + 1` samples, or
   the call is an `ArgumentError`.
 - `order = 1` — the order of the derivative; `0` returns a copy of the sample's value.
-- `at = 0` — the offset of the sample at whose time to differentiate, or `:middle`.
+- `at = 0` — the index in the trail of the sample at whose time to differentiate.
 """
 function time_derivative(trail::ParticleTrail; order::Integer = 1, at::Union{Integer, Symbol} = 0)
   isempty(trail) &&

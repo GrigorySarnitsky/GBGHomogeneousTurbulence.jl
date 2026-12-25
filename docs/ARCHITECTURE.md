@@ -3721,9 +3721,10 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     substitute, since it amplifies the interpolation error.
 
     The keyword is `at`, the offset that indexes the trail, or `:middle`, the middle sample of those
-    present. The midpoint in time was left out: between two samples no other quantity is known to
-    pair with the derivative. Both functions return `(time, value)`, as `trail[0]` does, whatever
-    `at` is, since with `:middle` the time changes while the trail fills.
+    present, which `trail[:middle]` reads and defines. The midpoint in time was left out: between
+    two samples no other quantity is known to pair with the derivative. Both functions return
+    `(time, value)`, as `trail[0]` does, whatever `at` is, since with `:middle` the time changes
+    while the trail fills.
 
 ## References
 
