@@ -7,6 +7,9 @@
   backend with the fields. Checkpoints read with `read_simulation` were not affected.
 - Fixed: a `StochasticOU` built on one domain and run on a coarser one was not checked against the
   run's dealiasing cutoff, and could fill modes the dealiasing holds empty. It is now refused.
+- Fixed: in Float32 the `TwoThirds` and `PhaseShift` masks could drop the modes lying exactly on the
+  dealiasing cutoff. They are kept, as in Float64; a Float32 run they were missing from does not
+  repeat its earlier results bitwise.
 - A forcing state on another storage backend than the domain is now refused for that reason.
 
 ## 0.3.0 — 2026-12-22
