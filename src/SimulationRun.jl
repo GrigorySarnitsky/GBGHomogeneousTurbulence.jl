@@ -74,9 +74,13 @@ export Simulation, advance!, run!, warmup!, StationarityCriterion,
        predicted_stationary_state
 
 
+# `carry` is what rounding added to `time` beyond the sum of the steps taken, subtracted from the next
+# step (compensated summation): the reading stays within an ulp or so of the exact sum
+# however long the run, where a plain sum drifts with every step (decision 126).
 mutable struct Clock
   time::Float64
   step::Int
+  carry::Float64
 end
 
 
@@ -948,7 +952,7 @@ directly, `κ_max_η` derives it from the grid. Pass one, not both."))
                     field_integration_scheme, state, cache,
                     tracers, pscheme, particles !== nothing && particles.shortened_first_steps,
                     particle_traversal,
-                    Float64(cfl), Float64(max_dt), Clock(0.0, 0))
+                    Float64(cfl), Float64(max_dt), Clock(0.0, 0, 0.0))
 end
 
 
@@ -1212,7 +1216,9 @@ function advance!(sim::Simulation; dt = nothing)
   # Computed once: the clock takes this number, and the new velocity sample is labelled with it, so
   # the trail's newest time IS the clock's reading, bit for bit. A step too small to move the clock
   # is refused here for the same reason as above: the new sample could not be told from the last.
-  t_new = sim.clock.time + Δt
+  increment = Float64(Δt) - sim.clock.carry
+  t_new = sim.clock.time + increment
+  carry = (t_new - sim.clock.time) - increment
   t_new > sim.clock.time ||
     throw(ArgumentError("the timestep $Δt is too small to advance the clock, which reads " *
                         "$(sim.clock.time)"))
@@ -1254,6 +1260,7 @@ function advance!(sim::Simulation; dt = nothing)
     error("non-finite scalar at step $(sim.clock.step + 1): the run appears to have blown up")
 
   sim.clock.time = t_new
+  sim.clock.carry = carry
   sim.clock.step += 1
   return sim
 end
@@ -1335,9 +1342,9 @@ record a spectrum, rebuild the tracer traversal order under `traversal_mode = :m
 The argument `period` is the interval in simulation time, positive. The returned function
 `fires(sim)` is `true` at the first instant at or past each multiple
 ``0, \\Delta T, 2\\Delta T, \\ldots`` of the period ``\\Delta T`` — at the seeded state first, since
-it lies on ``0`` — so the firing instants land within one step past the multiples, never before
-them. A step that jumps over two multiples fires once, not twice, and the next firing is at the next
-multiple ahead.
+it lies on ``0`` — so each firing lands within one step past its multiple, to the clock's
+rounding. A step that jumps over two multiples fires once, not twice, and the next firing is at
+the next multiple ahead.
 
 The predicate carries its own record of the next multiple to fire on, so it serves one run: make
 a fresh one per run. For a cadence in steps use [`every_steps`](@ref). The example passes the
@@ -1358,9 +1365,9 @@ function every_time(period::Real)
 end
 
 # Stateful on purpose: the clock knows only the current time, so "did the run cross a multiple
-# since I last fired?" needs a record the predicate keeps itself. `next` is the smallest multiple
-# not yet fired on; after firing it jumps PAST the current time, so a step over several multiples
-# fires once.
+# since I last fired?" needs a record the predicate keeps itself. `next` counts periods: the smallest
+# multiple not yet fired on. After firing it is one past the multiple the clock has reached, so a step
+# over several multiples fires once. A Float64 holding a whole number, so no short period overflows it.
 mutable struct EveryTime
   period::Float64
   next::Float64
@@ -1368,8 +1375,11 @@ end
 
 function (fires::EveryTime)(sim::Simulation)
   t = current_time(sim)
-  t >= fires.next || return false
-  fires.next = (floor(t / fires.period) + 1) * fires.period
+  # A clock standing on a multiple may read a few ulps under it: its own rounding, that of `dt` and
+  # that of the quotient. The allowance is in ulps of the reading, since `advance!` keeps it to those.
+  multiple = floor((t + 4eps(t)) / fires.period)
+  multiple >= fires.next || return false
+  fires.next = multiple + 1
   return true
 end
 

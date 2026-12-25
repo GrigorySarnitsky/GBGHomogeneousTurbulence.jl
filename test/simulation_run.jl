@@ -396,7 +396,7 @@ end
   @test_throws ArgumentError every_steps(-2)
 end
 
-@testset "every_time fires once per crossed multiple, within a step past it, never before" begin
+@testset "every_time fires once per crossed multiple, within a step past it, never before beyond rounding" begin
   period = 0.05
   fires = every_time(period)
   seen = Float64[]
@@ -421,7 +421,7 @@ end
     current_step(s) < 2
   end
   @test count[] == 3
-  @test jumper.next == 0.25                        # the smallest multiple past 0.24
+  @test jumper.next == 5                           # the smallest multiple past 0.24 is 5 × 0.05
   @test_throws ArgumentError every_time(0.0)
   @test_throws ArgumentError every_time(-1.0)
 end

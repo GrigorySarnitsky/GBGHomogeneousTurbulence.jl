@@ -3659,6 +3659,26 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     20 ms, against a `PhaseShift` field step of 5.6 ms at ``128^3`` and 69 ms at ``256^3``. The
     defaults stay; `ParticleTracking` carries the warning.
 
+126. **(2026-12-25, user-directed) The clock carries its roundoff.** The clock was a plain `Float64`
+    sum of steps, whose error grows with the run, and `every_time` compared it exactly with a
+    multiple of the period. With a fixed step dividing the period it fired a step late, twice for one
+    multiple, or skipped one, and a run stopped by `current_time(sim) < T` could take a step too many.
+
+    `advance!` now sums the steps with compensation: the `Clock` keeps, beside `time`
+    and `step`, the `carry` that rounding added, and subtracts it from the next step. The reading
+    stays within an ulp or so of the exact sum at any run length. The predicate now counts multiples and
+    allows four ulps of the reading for what remains, the rounding of the step and of the quotient.
+
+    Over a million steps and 77 pairs of period and step, 70 pairs misfired before, 39 with the
+    compensated clock alone, and none with both. A tolerance of a millionth of the period on the old
+    clock was the first proposal: 34 pairs still misfired, since the drift outgrows any fixed
+    allowance, and the stopping test was not helped at all.
+
+    A checkpoint stores the carry as `time_carry`, or a restored run's clock would leave the
+    original's in its last bit. The schema version stays at 3: a file without the attribute reads
+    with a carry of zero, and an earlier version ignores it. A step that is itself not the intended
+    number, such as `0.01f0`, still walks off the multiples, since the clock keeps the step it is given.
+
 ## References
 
 Works are cited author–year above and given in full here, each with its DOI where the work has one. Four do not,

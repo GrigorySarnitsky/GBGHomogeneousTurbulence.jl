@@ -436,6 +436,7 @@ function write_simulation(parent::HDF5.H5DataStore, name::AbstractString, sim::S
   a["type"] = "GBGHomogeneousTurbulence.Simulation"
   a["version"] = SCHEMA_VERSION
   a["time"] = sim.clock.time
+  a["time_carry"] = sim.clock.carry
   a["step"] = sim.clock.step
   conditions = sim.generator.conditions
   a["viscosity"] = conditions.viscosity
@@ -535,6 +536,7 @@ function read_simulation(parent::HDF5.H5DataStore, name::AbstractString; array_f
     current.draws = stored.draws
   end
   sim.clock.time = a["time"]
+  sim.clock.carry = haskey(a, "time_carry") ? a["time_carry"] : 0.0   # absent before decision 126
   sim.clock.step = Int(a["step"])
   # The constructor started a new trail at time zero. The stored one takes its place: the earlier
   # samples go back in time order, and the ordinary particle deposit then measures the newest again

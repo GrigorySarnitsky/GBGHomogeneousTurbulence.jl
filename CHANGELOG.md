@@ -12,6 +12,10 @@
   repeat its earlier results bitwise.
 - Fixed: `StationarityCriterion` and `warmup!` could detect stationarity tens of turnovers late, or
   not at all, when one timestep takes more than about a tenth of a turnover, as in very viscous flow.
+- Fixed: with a fixed timestep that divides the period, `every_time` could fire a step late, twice for
+  one multiple, or not at all, and a run stopped by `current_time(sim) < T` could take a step too
+  many. The clock now carries the roundoff of each step into the next, and a checkpoint stores it;
+  earlier files still read. Tracer positions can differ at roundoff from those of 0.3.0.
 - A forcing state on another storage backend than the domain is now refused for that reason.
 
 ## 0.3.0 — 2026-12-22

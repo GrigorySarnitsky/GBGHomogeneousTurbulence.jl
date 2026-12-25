@@ -248,7 +248,7 @@ repl(x) = sprint(show, MIME"text/plain"(), x)
     # A record's display is its constructor call: what it prints rebuilds it. This is also the
     # property every `NO_DISPLAY` exemption rests on, so the exempt records are here too.
     for record in (HouLi(), HouLi(order = 24, strength = 30.0, materialized = true), AB(3), ABM(3), Heun(),
-                   SimulationRun.Clock(1.5, 3), SimulationRun.EveryTime(0.5, 1.0))
+                   SimulationRun.Clock(1.5, 3, 0.0), SimulationRun.EveryTime(0.5, 1.0))
       rebuilt = eval(Meta.parse(repr(record)))
       @test typeof(rebuilt) === typeof(record)
       @test all(isequal(getfield(rebuilt, f), getfield(record, f)) for f in fieldnames(typeof(record)))
