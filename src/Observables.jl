@@ -526,8 +526,7 @@ over the shells, the common shell width canceling in the ratio. The cancellation
 approximate is the *shell* itself: ``E_m`` is the exact sum over a shell's lattice modes, and
 identifying it with ``E(\\kappa_m)\\Delta\\kappa`` is a midpoint quadrature whose error is largest
 at the low shells, where the mode count departs most from the continuum ``4\\pi\\kappa^2``. Those
-are also the shells this ratio weights most, so read ``L_{11}`` as resolution-limited at coarse
-grids.
+are also the shells this ratio weights most, and refining the grid leaves them unchanged.
 
 For reference, two related scales follow from the same spectrum. The transverse integral scale
 is ``L_{22} = L_{11}/2`` (the incompressible-isotropic relation). The scale defined from the full

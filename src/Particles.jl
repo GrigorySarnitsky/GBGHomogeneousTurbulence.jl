@@ -125,7 +125,7 @@ of [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) writes them i
 # Fields
 - `positions` — the tracer positions, as the
   [`PointSet`](@extref GBGPeriodicFields GBGPeriodicFields.Points.PointSet) every operation takes:
-  the one storage, always wrapped — the dynamical state. `GBGPeriodicFields`' `point_positions`
+  the dynamical state, wrapped at each step. `GBGPeriodicFields`' `point_positions`
   serves its `(M, 3)` matrix view, with ``M`` the tracer count.
 - `interpolation_scheme` — the spline scheme used to evaluate a field at the tracer positions.
 - `unwrapped_positions` — the opt-in unwrapped positions (`unwrapped = true`) as a `PointSet`, moved
@@ -133,7 +133,7 @@ of [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.deposit!) writes them i
   when untracked. Read it through `unwrapped_positions`.
 """
 struct Tracers{PSX, S, UP}
-  positions::PSX      # PointSet — the (always wrapped) dynamical state; the ONE storage
+  positions::PSX      # PointSet — the dynamical state, wrapped into the box at each step
   interpolation_scheme::S
   unwrapped_positions::UP      # PointSet (the opt-in unwrapped positions, winding kept), or nothing
 end
