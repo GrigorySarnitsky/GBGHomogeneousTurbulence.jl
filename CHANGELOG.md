@@ -17,6 +17,11 @@
   many. The clock now carries the roundoff of each step into the next, and a checkpoint stores it;
   earlier files still read. Tracer positions can differ at roundoff from those of 0.3.0.
 - A forcing state on another storage backend than the domain is now refused for that reason.
+- Faster steps: every field integration scheme makes fewer passes over the fields. The equations and
+  coefficients are unchanged, but a run differs from an earlier one at roundoff.
+- `IFHeun` holds one velocity and one scalar field less, so all four schemes now need the same
+  memory. `IntegratorBuffers` lost the fields `stage2` and `velocity_predictor_spectral`, which only
+  `IFHeun` used.
 
 ## 0.3.0 — 2026-12-22
 

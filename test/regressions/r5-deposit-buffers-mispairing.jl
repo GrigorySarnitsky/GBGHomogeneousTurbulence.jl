@@ -38,7 +38,7 @@ small_domain() = FixedDomain(grid_points_per_axis = 8, side_length = 2π, dealia
   end
 
   # The claim: the sibling mispairing — scalar state, scalar cache, scalar-free buffers, the
-  # `allocate_buffers` default — must not surface as a `MethodError` from `_recovery_scratch`.
+  # `allocate_buffers` default — must not surface as an error from inside the recovery.
   let domain = small_domain()
     state   = ResolvedFields(domain; scalar = true)
     cache   = ObservablesCache(domain; scalar = true)

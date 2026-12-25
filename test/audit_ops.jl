@@ -120,15 +120,13 @@ end
 
 const VALUE_CLASS = Dict(
   :û => :spectral_vector, :ps => :spectral_vector,
-  :hu => :spectral_vector, :nl => :spectral_vector, :stage2 => :spectral_vector,
-  :ustar_spec => :spectral_vector,
+  :hu => :spectral_vector, :nl => :spectral_vector,
   :s => :spectral_vector, :sb_s => :spectral_scalar,
   :vshift => :spectral_vector,
   :chart_u => :physical_vector, :chart_ω => :physical_vector,
   :ushift => :physical_vector, :ωshift => :physical_vector,
   :φ̂ => :spectral_scalar,
-  :sb_nl => :spectral_scalar, :sb_h => :spectral_scalar, :sb_stage2 => :spectral_scalar,
-  :φstar_spec => :spectral_scalar, :sshift => :spectral_scalar, :scopy => :spectral_scalar,
+  :sb_nl => :spectral_scalar, :sb_h => :spectral_scalar, :sshift => :spectral_scalar, :scopy => :spectral_scalar,
   :chart_φ => :physical_scalar, :pshift => :physical_scalar,
 )
 # Values live at the ENDS of the op list — because the DYNAMICS of the iteration says so: the state
@@ -166,9 +164,8 @@ end
 # The closing deposit (deposit! in src/Propagator.jl): the iteration closes by recovering its
 # observables into the cache slots — the next iteration's first-stage recoveries moved to the iteration's end —
 # and reducing the maximum speed from the just-deposited velocity (the number the next timestep
-# choice reads; the once-per-iteration host readback). The spectral working space is a stage register
-# that is dead once the step closes: `nl` for RK3, `stage2` for RK2 (`sb_nl` / `sb_stage2` for the
-# scalar's copy).
+# choice reads; the once-per-iteration host readback). The spectral working space is `nl` (`sb_nl` for
+# the scalar's copy), dead once the step closes.
 function _closing_deposit(scalar; scratch, sscratch)
   ops = [
     Op("copy û",           [:û],       [scratch]),
@@ -260,7 +257,7 @@ end
 # The substage recoveries (PF's preserving to_physical! arity / Observables.vorticity_physical!) from the
 # spectral stage state `src` — û itself for the in-place IFLowStorageRK3 stages, the spectral
 # predictor for IFHeun's stage 2 — into the cache slots taken as the stage registers, through the
-# scheme's dead spectral register `scratch` (`nl` for RK3, `stage2` for RK2). The plain recovery
+# scheme's dead spectral register `scratch`. The plain recovery
 # copies first (the in-place inverse transform consumes its spectral source); the curl fuses that
 # copy into its derivative multiply.
 _recoveries(src; scratch) = [
@@ -271,24 +268,19 @@ _recoveries(src; scratch) = [
 ]
 
 
-# The IFLowStorageRK3 stage update, faithful to step!: stage 1 SEEDS the accumulator (`multiply!`,
-# no read of the dead register), later stages accumulate; the accumulator's own rotation is skipped
-# at the last stage (`i < 3 &&` — it is dead after).
-# The stage update and its integrating-factor rotation are ONE fused exponential pass (decision 39):
-# E is evaluated per mode from the O(N) wavenumber arrays (plus, when a linear forcing is present, the
-# rate field — priced on the forcing axis, not in these unforced base lists), so no factor is built,
-# stored, or read.
-function _velocity_update(rhs; first = false, last = false)
-  ops = [first ? Op("seed hu", [rhs], [:hu]) : Op("accumulate hu", [rhs, :hu], [:hu])]
-  push!(ops, Op("û ← E(û+B·hu)", [:û, :hu], [:û]))
-  last || push!(ops, Op("rotate hu", [:hu], [:hu]))
-  return ops
+# The low-storage stage update, faithful to step!: the accumulator is written over the right-hand side
+# `rhs`, h ← N̂ + a E h_old, in one pass that also carries the old one's transport, and the state then
+# takes its fused update from it. At the first stage a₁ = 0 and the right-hand side is the accumulator,
+# so nothing is moved. The two registers trade roles every stage, which the callers follow.
+# E is evaluated per mode from the O(N) wavenumber arrays (plus, when a linear forcing is present, a
+# radial symbol), so no factor is built, stored, or read (decision 39).
+function _velocity_update(rhs, old; first = false)
+  ops = first ? Op[] : [Op("accumulate hu", [rhs, old], [rhs])]
+  return push!(ops, Op("û ← E(û+B·hu)", [:û, rhs], [:û]))
 end
-function _scalar_update(; first = false, last = false)
-  ops = [first ? Op("seed hφ", [:sb_nl], [:sb_h]) : Op("accumulate hφ", [:sb_nl, :sb_h], [:sb_h])]
-  push!(ops, Op("φ̂ ← E(φ̂+B·hφ)", [:φ̂, :sb_h], [:φ̂]))
-  last || push!(ops, Op("rotate hφ", [:sb_h], [:sb_h]))
-  return ops
+function _scalar_update(rhs, old; first = false)
+  ops = first ? Op[] : [Op("accumulate hφ", [rhs, old], [rhs])]
+  return push!(ops, Op("φ̂ ← E(φ̂+B·hφ)", [:φ̂, rhs], [:φ̂]))
 end
 
 # The OU forcing has NO field-scale prepare phase (decision 90): its process lives on the band's M
@@ -304,46 +296,24 @@ end
 # into them, and the closing deposit closes the iteration (`closing = true`; off for a bare-`step!`
 # analysis). `phase_shift` switches the assemblies to the displaced-evaluation form; `ou` adds the
 # forcing's prepare phase and per-stage source.
-function rk3_ops(scalar::Bool; ou::Bool = false, phase_shift::Bool = false, closing::Bool = true)
-  ops = Op[]
-  append!(ops, _velocity_assembly(:û, :chart_u, :chart_ω, :nl; source = ou, phase_shift))
-  scalar && append!(ops, _scalar_assembly(:û, :φ̂, :chart_u, :sb_nl; phase_shift))
-  append!(ops, _velocity_update(:nl; first = true))
-  scalar && append!(ops, _scalar_update(; first = true))
-  for i in 2:3
-    append!(ops, _recoveries(:û; scratch = :nl))
-    append!(ops, _velocity_assembly(:û, :chart_u, :chart_ω, :nl; source = ou, phase_shift))
-    scalar && append!(ops, _scalar_assembly(:û, :φ̂, :chart_u, :sb_nl; recover = true, sscratch = :sb_nl, phase_shift))
-    append!(ops, _velocity_update(:nl; last = i == 3))
-    scalar && append!(ops, _scalar_update(; last = i == 3))
-  end
-  push!(ops, Op("finalize", [:û], [:û]))
-  # The advanced state's re-projection (decision 61): one in-place pointwise pass pinning the
-  # state's divergence at roundoff — the stage tendencies are projected, the state was not, and its
-  # residue compounds in Float32 (measured ×120 per 1500 steps before the pin).
-  push!(ops, Op("state re-projection", [:û], [:û]))
-  push!(ops, Op("reality projection", [:û], [:û]))
-  scalar && push!(ops, Op("scalar reality projection", [:φ̂], [:φ̂]))
-  closing && append!(ops, _closing_deposit(scalar; scratch = :nl, sscratch = :sb_nl))
-  return ops
-end
-
+rk3_ops(scalar::Bool; kw...) = _low_storage_ops(3, scalar; kw...)
 
 # IFLowStorageRK4 (decision 85): the SAME 2N iteration as IFLowStorageRK3 — the shared
 # `_low_storage_2n_step!` loop in `step!` — carried to five stages with Carpenter–Kennedy's
 # coefficients. Two more stage bodies, nothing else.
-function rk4_ops(scalar::Bool; ou::Bool = false, phase_shift::Bool = false, closing::Bool = true)
+rk4_ops(scalar::Bool; kw...) = _low_storage_ops(5, scalar; kw...)
+
+function _low_storage_ops(stages, scalar::Bool; ou::Bool = false, phase_shift::Bool = false, closing::Bool = true)
   ops = Op[]
-  append!(ops, _velocity_assembly(:û, :chart_u, :chart_ω, :nl; source = ou, phase_shift))
-  scalar && append!(ops, _scalar_assembly(:û, :φ̂, :chart_u, :sb_nl; phase_shift))
-  append!(ops, _velocity_update(:nl; first = true))
-  scalar && append!(ops, _scalar_update(; first = true))
-  for i in 2:5
-    append!(ops, _recoveries(:û; scratch = :nl))
-    append!(ops, _velocity_assembly(:û, :chart_u, :chart_ω, :nl; source = ou, phase_shift))
-    scalar && append!(ops, _scalar_assembly(:û, :φ̂, :chart_u, :sb_nl; recover = true, sscratch = :sb_nl, phase_shift))
-    append!(ops, _velocity_update(:nl; last = i == 5))
-    scalar && append!(ops, _scalar_update(; last = i == 5))
+  nl, hu, sb_nl, sb_h = :nl, :hu, :sb_nl, :sb_h
+  for i in 1:stages
+    first = i == 1
+    first || append!(ops, _recoveries(:û; scratch = nl))
+    append!(ops, _velocity_assembly(:û, :chart_u, :chart_ω, nl; source = ou, phase_shift))
+    scalar && append!(ops, _scalar_assembly(:û, :φ̂, :chart_u, sb_nl; recover = !first, sscratch = sb_nl, phase_shift))
+    append!(ops, _velocity_update(nl, hu; first))
+    scalar && append!(ops, _scalar_update(sb_nl, sb_h; first))
+    nl, hu, sb_nl, sb_h = hu, nl, sb_h, sb_nl
   end
   push!(ops, Op("finalize", [:û], [:û]))
   # The advanced state's re-projection (decision 61): one in-place pointwise pass pinning the
@@ -360,9 +330,9 @@ end
 # IFSSPRK3 (Shu–Osher, TurTLE's arrangement) as one iteration: the state û holds t_n until the
 # final combination, the stage register `s` carries q⁽¹⁾ then q⁽²⁾, and `nl` doubles as the
 # right-hand-side register and (spent) recovery scratch — the same two registers as IFLowStorageRK3,
-# with the accumulator's role played by the state itself. Stage 2's two terms carry DIFFERENT
-# integrating factors, so its combination is three pointwise passes where RK3's is one fused pass;
-# against that, no accumulator is ever rotated. Net pointwise passes per field: 7 vs RK3's 8.
+# with the accumulator's role played by the state itself. The combinations of stages 2 and 3 hold terms
+# under DIFFERENT integrating factors, so each is two passes, as RK3's stages 2 and 3 are: 5 per
+# field and step for both schemes.
 function ssprk3_ops(scalar::Bool; phase_shift::Bool = false, closing::Bool = true)
   ops = Op[]
   # stage 1 — RHS at the deposited state; q⁽¹⁾ into `s`, û untouched
@@ -374,23 +344,19 @@ function ssprk3_ops(scalar::Bool; phase_shift::Bool = false, closing::Bool = tru
     append!(ops, _recoveries(:s; scratch = :nl))
     append!(ops, _velocity_assembly(:s, :chart_u, :chart_ω, :nl; phase_shift))
     scalar && append!(ops, _scalar_assembly(:s, :sb_s, :chart_u, :sb_nl; recover = true, sscratch = :sb_nl, phase_shift))
-    if i == 2   # q⁽²⁾ = ¾ E(Δt/2) û + ¼ E(−Δt/2)(q⁽¹⁾ + Δt N̂) — two factors, three passes
+    if i == 2   # q⁽²⁾ = ¾ E(Δt/2) û + ¼ E(−Δt/2)(q⁽¹⁾ + Δt N̂)
       push!(ops, Op("s ← E⁻(s+Δt·N̂)", [:s, :nl], [:s]))
-      push!(ops, Op("nl ← ¾E·û", [:û], [:nl]))
-      push!(ops, Op("s ← ¼s+nl", [:s, :nl], [:s]))
+      push!(ops, Op("s ← ¾E·û+¼s", [:û, :s], [:s]))
       scalar && append!(ops, [
         Op("sφ ← E⁻(sφ+Δt·N̂)", [:sb_s, :sb_nl], [:sb_s]),
-        Op("sb_nl ← ¾E·φ̂", [:φ̂], [:sb_nl]),
-        Op("sφ ← ¼sφ+sb_nl", [:sb_s, :sb_nl], [:sb_s]),
+        Op("sφ ← ¾E·φ̂+¼sφ", [:φ̂, :sb_s], [:sb_s]),
       ])
-    else        # û ← ⅓ E(Δt) û + ⅔ E(Δt/2)(q⁽²⁾ + Δt N̂)
-      push!(ops, Op("s ← E(s+Δt·N̂)", [:s, :nl], [:s]))
-      push!(ops, Op("û ← ⅓E·û", [:û], [:û]))
-      push!(ops, Op("û ← û+⅔s", [:û, :s], [:û]))
+    else        # û ← E(Δt/2)[⅓ E(Δt/2) û + ⅔ Δt N̂ + ⅔ q⁽²⁾]
+      push!(ops, Op("nl ← ⅓E·û+⅔Δt·nl", [:û, :nl], [:nl]))
+      push!(ops, Op("û ← E(nl+⅔s)", [:nl, :s], [:û]))
       scalar && append!(ops, [
-        Op("sφ ← E(sφ+Δt·N̂)", [:sb_s, :sb_nl], [:sb_s]),
-        Op("φ̂ ← ⅓E·φ̂", [:φ̂], [:φ̂]),
-        Op("φ̂ ← φ̂+⅔sφ", [:φ̂, :sb_s], [:φ̂]),
+        Op("sb_nl ← ⅓E·φ̂+⅔Δt·sb_nl", [:φ̂, :sb_nl], [:sb_nl]),
+        Op("φ̂ ← E(sb_nl+⅔sφ)", [:sb_nl, :sb_s], [:φ̂]),
       ])
     end
   end
@@ -404,36 +370,27 @@ function ssprk3_ops(scalar::Bool; phase_shift::Bool = false, closing::Bool = tru
 end
 
 
-# IFHeun (Heun) as one iteration: stage 1 through the deposited observables, the predictor
-# pair, the stage-2 assembly at the predictor state (recovered into the taken chart slots), the
-# corrector combinations, then the closing deposit.
+# IFHeun (Heun) as one iteration: stage 1 through the deposited observables, the predictor into the
+# stage register `s` and the corrector's first half straight into the state, which spends `nl` for the
+# stage-2 assembly at the predictor state (recovered into the taken chart slots), the corrector's
+# second half, then the closing deposit.
 function rk2_ops(scalar::Bool; phase_shift::Bool = false, closing::Bool = true)
   ops = Op[]
-  append!(ops, _velocity_assembly(:û, :chart_u, :chart_ω, :nl; phase_shift))     # N̂_u,1 → nl plays stage1's role
+  append!(ops, _velocity_assembly(:û, :chart_u, :chart_ω, :nl; phase_shift))     # N̂_u,1
   scalar && append!(ops, _scalar_assembly(:û, :φ̂, :chart_u, :sb_nl; phase_shift))
-  # Each field's ℰ is at the one substep Δt throughout the step; the predictor combination fuses
-  # with its rotation into one exponential pass, and no factor is built (decision 39).
   append!(ops, [
-    Op("û* ← E(û+Δt·N̂₁)", [:û, :nl],     [:ustar_spec]),
-    Op("rotate N̂_u,1",     [:nl],          [:nl]),
-    Op("rotate û",          [:û],           [:û]),
+    Op("s ← E(û+Δt·N̂)",  [:û, :nl], [:s]),
+    Op("û ← E(û+½Δt·N̂)", [:û, :nl], [:û]),
   ])
   scalar && append!(ops, [
-    Op("φ̂* ← E(φ̂+Δt·N̂₁)", [:φ̂, :sb_nl], [:φstar_spec]),
-    Op("rotate N̂_φ,1",      [:sb_nl],       [:sb_nl]),
-    Op("rotate φ̂",           [:φ̂],          [:φ̂]),
+    Op("sφ ← E(φ̂+Δt·N̂)", [:φ̂, :sb_nl], [:sb_s]),
+    Op("φ̂ ← E(φ̂+½Δt·N̂)", [:φ̂, :sb_nl], [:φ̂]),
   ])
-  append!(ops, _recoveries(:ustar_spec; scratch = :stage2))
-  append!(ops, _velocity_assembly(:ustar_spec, :chart_u, :chart_ω, :stage2; phase_shift))
-  scalar && append!(ops, _scalar_assembly(:ustar_spec, :φstar_spec, :chart_u, :sb_stage2; recover = true, sscratch = :sb_stage2, phase_shift))
-  append!(ops, [
-    Op("û corrector 1",   [:û, :nl],          [:û]),
-    Op("û corrector 2",   [:û, :stage2],      [:û]),
-  ])
-  scalar && append!(ops, [
-    Op("φ̂ corrector 1",  [:φ̂, :sb_nl],      [:φ̂]),
-    Op("φ̂ corrector 2",  [:φ̂, :sb_stage2],  [:φ̂]),
-  ])
+  append!(ops, _recoveries(:s; scratch = :nl))
+  append!(ops, _velocity_assembly(:s, :chart_u, :chart_ω, :nl; phase_shift))     # N̂_u,2
+  scalar && append!(ops, _scalar_assembly(:s, :sb_s, :chart_u, :sb_nl; recover = true, sscratch = :sb_nl, phase_shift))
+  push!(ops, Op("û ← û+½Δt·N̂", [:û, :nl], [:û]))
+  scalar && push!(ops, Op("φ̂ ← φ̂+½Δt·N̂", [:φ̂, :sb_nl], [:φ̂]))
   push!(ops, Op("finalize", [:û], [:û]))
   # The advanced state's re-projection (decision 61): one in-place pointwise pass pinning the
   # state's divergence at roundoff — the stage tendencies are projected, the state was not, and its
@@ -441,7 +398,7 @@ function rk2_ops(scalar::Bool; phase_shift::Bool = false, closing::Bool = true)
   push!(ops, Op("state re-projection", [:û], [:û]))
   push!(ops, Op("reality projection", [:û], [:û]))
   scalar && push!(ops, Op("scalar reality projection", [:φ̂], [:φ̂]))
-  closing && append!(ops, _closing_deposit(scalar; scratch = :stage2, sscratch = :sb_stage2))
+  closing && append!(ops, _closing_deposit(scalar; scratch = :nl, sscratch = :sb_nl))
   return ops
 end
 
@@ -517,9 +474,11 @@ holder_admissible(h::Holder) =
 
 const UNUSED_FUSION = Holder(
   "UNFUSED STAGE PIPELINE", :PF_RAISE,
-  "Leray → dealias → accumulate → update → factor-rotate run as one kernel per operation where one " *
-  "fused per-mode kernel could read (product, state) and write (state, accumulator) once. The " *
-  "passes between those boundaries are pure intermediate traffic.")
+  "Between two transforms the projection, the scheme's one or two updates and the copy the next " *
+  "recovery consumes run as one kernel each, where one fused per-mode kernel could read every input " *
+  "once and write every result once. The updates themselves are single passes (decision 127); joining " *
+  "them needs a kernel that writes two fields, which no PF operation does. PF records it as held " *
+  "until HT sends the count with the fused exponentials wired in (PF decision 35).")
 
 # MATERIALIZED PER-MODE SYMBOLS — RETIRED 2026-08-06 (decisions 38/39), both claims closed by the
 # PF adoption: the residency claim when the de-alias mask, the phase-shift translation kernels, and
@@ -645,13 +604,13 @@ const DISPLACED_BESIDE_SPENT_CHARTS = Holder(
   "recoveries write over the stage's physical velocity, which velocity_rhs! now only reads.")
 const IFHEUN_STAGE_REGISTERS = Holder(
   "IFHEUN STAGE REGISTERS", :FIX,
-  "IFHeun's operation order needs one spectral vector fewer than it allocates, about 384 MiB at " *
-  "256³ / Float64. Under a mask dealiasing the predictor state is needed only until the stage-2 " *
-  "fields are recovered from it, and the generator's spectral product register is idle over exactly " *
-  "that span; under PhaseShift no two arrays are disjoint, and the saving needs a reassignment across " *
-  "several. With PhaseShift and a scalar one spectral scalar is spare as well, the predictor scalar " *
-  "against the displaced-scalar copy register. Which arrays merge, under the operations' in-place " *
-  "forms, is the study.")
+  "IFHeun's unforced operation order needs one spectral vector fewer than it allocates, about 384 MiB " *
+  "at 256³ / Float64: the predictor state is spent when the generator's product register (under " *
+  "PhaseShift, its displaced one) is first written, so the two could share an array. A forcing that " *
+  "measures the stage field, ConstantPower or VarianceController, reads the predictor after that " *
+  "write, so under a mask the merge would hold for the other forcings only. With PhaseShift and a " *
+  "scalar one spectral scalar is spare as well, the predictor scalar against the displaced-scalar " *
+  "copy register. (The second stage register went with decision 127.)")
 const ALL_HOLDERS = (UNUSED_FUSION, DEVICE_PLAN_BUFFERS, DISPLACED_BESIDE_SPENT_CHARTS, IFHEUN_STAGE_REGISTERS,
                      TRANSFORM_PLANNING, SEEDING_NOISE_FIELD, FULL_STRAIN_TENSORS,
                      HOST_SIDE_FORCING_SCALARS, UNFUSED_QUADRATIC_REDUCTIONS,
@@ -671,11 +630,11 @@ const OPEN_LOCAL_WINS = ("DISPLACED EVALUATION BESIDE SPENT CHARTS", "IFHEUN STA
 # passes above the fused ideal are re-reads and re-writes between the op-per-kernel boundaries,
 # including the write of a value the next op of the same segment consumes and nothing reads again:
 #   spectral_vector / spectral_scalar — UNFUSED STAGE PIPELINE: projection⊙dealias → accumulate →
-#     fused-exponential update still run as one kernel per op where one fused per-mode kernel could
-#     read (product, state) and write (state, accumulator) once. FACTOR MATERIALIZATION is RETIRED
-#     (decision 39): the fused exponential computes the factor in register, exactly what the holder
-#     asked of the backend — the pre-registered round-3 candidate (the two-output stage kernel) is
-#     what remains of this class.
+#     fused-exponential update, one kernel each. FACTOR MATERIALIZATION is RETIRED (decision 39): the
+#     fused exponential computes the factor in register. The rotations of the accumulator, IFHeun's
+#     state and IFSSPRK3's terms, which had passes of their own, went with decision 127: PF's
+#     accumulating exponential had covered them since 2026-07-19, and this register went on calling
+#     the whole gap PF's. A :PF_RAISE entry is checked against PF's current methods, not its age.
 # Claimed by the register's holder above, and named by the compute audit's fusion test and the
 # optimality audit's pass floor alike, so the gap is one entry on the list, not two.
 const FUSION_GAP_HOLDERS = Dict(
@@ -746,15 +705,11 @@ const OP_COST = Dict(
 for name in ("copy û", "copy φ̂", "shifted copy", "shifted copy φ̂", "curl û", "shifted curl",
              "cross u×ω", "Leray projection", "divergence", "flux uφ",
              "shift û", "shift φ̂", "shift-back average",
-             "seed hu", "seed hφ", "accumulate hu", "accumulate hφ",
-             "û ← E(û+B·hu)", "φ̂ ← E(φ̂+B·hφ)", "û* ← E(û+Δt·N̂₁)", "φ̂* ← E(φ̂+Δt·N̂₁)",
-             "rotate û", "rotate hu", "rotate φ̂", "rotate hφ",
-             "rotate N̂_u,1", "rotate N̂_φ,1",
-             "û corrector 1", "û corrector 2", "φ̂ corrector 1", "φ̂ corrector 2",
+             "accumulate hu", "accumulate hφ", "û ← E(û+B·hu)", "φ̂ ← E(φ̂+B·hφ)",
              "s ← E(û+Δt·N̂)", "sφ ← E(φ̂+Δt·N̂)", "s ← E⁻(s+Δt·N̂)", "sφ ← E⁻(sφ+Δt·N̂)",
-             "nl ← ¾E·û", "sb_nl ← ¾E·φ̂", "s ← ¼s+nl", "sφ ← ¼sφ+sb_nl",
-             "s ← E(s+Δt·N̂)", "sφ ← E(sφ+Δt·N̂)", "û ← ⅓E·û", "φ̂ ← ⅓E·φ̂",
-             "û ← û+⅔s", "φ̂ ← φ̂+⅔sφ")
+             "s ← ¾E·û+¼s", "sφ ← ¾E·φ̂+¼sφ", "nl ← ⅓E·û+⅔Δt·nl", "sb_nl ← ⅓E·φ̂+⅔Δt·sb_nl",
+             "û ← E(nl+⅔s)", "φ̂ ← E(sb_nl+⅔sφ)",
+             "û ← E(û+½Δt·N̂)", "φ̂ ← E(φ̂+½Δt·N̂)", "û ← û+½Δt·N̂", "φ̂ ← φ̂+½Δt·N̂")
   OP_COST[name] = _cost(:pointwise)
 end
 
@@ -858,9 +813,3 @@ _ops(scheme, dealiasing, scalar; ou = false) =
   rk2_ops(scalar; phase_shift = dealiasing === :PhaseShift)
 
 _evals(scheme)  = scheme === :RK2 ? 2 : scheme === :RK4 ? 5 : 3     # right-hand-side evaluations per step
-_applies(scheme) = scheme === :RK3 ? 5 : scheme === :RK4 ? 9 : scheme === :SSPRK3 ? 6 : 3
-                                              # fused-exponential applications per field per step
-                                              # (RK3: 3 state updates + 2 accumulator rotations;
-                                              #  SSPRK3: 3 stage updates + 3 single-operand
-                                              #  transports — no rotations;
-                                              #  RK2: predictor + first-stage + state rotations)

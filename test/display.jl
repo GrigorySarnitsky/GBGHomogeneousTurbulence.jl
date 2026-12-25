@@ -187,8 +187,6 @@ repl(x) = sprint(show, MIME"text/plain"(), x)
     @test repr(ObservablesCache(domain)) != repr(ObservablesCache(domain; scalar = true))
     @test repr(allocate_buffers(IFLowStorageRK3(), domain)) !=
           repr(allocate_buffers(IFLowStorageRK3(), domain; scalar = true))
-    # And the register set is the scheme's signature: a one-step set is not a low-storage one.
-    @test repr(allocate_buffers(IFHeun(), domain)) != repr(allocate_buffers(IFLowStorageRK3(), domain))
 
     # A generator built without a scalar is refused a scalar right-hand side under `PhaseShift`
     # (the guard fires before any assembly, so the fields' contents do not matter).

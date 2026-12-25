@@ -88,7 +88,7 @@ end
   # Keyed by type name: a forcing's keyword form returns a wrapper awaiting the domain, so the value
   # does not carry the name the page uses.
   integrators = [:IFLowStorageRK3 => (IFLowStorageRK3(), :same), :IFLowStorageRK4 => (IFLowStorageRK4(), :same),
-                 :IFSSPRK3 => (IFSSPRK3(), :same), :IFHeun => (IFHeun(), :more)]
+                 :IFSSPRK3 => (IFSSPRK3(), :same), :IFHeun => (IFHeun(), :same)]
   @test Set(first.(integrators)) == exported(AbstractIntegrator)
 
   forcings = [:NoForcing => (NoForcing(), :same),

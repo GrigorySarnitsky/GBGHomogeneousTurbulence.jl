@@ -120,12 +120,15 @@ const BASE = Dict(
   (:RK4, :HouLi,      true)  => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 3, physical_scalar = 1, real_spectral_scalar = 0),
   (:RK4, :PhaseShift, false) => (spectral_vector = 5, physical_vector = 4, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   (:RK4, :PhaseShift, true)  => (spectral_vector = 5, physical_vector = 4, spectral_scalar = 5, physical_scalar = 2, real_spectral_scalar = 0),
-  (:RK2, :TwoThirds,  false) => (spectral_vector = 5, physical_vector = 2, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK2, :TwoThirds,  true)  => (spectral_vector = 5, physical_vector = 2, spectral_scalar = 4, physical_scalar = 1, real_spectral_scalar = 0),
-  (:RK2, :HouLi,      false) => (spectral_vector = 5, physical_vector = 2, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK2, :HouLi,      true)  => (spectral_vector = 5, physical_vector = 2, spectral_scalar = 4, physical_scalar = 1, real_spectral_scalar = 0),
-  (:RK2, :PhaseShift, false) => (spectral_vector = 6, physical_vector = 4, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK2, :PhaseShift, true)  => (spectral_vector = 6, physical_vector = 4, spectral_scalar = 6, physical_scalar = 2, real_spectral_scalar = 0),
+  # IFHeun: the SAME cells as :RK3 since 2026-12-25 (decision 127), one spectral vector and one
+  # spectral scalar fewer: the corrector's first half goes straight into the state, so the second
+  # stage's right-hand side reuses the first's register.
+  (:RK2, :TwoThirds,  false) => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK2, :TwoThirds,  true)  => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 3, physical_scalar = 1, real_spectral_scalar = 0),
+  (:RK2, :HouLi,      false) => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK2, :HouLi,      true)  => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 3, physical_scalar = 1, real_spectral_scalar = 0),
+  (:RK2, :PhaseShift, false) => (spectral_vector = 5, physical_vector = 4, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK2, :PhaseShift, true)  => (spectral_vector = 5, physical_vector = 4, spectral_scalar = 5, physical_scalar = 2, real_spectral_scalar = 0),
 )
 # (History: the PhaseShift displaced-velocity register was once tried on the generator's spent
 # product scratch and REVERTED (2026-07-31) — the then-guarded `cross!` allocated per stage; the
@@ -377,7 +380,8 @@ end
 #
 # From 2026-08-06 every cell was reported AT its bound. That held only because the bound counted the
 # charts as live across the whole step, and every scratch register from its first use to its last; with
-# liveness counted by value (2026-10-19) two gaps show, and both are claimed below. Mask cells of the
+# liveness counted by value (2026-10-19) two gaps show, and both are claimed below; decision 127 took
+# one register from IFHeun, whose new order needs one fewer again. Mask cells of the
 # three-stage and five-stage schemes still sit at the bound.
 const GAP_HOLDERS = let claims = Dict{Tuple{Symbol, Symbol, Bool}, Dict{Symbol, Holder}}()
   for scheme in (:RK3, :RK4, :SSPRK3, :RK2), scalar in (false, true)
@@ -658,12 +662,12 @@ end   # claims from the one register (audit_ops.jl)
     @test !(:product_physical in fieldnames(ResolvedGenerator))
     IB = GBGHomogeneousTurbulence.Propagator.IntegratorBuffers
     SB = GBGHomogeneousTurbulence.Propagator.ScalarBuffers
-    @test all(f -> f in fieldnames(IB), (:stage1, :stage2, :velocity_predictor_spectral, :nonlinear))
+    @test Set(fieldnames(IB)) == Set((:stage1, :nonlinear, :scalar))      # two registers per field, every scheme
     # The integrating factor has NO register (decision 39), and the physical-representation
     # registers moved onto the cache slots (decision 40) — a step recovers INTO the charts it takes.
     @test !(:integrating_factor in fieldnames(IB))
     @test isempty(intersect((:velocity_star, :vorticity_physical), fieldnames(IB)))
-    @test all(f -> f in fieldnames(SB), (:stage1, :stage2, :predictor_spectral, :nonlinear))
+    @test Set(fieldnames(SB)) == Set((:stage1, :nonlinear))
     @test isempty(intersect((:copy, :field), fieldnames(SB)))
     # The OU holds no evolving state and no noise field (decision 90): its process is in the record.
     @test isempty(intersect((:state, :noise_physical, :noise_spectral), fieldnames(StochasticOU)))

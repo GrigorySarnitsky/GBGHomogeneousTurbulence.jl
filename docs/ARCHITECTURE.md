@@ -457,15 +457,12 @@ Method (§3).
   afterward would drop the substage velocities and degrade the coupling to first order.
 - **`IFLowStorageRK3`** (the Williamson 1980 2N-storage / RKW3 workhorse) is third-order and imaginary-axis stable;
   `IFHeun` (Heun) is a two-stage option, cheaper in transforms (two nonlinear evaluations against
-  three) but *dearer* in memory and imaginary-axis unstable, leaning on viscous damping. The memory
-  comparison counts the solver's scratch registers per field: `IFHeun` carries three (a predictor
-  plus two stage registers that double as its assemblies) against `IFLowStorageRK3`'s two (an
-  accumulator plus the assembly register). Williamson's own "2N" label counts differently — the
+  three) but imaginary-axis unstable, leaning on viscous damping. Memory does not tell the schemes
+  apart: each carries two scratch registers per field, a stage register (the accumulator, or the
+  stage state) and the assembled right-hand side. Williamson's own "2N" label counts differently — the
   state's array plus the accumulator, the assembly excluded as the solver's, not the scheme's (the
-  `IFLowStorageRK3` docstring keeps that ledger); the two bookkeepings agree on the point that
-  matters, one register in `IFHeun`'s disfavor. Two more schemes share `IFLowStorageRK3`'s two
-  registers: `IFLowStorageRK4` (Carpenter & Kennedy 1994) is fourth-order in five stages of the
-  same 2N-storage form, its ``1.93\times`` wider imaginary-axis stability limit buying fewer transforms per
+  `IFLowStorageRK3` docstring keeps that ledger). Of the other two schemes, `IFLowStorageRK4`
+  (Carpenter & Kennedy 1994) is fourth-order in five stages of the same 2N-storage form, its ``1.93\times`` wider imaginary-axis stability limit buying fewer transforms per
   unit time on a stability-limited run (decision 85); `IFSSPRK3` is the Shu–Osher third-order
   SSP scheme in TurTLE's stage arrangement, kept for code-to-code validation against that
   reference (decision 80). The [`recommended_cfl`](@ref) helper gives each scheme its conservative advective-CFL ceiling
@@ -925,9 +922,7 @@ one usually encodes a decision.
    that lets the state grow (a scalar today, a coarser Model's extra fields tomorrow) to more slots at no
    runtime cost. Each scheme allocates exactly its working set: `allocate_buffers` dispatches on the
    concrete scheme and builds only the registers that scheme writes — there is no over-allocating
-   `::AbstractIntegrator` fallback, so a scheme with no method is a hard error, never a silent superset
-   (an `IFLowStorageRK3` run carries neither of the two registers `IFHeun` adds — its corrector stage
-   and its velocity predictor).
+   `::AbstractIntegrator` fallback, so a scheme with no method is a hard error, never a silent superset.
 5. **GPU-first, single-node, backend-agnostic.** Shared-memory only; no distributed or multi-GPU scope
    (inherited from `GBGPeriodicFields`).
 6. **No baked-in physical model, closure, or universality assumption.** The tool investigates these; it
@@ -3678,6 +3673,29 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     original's in its last bit. The schema version stays at 3: a file without the attribute reads
     with a carry of zero, and an earlier version ignores it. A step that is itself not the intended
     number, such as `0.01f0`, still walks off the multiples, since the clock keeps the step it is given.
+
+127. **(2026-12-25, user-directed) A transported term is accumulated in the pass that transports it.**
+    Decision 39 fused each state update with its integrating factor and carried the rest over
+    operation by operation, in an order chosen when the factor was a stored array worth building
+    once. `GBGPeriodicFields`' accumulating `exponential_convolve!`,
+    ``\hat d \leftarrow \alpha\mathcal{E}\hat f + \beta\hat d``, had been there since July, and the audit
+    register went on calling the whole remaining gap the field library's.
+
+    The low-storage loop now writes the accumulator over the right-hand side,
+    ``\boldsymbol{h} \leftarrow \widehat{\boldsymbol{N}} + a_i\mathcal{E}\boldsymbol{h}``, so the two registers trade
+    roles every stage. `IFSSPRK3` accumulates its transported ``t_n`` terms, and `IFHeun` puts the
+    corrector's first half straight into the state. The update passes per field and step fall from 8
+    to 5 (`IFLowStorageRK3`), 14 to 9 (`IFLowStorageRK4`), 7 to 5 (`IFSSPRK3`) and 5 to 3 (`IFHeun`).
+
+    `IFHeun`'s second stage register had no reader left and is gone, one vector and one scalar in
+    spectral representation (387 and 129 MiB at ``256^{3}`` in double precision). Every scheme then
+    needs the same two registers, so `IntegratorBuffers` holds `stage1` and `nonlinear` and nothing
+    a scheme leaves empty.
+
+    The arithmetic changes only in its rounding: 576 configurations of scheme, dealiasing, scalar,
+    forcing, precision and backend agree with the previous code to a few ulps after six steps. What
+    remains is the projection, accumulation and update as one pass, which needs an operation writing
+    two fields.
 
 ## References
 

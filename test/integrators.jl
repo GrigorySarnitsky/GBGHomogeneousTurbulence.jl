@@ -184,5 +184,5 @@ end
   rk3 = IFLowStorageRK3()
   @test recommended_cfl(ck, domain) > 1.8 * recommended_cfl(rk3, domain)
   b3 = allocate_buffers(rk3, domain); b4 = allocate_buffers(ck, domain)
-  @test (b4.stage2 === nothing) == (b3.stage2 === nothing)   # 2N shape, no extra registers
+  @test typeof(b4) === typeof(b3)                            # 2N shape, no extra registers
 end

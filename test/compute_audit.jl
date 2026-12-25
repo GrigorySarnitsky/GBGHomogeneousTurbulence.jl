@@ -128,37 +128,37 @@ const TRANSFORM_GAP_HOLDERS = Dict{Tuple{Symbol, Symbol, Bool}, Holder}()
 # every cell. Transforms froze IDENTICAL: the closing deposits are the former first-stage recoveries
 # relocated, never added.
 const PASSES_BASE = Dict(
+  # Re-frozen 2026-12-25 (decision 127), spectral columns only: the transport of an accumulated term
+  # joins its accumulation in one pass, and no first stage copies its right-hand side.
   # Re-frozen 2026-08-23 (+2 spectral_vector everywhere): decision 61's state re-projection — one
   # in-place pointwise pass per step pinning the advanced state's divergence at roundoff.
-  (:RK3, :TwoThirds,  false) => (spectral_vector = 41, physical_vector = 10, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK3, :TwoThirds,  false) => (spectral_vector = 35, physical_vector = 10, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   # IFLowStorageRK4 (decision 85): the RK3 pass structure at five stages. AUDIT_PRINT-generated.
-  (:RK4, :TwoThirds,  false) => (spectral_vector = 69, physical_vector = 16, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK4, :TwoThirds,  true)  => (spectral_vector = 74, physical_vector = 26, spectral_scalar = 52, physical_scalar = 5, real_spectral_scalar = 0),
-  (:RK4, :HouLi,      false) => (spectral_vector = 69, physical_vector = 16, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK4, :HouLi,      true)  => (spectral_vector = 74, physical_vector = 26, spectral_scalar = 52, physical_scalar = 5, real_spectral_scalar = 0),
-  (:RK4, :PhaseShift, false) => (spectral_vector = 124, physical_vector = 31, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK4, :PhaseShift, true)  => (spectral_vector = 134, physical_vector = 51, spectral_scalar = 92, physical_scalar = 10, real_spectral_scalar = 0),
-  (:RK3, :TwoThirds,  true)  => (spectral_vector = 44, physical_vector = 16, spectral_scalar = 30, physical_scalar = 3, real_spectral_scalar = 0),
-  (:RK3, :HouLi,      false) => (spectral_vector = 41, physical_vector = 10, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK3, :HouLi,      true)  => (spectral_vector = 44, physical_vector = 16, spectral_scalar = 30, physical_scalar = 3, real_spectral_scalar = 0),
-  (:RK3, :PhaseShift, false) => (spectral_vector = 74, physical_vector = 19, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK3, :PhaseShift, true)  => (spectral_vector = 80, physical_vector = 31, spectral_scalar = 54, physical_scalar = 6, real_spectral_scalar = 0),
-  # IFSSPRK3 (decision 80): two spectral passes FEWER than :RK3 per field (41→39, 30→28 scalar
-  # spectral) — stage 2 pays three passes where RK3's fused update pays one, but no accumulator is
-  # ever rotated, and the rotations cost more than the extra combinations. AUDIT_PRINT-generated,
-  # reviewed against the step! body.
-  (:SSPRK3, :TwoThirds,  false) => (spectral_vector = 39, physical_vector = 10, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:SSPRK3, :TwoThirds,  true)  => (spectral_vector = 42, physical_vector = 16, spectral_scalar = 28, physical_scalar = 3, real_spectral_scalar = 0),
-  (:SSPRK3, :HouLi,      false) => (spectral_vector = 39, physical_vector = 10, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:SSPRK3, :HouLi,      true)  => (spectral_vector = 42, physical_vector = 16, spectral_scalar = 28, physical_scalar = 3, real_spectral_scalar = 0),
-  (:SSPRK3, :PhaseShift, false) => (spectral_vector = 72, physical_vector = 19, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:SSPRK3, :PhaseShift, true)  => (spectral_vector = 78, physical_vector = 31, spectral_scalar = 52, physical_scalar = 6, real_spectral_scalar = 0),
-  (:RK2, :TwoThirds,  false) => (spectral_vector = 27, physical_vector = 7, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK2, :TwoThirds,  true)  => (spectral_vector = 29, physical_vector = 11, spectral_scalar = 19, physical_scalar = 2, real_spectral_scalar = 0),
-  (:RK2, :HouLi,      false) => (spectral_vector = 27, physical_vector = 7, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK2, :HouLi,      true)  => (spectral_vector = 29, physical_vector = 11, spectral_scalar = 19, physical_scalar = 2, real_spectral_scalar = 0),
-  (:RK2, :PhaseShift, false) => (spectral_vector = 49, physical_vector = 13, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK2, :PhaseShift, true)  => (spectral_vector = 53, physical_vector = 21, spectral_scalar = 35, physical_scalar = 4, real_spectral_scalar = 0),
+  (:RK4, :TwoThirds,  false) => (spectral_vector = 59, physical_vector = 16, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK4, :TwoThirds,  true)  => (spectral_vector = 64, physical_vector = 26, spectral_scalar = 42, physical_scalar = 5, real_spectral_scalar = 0),
+  (:RK4, :HouLi,      false) => (spectral_vector = 59, physical_vector = 16, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK4, :HouLi,      true)  => (spectral_vector = 64, physical_vector = 26, spectral_scalar = 42, physical_scalar = 5, real_spectral_scalar = 0),
+  (:RK4, :PhaseShift, false) => (spectral_vector = 114, physical_vector = 31, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK4, :PhaseShift, true)  => (spectral_vector = 124, physical_vector = 51, spectral_scalar = 82, physical_scalar = 10, real_spectral_scalar = 0),
+  (:RK3, :TwoThirds,  true)  => (spectral_vector = 38, physical_vector = 16, spectral_scalar = 24, physical_scalar = 3, real_spectral_scalar = 0),
+  (:RK3, :HouLi,      false) => (spectral_vector = 35, physical_vector = 10, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK3, :HouLi,      true)  => (spectral_vector = 38, physical_vector = 16, spectral_scalar = 24, physical_scalar = 3, real_spectral_scalar = 0),
+  (:RK3, :PhaseShift, false) => (spectral_vector = 68, physical_vector = 19, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK3, :PhaseShift, true)  => (spectral_vector = 74, physical_vector = 31, spectral_scalar = 48, physical_scalar = 6, real_spectral_scalar = 0),
+  # IFSSPRK3 (decision 80): the same cells as :RK3 — each combination of terms under two different
+  # factors is an update and an accumulation, as RK3's later stages are.
+  (:SSPRK3, :TwoThirds,  false) => (spectral_vector = 35, physical_vector = 10, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:SSPRK3, :TwoThirds,  true)  => (spectral_vector = 38, physical_vector = 16, spectral_scalar = 24, physical_scalar = 3, real_spectral_scalar = 0),
+  (:SSPRK3, :HouLi,      false) => (spectral_vector = 35, physical_vector = 10, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:SSPRK3, :HouLi,      true)  => (spectral_vector = 38, physical_vector = 16, spectral_scalar = 24, physical_scalar = 3, real_spectral_scalar = 0),
+  (:SSPRK3, :PhaseShift, false) => (spectral_vector = 68, physical_vector = 19, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:SSPRK3, :PhaseShift, true)  => (spectral_vector = 74, physical_vector = 31, spectral_scalar = 48, physical_scalar = 6, real_spectral_scalar = 0),
+  (:RK2, :TwoThirds,  false) => (spectral_vector = 23, physical_vector = 7, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK2, :TwoThirds,  true)  => (spectral_vector = 25, physical_vector = 11, spectral_scalar = 15, physical_scalar = 2, real_spectral_scalar = 0),
+  (:RK2, :HouLi,      false) => (spectral_vector = 23, physical_vector = 7, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK2, :HouLi,      true)  => (spectral_vector = 25, physical_vector = 11, spectral_scalar = 15, physical_scalar = 2, real_spectral_scalar = 0),
+  (:RK2, :PhaseShift, false) => (spectral_vector = 45, physical_vector = 13, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK2, :PhaseShift, true)  => (spectral_vector = 49, physical_vector = 21, spectral_scalar = 31, physical_scalar = 4, real_spectral_scalar = 0),
 )
 
 # The fusion gaps' claims, by shape class, live in audit_ops.jl (FUSION_GAP_HOLDERS), shared with the

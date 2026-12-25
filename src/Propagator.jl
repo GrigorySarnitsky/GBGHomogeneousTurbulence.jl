@@ -13,12 +13,12 @@
 #
 # IFLowStorageRK3 (Williamson 2N) is the general-purpose workhorse; IFLowStorageRK4 is its
 # fourth-order sibling in the same two registers; IFSSPRK3 is the third-order scheme in TurTLE's
-# stage arrangement, for a code-to-code comparison; IFHeun trades a register for a transform
-# (cheaper in transforms, dearer in memory) and is an option that is imaginary-axis unstable for
-# advection (see its docstring). Each `step!` reads the deposited velocity
-# and vorticity from the `ObservablesCache` (deposited by the previous iteration's closing `deposit!`,
-# nothing recomputed), takes the same slots as its stage recovery registers from stage 2 on, and
-# advances the cache's fields epoch on completion; the caller closes the iteration with `deposit!`.
+# stage arrangement, for a code-to-code comparison; IFHeun is the two-stage option, cheaper in
+# transforms in the same two registers, and imaginary-axis unstable for advection (see its
+# docstring). Each `step!` reads the deposited velocity and vorticity from the `ObservablesCache`
+# (deposited by the previous iteration's closing `deposit!`, nothing recomputed), takes the same slots
+# as its stage recovery registers from stage 2 on, and advances the cache's fields epoch on
+# completion; the caller closes the iteration with `deposit!`.
 
 """
     Propagator
@@ -33,8 +33,8 @@ is advanced exactly and the nonlinear term explicitly by a Runge–Kutta stage c
   schemes (RK3 low-storage, the workhorse; the Carpenter–Kennedy fourth-order sibling at the same
   two field-sized [registers](@ref IntegratorBuffers), for stability-limited runs; the Shu–Osher SSPRK3 as arranged in the
   DNS code TurTLE, for
-  code-to-code comparison; IFHeun a two-stage Heun — cheaper in transforms, dearer by one register
-  per field, and imaginary-axis unstable).
+  code-to-code comparison; IFHeun a two-stage Heun — cheaper in transforms, in the same registers,
+  and imaginary-axis unstable).
 - [`IntegratorBuffers`](@ref), [`allocate_buffers`](@ref) — the preallocated per-step scratch.
 - [`step!`](@ref) — advance the coupled velocity and passive scalar one timestep.
 - [`deposit!`](@ref) — close the iteration: recover the advanced state's observables into the run's
@@ -75,11 +75,9 @@ abstract type AbstractIntegrator end
 
 # The passive-scalar step buffers — held by `IntegratorBuffers` only when a scalar is evolved,
 # `nothing` otherwise (so a velocity-only run allocates none of them).
-struct ScalarBuffers{SS, ST2, SST, NL}
+struct ScalarBuffers{SS}
   stage1::SS
-  stage2::ST2                    # IFHeun only (nothing for every other scheme)
-  predictor_spectral::SST             # IFHeun only
-  nonlinear::NL                  # every scheme but IFHeun (nothing there)
+  nonlinear::SS
 end
 
 
@@ -87,9 +85,8 @@ end
     IntegratorBuffers
 
 This is the preallocated per-step scratch the scheme writes into, sized so a step allocates no field-sized
-memory. It is built per scheme by [`allocate_buffers(scheme, domain; scalar)`](@ref GBGHomogeneousTurbulence.Propagator.allocate_buffers), which allocates
-exactly that scheme's working set: an array another scheme would use is left `nothing`, never
-allocated.
+memory. It is built by [`allocate_buffers(scheme, domain; scalar)`](@ref GBGHomogeneousTurbulence.Propagator.allocate_buffers), which allocates
+exactly the scheme's working set: the same two arrays per field for every scheme.
 
 Each such array is a *register*: storage a scheme computes one stage into and overwrites at the
 next, holding nothing a caller should read between steps.
@@ -100,31 +97,27 @@ representation use the slots of the run's
 lives on the [`ResolvedGenerator`](@ref GBGHomogeneousTurbulence.Generator.ResolvedGenerator).
 
 # Fields
-- `stage1` — the first Runge–Kutta stage register, allocated by every scheme (the accumulator for
-  [`IFLowStorageRK3`](@ref) and [`IFLowStorageRK4`](@ref), the stage state for [`IFSSPRK3`](@ref),
-  the first stage for [`IFHeun`](@ref)).
-- `nonlinear` — the assembled right-hand side; every scheme but `IFHeun`, where it is `nothing`.
-- `stage2`, `velocity_predictor_spectral` — the second stage register and the substage velocity predictor
-  ``\\hat{\\boldsymbol{u}}^{*}`` in spectral representation; `IFHeun` only, else `nothing`.
+- `stage1` — the Runge–Kutta stage register: the accumulator for
+  [`IFLowStorageRK3`](@ref) and [`IFLowStorageRK4`](@ref), the stage state for [`IFSSPRK3`](@ref)
+  and [`IFHeun`](@ref).
+- `nonlinear` — the assembled right-hand side.
 - `scalar` — a `ScalarBuffers` (an internal record; this entry is its full description) for the
   passive scalar ``\\varphi`` when `scalar = true`, else `nothing`;
   when `nothing`, the run evolves no scalar and none of its field-sized buffers are allocated. Its
-  fields mirror the per-scheme breakdown above, sized to the scalar: `stage1` (every scheme),
-  `stage2` and `predictor_spectral` (`IFHeun`'s corrector register and predictor state ``\\hat\\varphi^*``),
-  and `nonlinear` (every scheme but `IFHeun`).
+  fields are the same `stage1` and `nonlinear`, sized to the scalar.
 
 """
-struct IntegratorBuffers{VS, ST2, VSS, NL, SB}
+struct IntegratorBuffers{VS, SB}
   stage1::VS
-  stage2::ST2                    # IFHeun only (nothing for every other scheme)
-  velocity_predictor_spectral::VSS    # IFHeun only
-  nonlinear::NL                  # every scheme but IFHeun (nothing there)
+  nonlinear::VS
   scalar::SB                     # ScalarBuffers, or nothing when no passive scalar is evolved
 end
 
 
-# The two shapes the fused exponential serves in a stage: the update fuses a weighted combination
-# with the factor — dest ← E ⊙ (α a + β b) — and the rotation applies the factor alone. Both evaluate
+# The two shapes the fused exponential serves in a stage: the update applies the factor to a weighted
+# combination — dest ← E ⊙ (α a + β b) — and the accumulation adds a transported field to what the
+# destination holds — dest ← α E ⊙ field + β dest. A combination of two terms under different factors
+# is one of each. Both evaluate
 # E = exp(coefficient·|κ|² [+ offset_scale·A(κ)]) per mode from the wavenumber arrays, the bracket only
 # when a linear forcing rate A(κ) is present (the factor's `offset`, else `nothing`); no kernel field
 # exists.
@@ -134,10 +127,10 @@ function _exponential_update!(dest, α, a, β, b, domain::FixedDomain, ℰ)
   return dest
 end
 
-function _exponential_rotate!(field, domain::FixedDomain, ℰ)
-  exponential_convolve!(field, field, domain.multipliers;
+function _exponential_accumulate!(dest, α, field, β, domain::FixedDomain, ℰ)
+  exponential_convolve!(dest, field, domain.multipliers, α, β;
                         coefficient = ℰ.coefficient, offset = ℰ.offset, offset_scale = ℰ.offset_scale)
-  return field
+  return dest
 end
 
 """
@@ -155,9 +148,8 @@ a [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) calls t
 - `scalar = false` — `true` adds the nested `ScalarBuffers`, likewise sized to the
   scheme.
 
-It builds the [`IntegratorBuffers`](@ref) the scheme needs:
-[`IFLowStorageRK3`](@ref), [`IFLowStorageRK4`](@ref) and [`IFSSPRK3`](@ref) allocate `stage1` and
-`nonlinear`; [`IFHeun`](@ref) allocates `stage1`, `stage2`, and `velocity_predictor_spectral`. The
+It builds the [`IntegratorBuffers`](@ref) the scheme needs: `stage1` and `nonlinear` for each of
+the four schemes. The
 evolving state holds no scheme's scratch. A particle integration scheme has no registers of its
 own: it works on the positions and on the samples the observables cache keeps.
 """
@@ -311,16 +303,22 @@ end
 
 
 # The shared 2N (Williamson-form) loop both low-storage schemes instantiate: S stages over one
-# accumulator, the per-stage integrating-factor rotation skipped at the last stage.
+# accumulator h, kept in units of the right-hand side (Δt rides the state's update). Its transport
+# over a stage is applied where the next stage reads it, so transporting and accumulating are one
+# pass, h ← N̂ + aᵢ E h, written over N̂. The two registers therefore trade roles every stage: the new
+# accumulator is where N̂ was assembled, and the old one, read for the last time, is the next stage's
+# scratch and assembly register. The rate in E is fixed for the run, so E is the same in either stage.
 function _low_storage_2n_step!(a::NTuple{S, T}, b::NTuple{S, T}, d::NTuple{S, T},
                                state::ResolvedFields, generator::ResolvedGenerator,
                                domain::FixedDomain, buffers::IntegratorBuffers,
                                cache::ObservablesCache, dt::Real) where {S, T}
   û, φ̂ = state.velocity_spectral, state.scalar_spectral
   dt_T = T(dt)
-  hu = buffers.stage1                                                             # velocity accumulator
   sb = buffers.scalar                                                             # ScalarBuffers, or nothing
   has_scalar = φ̂ !== nothing
+  # The accumulator of the previous stage, and the register this stage's right-hand side goes to.
+  hu, nu = buffers.stage1, buffers.nonlinear
+  hφ, nφ = has_scalar ? (sb.stage1, sb.nonlinear) : (nothing, nothing)
 
   prepare!(generator, state, domain, dt)          # per-step forcing state advance
 
@@ -333,50 +331,43 @@ function _low_storage_2n_step!(a::NTuple{S, T}, b::NTuple{S, T}, d::NTuple{S, T}
     else
       # From stage 2 on the cache slots ARE the recovery registers: take them (their epochs go to
       # scratch, so a mid-iteration read throws) and recover the stage state into them. The spectral
-      # scratch is `nonlinear` — dead here, consumed into the accumulator at the previous stage.
+      # scratch is `nu`, dead here: the accumulator before last, which the previous stage consumed.
       u, ω = take_velocity!(cache), take_vorticity!(cache)
-      to_physical!(u, û, domain.transform_plans, buffers.nonlinear)
-      vorticity_physical!(ω, û, domain, buffers.nonlinear)
+      to_physical!(u, û, domain.transform_plans, nu)
+      vorticity_physical!(ω, û, domain, nu)
     end
 
     # BOTH right-hand sides are evaluated at the stage state before either field is updated: the
     # PhaseShift displaced evaluations read û (and φ̂), so an assembly after the velocity update
     # would pair u at the next stage with φ at this one — breaking the alias cancellation and
     # degrading the scalar's coupling to first order (caught by the convergence-matrix test).
-    velocity_rhs!(buffers.nonlinear, generator, û, u, ω, domain)                  # N̂_u
+    velocity_rhs!(nu, generator, û, u, ω, domain)                                 # N̂_u
     if has_scalar
       if i == 1
         φ = scalar_physical(cache)                                             # the deposited scalar
       else
         φ = take_scalar!(cache)
-        to_physical!(φ, φ̂, domain.transform_plans, sb.nonlinear)                          # φ at the stage state
+        to_physical!(φ, φ̂, domain.transform_plans, nφ)                                    # φ at the stage state
       end
-      scalar_rhs!(sb.nonlinear, generator, û, φ̂, u, φ, domain;                   # N̂_φ (N̂_u already banked)
+      scalar_rhs!(nφ, generator, û, φ̂, u, φ, domain;                             # N̂_φ (N̂_u already banked)
                   displaced_velocity_current = true)
     end
 
-    if i == 1
-      multiply!(hu, dt_T, buffers.nonlinear)                                      # A₁ = 0
-    else
-      combine!(hu, a[i], hu, dt_T, buffers.nonlinear)                             # hu ← Aᵢ hu + Δt N̂_u
-    end
-    # The stage update and its integrating-factor rotation fuse into ONE pass: the fused exponential
-    # evaluates E(dᵢΔt) per mode from the factor's parameters — nothing built, stored, or swept.
-    ℰ = velocity_integrating_factor(generator, d[i] * dt)
-    _exponential_update!(û, one(T), û, b[i], hu, domain, ℰ)                       # ûᵢ ← E_ν (ûᵢ + Bᵢ hu)
-    i < S && _exponential_rotate!(hu, domain, ℰ)
+    # E is evaluated per mode from the factor's parameters — nothing built, stored, or swept. At the
+    # first stage a₁ = 0: the right-hand side is the accumulator as it stands.
+    i > 1 && _exponential_accumulate!(nu, a[i], hu, one(T), domain,               # h ← N̂_u + aᵢ E_ν h
+                                      velocity_integrating_factor(generator, d[i - 1] * dt))
+    _exponential_update!(û, one(T), û, b[i] * dt_T, nu, domain,                   # ûᵢ ← E_ν (ûᵢ + bᵢ Δt h)
+                         velocity_integrating_factor(generator, d[i] * dt))
+    hu, nu = nu, hu
 
     # The passive scalar rides the same stages (skipped, with its buffers unallocated, when absent).
     if has_scalar
-      hφ = sb.stage1                                                              # scalar accumulator
-      if i == 1
-        multiply!(hφ, dt_T, sb.nonlinear)
-      else
-        combine!(hφ, a[i], hφ, dt_T, sb.nonlinear)
-      end
-      ℰφ = scalar_integrating_factor(generator, d[i] * dt)
-      _exponential_update!(φ̂, one(T), φ̂, b[i], hφ, domain, ℰφ)                    # φ̂ᵢ ← E_ϰ (φ̂ᵢ + Bᵢ hφ)
-      i < S && _exponential_rotate!(hφ, domain, ℰφ)
+      i > 1 && _exponential_accumulate!(nφ, a[i], hφ, one(T), domain,             # h ← N̂_φ + aᵢ E_ϰ h
+                                        scalar_integrating_factor(generator, d[i - 1] * dt))
+      _exponential_update!(φ̂, one(T), φ̂, b[i] * dt_T, nφ, domain,                 # φ̂ᵢ ← E_ϰ (φ̂ᵢ + bᵢ Δt h)
+                           scalar_integrating_factor(generator, d[i] * dt))
+      hφ, nφ = nφ, hφ
     end
   end
 
@@ -444,6 +435,9 @@ function step!(::IFHeun, state::ResolvedFields, generator::ResolvedGenerator,
   T = field_scalar_type(û)
   dt_T = T(dt)
   half = dt_T / 2
+  # `stage1` holds the predictor state; `nonlinear` each stage's right-hand side in turn.
+  s = buffers.stage1
+  nl = buffers.nonlinear
   sb = buffers.scalar                                                            # ScalarBuffers, or nothing
   has_scalar = φ̂ !== nothing
 
@@ -457,50 +451,39 @@ function step!(::IFHeun, state::ResolvedFields, generator::ResolvedGenerator,
   ω = vorticity_physical(cache)
   take_vorticity!(cache)
   has_scalar && take_velocity!(cache)
-  velocity_rhs!(buffers.stage1, generator, û, u, ω, domain)                      # N̂_u,1
+  velocity_rhs!(nl, generator, û, u, ω, domain)                                  # N̂_u,1
   if has_scalar
-    scalar_rhs!(sb.stage1, generator, û, φ̂, u, scalar_physical(cache), domain;  # N̂_φ,1
+    scalar_rhs!(sb.nonlinear, generator, û, φ̂, u, scalar_physical(cache), domain;  # N̂_φ,1
                 displaced_velocity_current = true)
   end
 
-  # Predictors û*, φ̂*, and the corrector's integrating-factor rotations banked in the same visit.
-  # Every use of a field's ℰ over the whole step is at the one substep Δt: the predictor combination
-  # fuses with its rotation into one exponential pass, and ûₙ and N̂_u,1 are rotated here rather than
-  # after stage 2 (neither is read by the stage-2 assembly, which works off the predictor). The
-  # factor is never materialized — the fused exponential evaluates it per mode from its parameters.
-  ℰ = velocity_integrating_factor(generator, dt)                                                             # E_ν parameters
-  _exponential_update!(buffers.velocity_predictor_spectral, one(T), û, dt_T, buffers.stage1, domain, ℰ)  # û* ← E_ν(ûₙ + Δt N̂_u,1)
-  _exponential_rotate!(buffers.stage1, domain, ℰ)                                                # E_ν N̂_u,1
-  _exponential_rotate!(û, domain, ℰ)                                                             # E_ν ûₙ
+  # The predictor, then the first half of the corrector straight into the state: both apply the one
+  # factor E(Δt) to a combination of q̂ₙ and N̂₁, so each is one pass. Neither q̂ₙ nor N̂₁ is read
+  # again — the stage-2 assembly works off the predictor — which frees N̂₁'s register for N̂₂.
+  ℰ = velocity_integrating_factor(generator, dt)                                 # E_ν parameters
+  _exponential_update!(s, one(T), û, dt_T, nl, domain, ℰ)                        # û* ← E_ν(ûₙ + Δt N̂_u,1)
+  _exponential_update!(û, one(T), û, half, nl, domain, ℰ)                        # û ← E_ν(ûₙ + (Δt/2) N̂_u,1)
   if has_scalar
-    ℰφ = scalar_integrating_factor(generator, dt)                                                            # E_ϰ parameters
-    _exponential_update!(sb.predictor_spectral, one(T), φ̂, dt_T, sb.stage1, domain, ℰφ)               # φ̂* ← E_ϰ(φ̂ₙ + Δt N̂_φ,1)
-    _exponential_rotate!(sb.stage1, domain, ℰφ)                                                  # E_ϰ N̂_φ,1
-    _exponential_rotate!(φ̂, domain, ℰφ)                                                          # E_ϰ φ̂ₙ
+    ℰφ = scalar_integrating_factor(generator, dt)                                # E_ϰ parameters
+    _exponential_update!(sb.stage1, one(T), φ̂, dt_T, sb.nonlinear, domain, ℰφ)   # φ̂* ← E_ϰ(φ̂ₙ + Δt N̂_φ,1)
+    _exponential_update!(φ̂, one(T), φ̂, half, sb.nonlinear, domain, ℰφ)           # φ̂ ← E_ϰ(φ̂ₙ + (Δt/2) N̂_φ,1)
   end
 
   # stage 2 — right-hand sides at the predictor state. The cache slots are taken as the recovery
-  # registers (epochs to scratch); `stage2` is the spectral scratch, written by the assembly just after.
-  u_star, ω_star = take_velocity!(cache), take_vorticity!(cache)
-  to_physical!(u_star, buffers.velocity_predictor_spectral, domain.transform_plans, buffers.stage2)
-  vorticity_physical!(ω_star, buffers.velocity_predictor_spectral, domain, buffers.stage2)
-  velocity_rhs!(buffers.stage2, generator, buffers.velocity_predictor_spectral, u_star, ω_star, domain)  # N̂_u,2
+  # registers (epochs to scratch); `nonlinear` is spent, so it is the spectral scratch.
+  u, ω = take_velocity!(cache), take_vorticity!(cache)
+  to_physical!(u, s, domain.transform_plans, nl)
+  vorticity_physical!(ω, s, domain, nl)
+  velocity_rhs!(nl, generator, s, u, ω, domain)                                  # N̂_u,2
   if has_scalar
-    φ_star = take_scalar!(cache)
-    to_physical!(φ_star, sb.predictor_spectral, domain.transform_plans, sb.stage2)
-    scalar_rhs!(sb.stage2, generator, buffers.velocity_predictor_spectral, sb.predictor_spectral,   # N̂_φ,2
-                u_star, φ_star, domain; displaced_velocity_current = true)
+    φ = take_scalar!(cache)
+    to_physical!(φ, sb.stage1, domain.transform_plans, sb.nonlinear)
+    scalar_rhs!(sb.nonlinear, generator, s, sb.stage1, u, φ, domain; displaced_velocity_current = true)  # N̂_φ,2
   end
 
-  # velocity update: ûₙ₊₁ = E_ν ûₙ + (Δt/2)(E_ν N̂_u,1 + N̂_u,2) — both rotated halves already banked
-  combine!(û, one(T), û, half, buffers.stage1)                                             # ûₙ₊₁ += (Δt/2)(E_ν N̂_u,1 + N̂_u,2)
-  combine!(û, one(T), û, half, buffers.stage2)
-
-  # scalar update: φ̂ₙ₊₁ = E_ϰ φ̂ₙ + (Δt/2)(E_ϰ N̂_φ,1 + N̂_φ,2)
-  if has_scalar
-    combine!(φ̂, one(T), φ̂, half, sb.stage1)                                  # φ̂ₙ₊₁ += (Δt/2)(E_ϰ N̂_φ,1 + N̂_φ,2)
-    combine!(φ̂, one(T), φ̂, half, sb.stage2)
-  end
+  # The second half of the corrector, at tₙ₊₁ already: q̂ₙ₊₁ = E(q̂ₙ + (Δt/2) N̂₁) + (Δt/2) N̂₂.
+  combine!(û, one(T), û, half, nl)
+  has_scalar && combine!(φ̂, one(T), φ̂, half, sb.nonlinear)
 
   finalize!(generator, state, domain)             # post-step forcing projections (e.g. VarianceRescaling)
   # The two exit projections of the low-storage loop, for the reasons given there: divergence-free
@@ -548,7 +531,7 @@ diffusivity, and any forcing's post-step projection
 
 The cost is three nonlinear evaluations per step and two registers per field — the state's own array
 and the stage state (`stage1`) — counted as for `IFLowStorageRK3`, whose second is its accumulator;
-both also write through `nonlinear` (one pointwise pass fewer here, since no accumulator is transported).
+both also write through `nonlinear`.
 
 !!! note "The midpoint stage transports backward"
     At wavenumber magnitude ``\\kappa``, the ``\\mathcal{E}(-\\Delta t/2)`` factor is
@@ -606,19 +589,17 @@ function step!(::IFSSPRK3, state::ResolvedFields, generator::ResolvedGenerator,
     to_physical!(φ, sb.stage1, domain.transform_plans, sb.nonlinear)
     scalar_rhs!(sb.nonlinear, generator, s, sb.stage1, u, φ, domain; displaced_velocity_current = true)
   end
-  # The two terms carry DIFFERENT factors, so the combination cannot be one fused pass: transport
-  # the stage term back a half step in place, form the transported t_n term in the spent nl, add.
+  # The two terms carry DIFFERENT factors, so the combination is two passes: transport the stage
+  # term back a half step in place, then accumulate the transported t_n term onto it.
   ℰ_back = velocity_integrating_factor(generator, -dt / 2)
   ℰ_half = velocity_integrating_factor(generator, dt / 2)
   _exponential_update!(s, one(T), s, dt_T, nl, domain, ℰ_back)                    # E(−Δt/2)(q⁽¹⁾+Δt N̂)
-  _exponential_update!(nl, T(3 // 4), û, zero(T), û, domain, ℰ_half)              # ¾ E(Δt/2) û
-  combine!(s, T(1 // 4), s, one(T), nl)                                           # q⁽²⁾
+  _exponential_accumulate!(s, T(3 // 4), û, T(1 // 4), domain, ℰ_half)            # q⁽²⁾ ← ¾ E(Δt/2) û + ¼ s
   if has_scalar
     ℰφ_back = scalar_integrating_factor(generator, -dt / 2)
     ℰφ_half = scalar_integrating_factor(generator, dt / 2)
     _exponential_update!(sb.stage1, one(T), sb.stage1, dt_T, sb.nonlinear, domain, ℰφ_back)
-    _exponential_update!(sb.nonlinear, T(3 // 4), φ̂, zero(T), φ̂, domain, ℰφ_half)
-    combine!(sb.stage1, T(1 // 4), sb.stage1, one(T), sb.nonlinear)
+    _exponential_accumulate!(sb.stage1, T(3 // 4), φ̂, T(1 // 4), domain, ℰφ_half)
   end
 
   # ---- stage 3: N̂ at q⁽²⁾ (the midpoint); û ← ⅓ E(Δt) û + ⅔ E(Δt/2)(q⁽²⁾ + Δt N̂) ----
@@ -631,15 +612,13 @@ function step!(::IFSSPRK3, state::ResolvedFields, generator::ResolvedGenerator,
     to_physical!(φ, sb.stage1, domain.transform_plans, sb.nonlinear)
     scalar_rhs!(sb.nonlinear, generator, s, sb.stage1, u, φ, domain; displaced_velocity_current = true)
   end
-  _exponential_update!(s, one(T), s, dt_T, nl, domain, ℰ_half)                    # E(Δt/2)(q⁽²⁾+Δt N̂)
-  _exponential_update!(û, T(1 // 3), û, zero(T), û, domain, ℰ_full)               # ⅓ E(Δt) û
-  combine!(û, one(T), û, T(2 // 3), s)
+  # E(Δt) = E(Δt/2)², so the t_n term takes its first half step into nl and the second with q⁽²⁾.
+  _exponential_accumulate!(nl, T(1 // 3), û, T(2 // 3) * dt_T, domain, ℰ_half)    # ⅓ E(Δt/2) û + ⅔ Δt N̂
+  _exponential_update!(û, one(T), nl, T(2 // 3), s, domain, ℰ_half)               # û ← E(Δt/2)(nl + ⅔ q⁽²⁾)
   if has_scalar
-    ℰφ_full = scalar_integrating_factor(generator, dt)
     ℰφ_half = scalar_integrating_factor(generator, dt / 2)
-    _exponential_update!(sb.stage1, one(T), sb.stage1, dt_T, sb.nonlinear, domain, ℰφ_half)
-    _exponential_update!(φ̂, T(1 // 3), φ̂, zero(T), φ̂, domain, ℰφ_full)
-    combine!(φ̂, one(T), φ̂, T(2 // 3), sb.stage1)
+    _exponential_accumulate!(sb.nonlinear, T(1 // 3), φ̂, T(2 // 3) * dt_T, domain, ℰφ_half)
+    _exponential_update!(φ̂, one(T), sb.nonlinear, T(2 // 3), sb.stage1, domain, ℰφ_half)
   end
 
   finalize!(generator, state, domain)             # post-step forcing projections (e.g. VarianceRescaling)
@@ -653,61 +632,16 @@ function step!(::IFSSPRK3, state::ResolvedFields, generator::ResolvedGenerator,
 end
 
 
-# Per-scheme scratch — each scheme allocates exactly its working set; there is no `::AbstractIntegrator`
-# fallback, so a scheme with no method here is a hard error (never a silent over-allocation).
-# IFLowStorageRK3, IFLowStorageRK4 and IFSSPRK3 use stage1 + nonlinear; IFHeun uses stage1 + stage2 +
-# velocity_predictor_spectral; each leaves the registers it does not use `nothing`.
-ScalarBuffers(::IFLowStorageRK3, domain::FixedDomain) = ScalarBuffers(
-  new_scalar_field_spectral(domain), nothing, nothing, new_scalar_field_spectral(domain),           # stage1, stage2, predictor_spectral, nonlinear
-)
-ScalarBuffers(::IFLowStorageRK4, domain::FixedDomain) = ScalarBuffers(IFLowStorageRK3(), domain)
-ScalarBuffers(::IFSSPRK3, domain::FixedDomain) = ScalarBuffers(
-  new_scalar_field_spectral(domain), nothing, nothing, new_scalar_field_spectral(domain),           # stage1, stage2, predictor_spectral, nonlinear
-)
-ScalarBuffers(::IFHeun, domain::FixedDomain) = ScalarBuffers(
-  new_scalar_field_spectral(domain), new_scalar_field_spectral(domain), new_scalar_field_spectral(domain), nothing,   # stage1, stage2, predictor_spectral, nonlinear
-)
+# The scratch of the four schemes is one shape: a stage register and the assembled right-hand side per
+# field. There is no `::AbstractIntegrator` fallback, so a scheme with no method here is a hard error,
+# never a guess at the registers it needs.
+const _TwoRegisterScheme = Union{IFLowStorageRK3, IFLowStorageRK4, IFSSPRK3, IFHeun}
 
-allocate_buffers(::IFLowStorageRK3, domain::FixedDomain; scalar::Bool = false) = IntegratorBuffers(
+allocate_buffers(::_TwoRegisterScheme, domain::FixedDomain; scalar::Bool = false) = IntegratorBuffers(
   new_vector_field_spectral(domain),                                # stage1
-  nothing,                                                # stage2 (IFHeun only)
-  nothing,                                                # velocity_predictor_spectral (IFHeun only)
   new_vector_field_spectral(domain),                                # nonlinear
-  scalar ? ScalarBuffers(IFLowStorageRK3(), domain) : nothing,
+  scalar ? ScalarBuffers(new_scalar_field_spectral(domain), new_scalar_field_spectral(domain)) : nothing,
 )
-
-allocate_buffers(::IFLowStorageRK4, domain::FixedDomain; scalar::Bool = false) = IntegratorBuffers(
-  new_vector_field_spectral(domain),                                # stage1 — same 2N registers as RK3
-  nothing,
-  nothing,
-  new_vector_field_spectral(domain),                                # nonlinear
-  scalar ? ScalarBuffers(IFLowStorageRK4(), domain) : nothing,
-)
-
-allocate_buffers(::IFSSPRK3, domain::FixedDomain; scalar::Bool = false) = IntegratorBuffers(
-  new_vector_field_spectral(domain),                                # stage1 — the stage state q⁽¹⁾/q⁽²⁾
-  nothing,                                                # stage2 (IFHeun only)
-  nothing,                                                # velocity_predictor_spectral (IFHeun only)
-  new_vector_field_spectral(domain),                                # nonlinear
-  scalar ? ScalarBuffers(IFSSPRK3(), domain) : nothing,
-)
-
-allocate_buffers(::IFHeun, domain::FixedDomain; scalar::Bool = false) = IntegratorBuffers(
-  new_vector_field_spectral(domain),                                # stage1
-  new_vector_field_spectral(domain),                                # stage2
-  new_vector_field_spectral(domain),                                # velocity_predictor_spectral
-  nothing,                                                # nonlinear (every other scheme)
-  scalar ? ScalarBuffers(IFHeun(), domain) : nothing,
-)
-
-
-# The closing deposit's spectral working space is a stage register that is dead once the step closes
-# (and, before the first step, merely zeroed): `stage2` for IFHeun, `nonlinear` for every other scheme —
-# each consumed into its update before `step!` returns.
-_recovery_scratch(buffers::IntegratorBuffers) =
-  buffers.nonlinear === nothing ? buffers.stage2 : buffers.nonlinear
-_recovery_scratch(sb::ScalarBuffers) =
-  sb.nonlinear === nothing ? sb.stage2 : sb.nonlinear
 
 
 """
@@ -789,14 +723,14 @@ function deposit!(cache::ObservablesCache, state::ResolvedFields, domain::FixedD
                         "deposit. Build the buffers with `allocate_buffers(scheme, domain; " *
                         "scalar = true)`."))
   u = take_velocity!(cache)
-  to_physical!(u, state.velocity_spectral, domain.transform_plans, _recovery_scratch(buffers))
+  to_physical!(u, state.velocity_spectral, domain.transform_plans, buffers.nonlinear)   # spent: every step has consumed it
   deposit_velocity!(cache)
   ω = take_vorticity!(cache)
-  vorticity_physical!(ω, state.velocity_spectral, domain, _recovery_scratch(buffers))
+  vorticity_physical!(ω, state.velocity_spectral, domain, buffers.nonlinear)
   deposit_vorticity!(cache)
   if state.scalar_spectral !== nothing && cache.scalar_physical !== nothing
     φ = take_scalar!(cache)
-    to_physical!(φ, state.scalar_spectral, domain.transform_plans, _recovery_scratch(buffers.scalar))
+    to_physical!(φ, state.scalar_spectral, domain.transform_plans, buffers.scalar.nonlinear)
     deposit_scalar!(cache)
   end
   deposit_max_speed!(cache, max_speed(u))
@@ -884,21 +818,14 @@ recommended_cfl(scheme::AbstractIntegrator, domain::FixedDomain) =
 
 # ————————————————————————————————————————————————————————————————————————————————————————————————
 # Display (the convention is stated once, at `SimulationDomain`'s display section). A register set
-# is its leading register through the field library's `show` (grid, element type, storage), the
-# names of the registers it holds — the set is the scheme's signature, `stage1, nonlinear` for the
-# low-storage schemes against `stage1, stage2, velocity_predictor_spectral` for `IFHeun` — and the
+# is its leading register through the field library's `show` (grid, element type, storage) and the
 # scalar set riding along, through its own display, or `no scalar` — the closing deposit refuses a
 # scalar state whose buffers carry none.
 
-_registers(buffers, names) = join((String(n) for n in names if !isnothing(getfield(buffers, n))), ", ")
-
-Base.show(io::IO, buffers::ScalarBuffers) =
-  print(io, "ScalarBuffers(", buffers.stage1, ", registers ",
-        _registers(buffers, (:stage1, :stage2, :predictor_spectral, :nonlinear)), ")")
+Base.show(io::IO, buffers::ScalarBuffers) = print(io, "ScalarBuffers(", buffers.stage1, ")")
 
 function Base.show(io::IO, buffers::IntegratorBuffers)
-  print(io, "IntegratorBuffers(", buffers.stage1, ", registers ",
-        _registers(buffers, (:stage1, :stage2, :velocity_predictor_spectral, :nonlinear)))
+  print(io, "IntegratorBuffers(", buffers.stage1)
   isnothing(buffers.scalar) ? print(io, ", no scalar") : print(io, ", scalar ", buffers.scalar)
   print(io, ")")
 end
