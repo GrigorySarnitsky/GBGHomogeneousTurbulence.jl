@@ -538,32 +538,57 @@ end
     end
     out = new_scalar_point_values(tracers)
     for (order, exact) in ((0, f(0.6)), (1, 3 * 0.6^2 + 2), (2, 6 * 0.6), (3, 6.0), (4, 0.0))
-      @test time_derivative!(out, trail; order) === out
+      derivative = time_derivative!(out, trail; order)
+      @test derivative.time == 0.6 && derivative.value === out
       @test all(isapprox(exact; atol = 1e-9), point_values(out))
-      @test point_values(time_derivative(trail; order)) ≈ point_values(out)
+      @test point_values(time_derivative(trail; order).value) ≈ point_values(out)
     end
-    # Order 0 is the newest value itself, exactly, and a new object in the allocating form.
-    @test point_values(time_derivative(trail; order = 0)) == point_values(trail[0].value)
-    @test time_derivative(trail; order = 0) !== trail[0].value
+    # The same at the time of every sample, whichever it is; `:middle` is the third of the five.
+    derivatives(t) = (f(t), 3t^2 + 2, 6t, 6.0, 0.0)
+    for (at, t) in ((0, 0.6), (-1, 0.52), (-2, 0.3), (-3, 0.25), (-4, 0.1), (:middle, 0.3)), order in 0:4
+      derivative = time_derivative(trail; order, at)
+      @test derivative.time == t
+      @test all(isapprox(derivatives(t)[order + 1]; atol = 1e-9), point_values(derivative.value))
+    end
+    # Order 0 is the sample's value itself, exactly, and a new object in the allocating form.
+    for at in (0, -3)
+      @test point_values(time_derivative(trail; order = 0, at).value) == point_values(trail[at].value)
+      @test time_derivative(trail; order = 0, at).value !== trail[at].value
+    end
     # A vector quantity, and a trail longer than one pass combines: f(t) = sin t, eleven samples.
     long = ParticleTrail(new_vector_point_values, tracers, 11)
     for n in 0:10
       push!(fill_with(sin(0.05n)), long, 0.05n)
     end
-    @test all(isapprox(cos(0.5); atol = 1e-9), point_values(time_derivative(long)))
+    @test all(isapprox(cos(0.5); atol = 1e-9), point_values(time_derivative(long).value))
+    @test all(isapprox(cos(0.25); atol = 1e-9), point_values(time_derivative(long; at = :middle).value))
   end
 
   @testset "the derivative's accuracy is the trail's length less the order" begin
     # f(t) = sin t at d evenly spaced samples: a first derivative of order d − 1 in the spacing.
-    error_at(d, h) = begin
+    # At the middle of an odd number of them, an even derivative gains one order.
+    error_at(d, h; order = 1, at = 0) = begin
       trail = ParticleTrail(new_scalar_point_values, tracers, d)
       for n in 0:d-1
         push!(fill_with(sin(1 + n * h)), trail, 1 + n * h)
       end
-      abs(point_values(time_derivative(trail))[1] - cos(1 + (d - 1) * h))
+      (time, value) = time_derivative(trail; order, at)
+      abs(point_values(value)[1] - (order == 1 ? cos(time) : -sin(time)))
     end
+    rate(d; settings...) = log2(error_at(d, 0.02; settings...) / error_at(d, 0.01; settings...))
     for d in (2, 3, 4)
-      @test d - 1.3 < log2(error_at(d, 0.02) / error_at(d, 0.01)) < d - 0.7
+      @test d - 1.3 < rate(d) < d - 0.7
+    end
+    @test 0.7 < rate(3; order = 2) < 1.3
+    @test 1.7 < rate(3; order = 2, at = :middle) < 2.3
+    @test 3.7 < rate(5; order = 2, at = :middle) < 4.3
+  end
+
+  @testset "the middle sample follows the number present" begin
+    trail = ParticleTrail(new_scalar_point_values, tracers, 5)
+    for (n, middle) in ((1, 1.0), (2, 2.0), (3, 2.0), (4, 3.0), (5, 3.0), (6, 4.0))   # the sixth drops the first
+      push!(fill_with(Float64(n)), trail, Float64(n))
+      @test time_derivative(trail; order = 0, at = :middle).time == middle
     end
   end
 
@@ -573,10 +598,14 @@ end
     @test_throws ArgumentError time_derivative!(out, trail; order = 0)   # no sample at all
     @test_throws ArgumentError time_derivative(trail)
     push!(fill_with(1.0), trail, 1.0)
-    @test point_values(time_derivative!(out, trail; order = 0)) == point_values(trail[0].value)
+    @test point_values(time_derivative!(out, trail; order = 0).value) == point_values(trail[0].value)
+    @test_throws ArgumentError time_derivative!(out, trail; order = 0, at = -1)   # not present yet
     @test_throws ArgumentError time_derivative!(out, trail)              # one sample, order 1
     push!(fill_with(2.0), trail, 2.0)
-    @test all(≈(1.0), point_values(time_derivative!(out, trail)))
+    @test all(≈(1.0), point_values(time_derivative!(out, trail).value))
+    @test_throws ArgumentError time_derivative!(out, trail; at = 1)
+    @test_throws ArgumentError time_derivative!(out, trail; at = -2)
+    @test_throws ArgumentError time_derivative!(out, trail; at = :best)
     @test_throws ArgumentError time_derivative!(out, trail; order = 2)
     @test_throws ArgumentError time_derivative!(out, trail; order = -1)
     @test_throws ArgumentError time_derivative!(trail[0].value, trail)   # the trail's own storage
@@ -609,7 +638,7 @@ end
     @test [sample.time for sample in own] == [sample.time for sample in trail]
     @test all(point_values(a.value) == point_values(b.value) for (a, b) in zip(own, trail))
     # The Lagrangian acceleration, from the cache's trail.
-    acceleration = time_derivative(trail)
+    acceleration = time_derivative(trail).value
     @test size(point_values(acceleration)) == (8, 3) && all(isfinite, point_values(acceleration))
   end
 end

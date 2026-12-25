@@ -22,6 +22,10 @@
 - `IFHeun` holds one velocity and one scalar field less, so all four schemes now need the same
   memory. `IntegratorBuffers` lost the fields `stage2` and `velocity_predictor_spectral`, which only
   `IFHeun` used.
+- `time_derivative!` and `time_derivative` take `at`, the sample of the trail at whose time to
+  differentiate: its offset, or `:middle`. The default is the newest sample, as before.
+- Breaking: both now return the pair `(time, value)`, as reading a trail does. Code that used the
+  returned derivative directly takes its `.value`.
 - `PhaseShift` holds one velocity field less, and with a scalar one scalar field less: 192 bytes per
   grid point instead of 216 in Float64, 240 instead of 272 with a scalar. Its steps make fewer passes
   over the fields, and a `PhaseShift` run differs from an earlier one at roundoff.

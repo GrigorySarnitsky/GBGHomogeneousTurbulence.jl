@@ -3712,6 +3712,19 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
 
     The transforms are the same and the arithmetic differs only in its rounding.
 
+129. **(2026-12-26, user-directed) `time_derivative!` differentiates at any sample of the trail and
+    returns the time with the value.** It differentiated at the newest sample only, where the
+    formula is one-sided. For the second derivative of the velocity, three samples make a
+    first-order formula there and a second-order one at the middle sample, with the same weights.
+    Measured on tracers in developed turbulence (``\kappa_{\max}\eta = 3``), the formula's own error was 6.2
+    percent of rms at the newest sample and 0.09 at the middle. A longer trail is no general
+    substitute, since it amplifies the interpolation error.
+
+    The keyword is `at`, the offset that indexes the trail, or `:middle`, the middle sample of those
+    present. The midpoint in time was left out: between two samples no other quantity is known to
+    pair with the derivative. Both functions return `(time, value)`, as `trail[0]` does, whatever
+    `at` is, since with `:middle` the time changes while the trail fills.
+
 ## References
 
 Works are cited author–year above and given in full here, each with its DOI where the work has one. Four do not,

@@ -104,7 +104,7 @@ const ORACLE_PROVENANCE = Dict{Symbol, Tuple{Symbol, String}}(
   :lastindex             => (:independent, "particles.jl — zero, the newest"),
   :keys                  => (:independent, "particles.jl — −2:0 for three samples"),
   :eltype                => (:structural, "the type of a sample, metadata"),
-  :time_derivative       => (:analytic, "particles.jl — exact on a polynomial through uneven times, every order through the fourth; order d − m in the spacing on sin t"),
+  :time_derivative       => (:analytic, "particles.jl — exact on a polynomial through uneven times, every order through the fourth and at every sample; order d − m in the spacing on sin t, one more at the middle"),
   :steady_linear_rate    => (:independent, "forcing.jl — A on the band and zero elsewhere, on exactly the band's modes; every mode but the mean for an unbounded band"),
   :show                  => (:structural, "a display, gated in display.jl"),
 )
