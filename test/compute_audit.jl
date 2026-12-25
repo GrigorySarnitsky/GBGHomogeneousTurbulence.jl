@@ -128,6 +128,8 @@ const TRANSFORM_GAP_HOLDERS = Dict{Tuple{Symbol, Symbol, Bool}, Holder}()
 # every cell. Transforms froze IDENTICAL: the closing deposits are the former first-stage recoveries
 # relocated, never added.
 const PASSES_BASE = Dict(
+  # PhaseShift cells re-frozen 2026-12-25 (decision 128), spectral columns only: no copy of a shifted
+  # field, and the average joins the displaced projection and divergence.
   # Re-frozen 2026-12-25 (decision 127), spectral columns only: the transport of an accumulated term
   # joins its accumulation in one pass, and no first stage copies its right-hand side.
   # Re-frozen 2026-08-23 (+2 spectral_vector everywhere): decision 61's state re-projection — one
@@ -138,27 +140,27 @@ const PASSES_BASE = Dict(
   (:RK4, :TwoThirds,  true)  => (spectral_vector = 64, physical_vector = 26, spectral_scalar = 42, physical_scalar = 5, real_spectral_scalar = 0),
   (:RK4, :HouLi,      false) => (spectral_vector = 59, physical_vector = 16, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   (:RK4, :HouLi,      true)  => (spectral_vector = 64, physical_vector = 26, spectral_scalar = 42, physical_scalar = 5, real_spectral_scalar = 0),
-  (:RK4, :PhaseShift, false) => (spectral_vector = 114, physical_vector = 31, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK4, :PhaseShift, true)  => (spectral_vector = 124, physical_vector = 51, spectral_scalar = 82, physical_scalar = 10, real_spectral_scalar = 0),
+  (:RK4, :PhaseShift, false) => (spectral_vector = 104, physical_vector = 31, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK4, :PhaseShift, true)  => (spectral_vector = 114, physical_vector = 51, spectral_scalar = 62, physical_scalar = 10, real_spectral_scalar = 0),
   (:RK3, :TwoThirds,  true)  => (spectral_vector = 38, physical_vector = 16, spectral_scalar = 24, physical_scalar = 3, real_spectral_scalar = 0),
   (:RK3, :HouLi,      false) => (spectral_vector = 35, physical_vector = 10, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   (:RK3, :HouLi,      true)  => (spectral_vector = 38, physical_vector = 16, spectral_scalar = 24, physical_scalar = 3, real_spectral_scalar = 0),
-  (:RK3, :PhaseShift, false) => (spectral_vector = 68, physical_vector = 19, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK3, :PhaseShift, true)  => (spectral_vector = 74, physical_vector = 31, spectral_scalar = 48, physical_scalar = 6, real_spectral_scalar = 0),
+  (:RK3, :PhaseShift, false) => (spectral_vector = 62, physical_vector = 19, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK3, :PhaseShift, true)  => (spectral_vector = 68, physical_vector = 31, spectral_scalar = 36, physical_scalar = 6, real_spectral_scalar = 0),
   # IFSSPRK3 (decision 80): the same cells as :RK3 — each combination of terms under two different
   # factors is an update and an accumulation, as RK3's later stages are.
   (:SSPRK3, :TwoThirds,  false) => (spectral_vector = 35, physical_vector = 10, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   (:SSPRK3, :TwoThirds,  true)  => (spectral_vector = 38, physical_vector = 16, spectral_scalar = 24, physical_scalar = 3, real_spectral_scalar = 0),
   (:SSPRK3, :HouLi,      false) => (spectral_vector = 35, physical_vector = 10, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   (:SSPRK3, :HouLi,      true)  => (spectral_vector = 38, physical_vector = 16, spectral_scalar = 24, physical_scalar = 3, real_spectral_scalar = 0),
-  (:SSPRK3, :PhaseShift, false) => (spectral_vector = 68, physical_vector = 19, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:SSPRK3, :PhaseShift, true)  => (spectral_vector = 74, physical_vector = 31, spectral_scalar = 48, physical_scalar = 6, real_spectral_scalar = 0),
+  (:SSPRK3, :PhaseShift, false) => (spectral_vector = 62, physical_vector = 19, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:SSPRK3, :PhaseShift, true)  => (spectral_vector = 68, physical_vector = 31, spectral_scalar = 36, physical_scalar = 6, real_spectral_scalar = 0),
   (:RK2, :TwoThirds,  false) => (spectral_vector = 23, physical_vector = 7, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   (:RK2, :TwoThirds,  true)  => (spectral_vector = 25, physical_vector = 11, spectral_scalar = 15, physical_scalar = 2, real_spectral_scalar = 0),
   (:RK2, :HouLi,      false) => (spectral_vector = 23, physical_vector = 7, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   (:RK2, :HouLi,      true)  => (spectral_vector = 25, physical_vector = 11, spectral_scalar = 15, physical_scalar = 2, real_spectral_scalar = 0),
-  (:RK2, :PhaseShift, false) => (spectral_vector = 45, physical_vector = 13, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK2, :PhaseShift, true)  => (spectral_vector = 49, physical_vector = 21, spectral_scalar = 31, physical_scalar = 4, real_spectral_scalar = 0),
+  (:RK2, :PhaseShift, false) => (spectral_vector = 41, physical_vector = 13, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK2, :PhaseShift, true)  => (spectral_vector = 45, physical_vector = 21, spectral_scalar = 23, physical_scalar = 4, real_spectral_scalar = 0),
 )
 
 # The fusion gaps' claims, by shape class, live in audit_ops.jl (FUSION_GAP_HOLDERS), shared with the
@@ -344,8 +346,8 @@ end
   @testset "op lists name real displaced registers" begin
     PB = GBGHomogeneousTurbulence.Generator.PhaseShiftBuffers
     @test all(f -> f in fieldnames(PB),
-              (:to_shifted, :back, :back_dealiased, :velocity_shifted, :u_shifted, :omega_shifted,
-               :scalar_shifted, :scalar_copy, :phi_shifted))
+              (:to_shifted, :back, :back_dealiased, :u_shifted, :omega_shifted,
+               :scalar_shifted, :phi_shifted))
     # `u_shifted` remains a register the displaced evaluation needs today. The backend's cross
     # product is now alias-safe by construction (its former guard is retired), so landing displaced
     # values on spent registers is no longer blocked — that reuse is scheduled with the cache's

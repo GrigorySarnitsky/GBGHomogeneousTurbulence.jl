@@ -89,7 +89,8 @@ end
 # (−1 sv — the closing and substage recoveries write through a dead stage register); the scalar's
 # copy register is gone (−1 ss) and its physical field register IS the scalar chart now (φ moved
 # from the buffers to the cache, net zero). The PhaseShift cells still carry the displaced-
-# evaluation scratch on top (+1 sv, +2 pv; scalar +2 ss +1 ps).
+# evaluation scratch on top (+2 pv; scalar +1 ss +1 ps; the +1 sv and a second +1 ss went with
+# decision 128).
 # The real_spectral_scalar column is ZERO throughout, and the zero is the point (2026-07-28,
 # decision 35): a rate
 # array existed only where a forcing supplied a steady rate, so an unforced field — and the
@@ -100,8 +101,8 @@ const BASE = Dict(
   (:RK3, :TwoThirds,  true)  => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 3, physical_scalar = 1, real_spectral_scalar = 0),
   (:RK3, :HouLi,      false) => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   (:RK3, :HouLi,      true)  => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 3, physical_scalar = 1, real_spectral_scalar = 0),
-  (:RK3, :PhaseShift, false) => (spectral_vector = 5, physical_vector = 4, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK3, :PhaseShift, true)  => (spectral_vector = 5, physical_vector = 4, spectral_scalar = 5, physical_scalar = 2, real_spectral_scalar = 0),
+  (:RK3, :PhaseShift, false) => (spectral_vector = 4, physical_vector = 4, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK3, :PhaseShift, true)  => (spectral_vector = 4, physical_vector = 4, spectral_scalar = 4, physical_scalar = 2, real_spectral_scalar = 0),
   # IFSSPRK3 (decision 80): the SAME cells as :RK3 in every configuration, and the equality is the
   # point — the scheme was designed into RK3's register shape (stage state + nonlinear; the
   # accumulator's role played by the state itself), so TurTLE's tableau costs nothing over the
@@ -110,16 +111,16 @@ const BASE = Dict(
   (:SSPRK3, :TwoThirds,  true)  => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 3, physical_scalar = 1, real_spectral_scalar = 0),
   (:SSPRK3, :HouLi,      false) => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   (:SSPRK3, :HouLi,      true)  => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 3, physical_scalar = 1, real_spectral_scalar = 0),
-  (:SSPRK3, :PhaseShift, false) => (spectral_vector = 5, physical_vector = 4, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:SSPRK3, :PhaseShift, true)  => (spectral_vector = 5, physical_vector = 4, spectral_scalar = 5, physical_scalar = 2, real_spectral_scalar = 0),
+  (:SSPRK3, :PhaseShift, false) => (spectral_vector = 4, physical_vector = 4, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:SSPRK3, :PhaseShift, true)  => (spectral_vector = 4, physical_vector = 4, spectral_scalar = 4, physical_scalar = 2, real_spectral_scalar = 0),
   # IFLowStorageRK4 (decision 85): the SAME cells as :RK3 in every configuration — the
   # Carpenter–Kennedy 2N pair adds stages, not registers; the equality IS the claim.
   (:RK4, :TwoThirds,  false) => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   (:RK4, :TwoThirds,  true)  => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 3, physical_scalar = 1, real_spectral_scalar = 0),
   (:RK4, :HouLi,      false) => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   (:RK4, :HouLi,      true)  => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 3, physical_scalar = 1, real_spectral_scalar = 0),
-  (:RK4, :PhaseShift, false) => (spectral_vector = 5, physical_vector = 4, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK4, :PhaseShift, true)  => (spectral_vector = 5, physical_vector = 4, spectral_scalar = 5, physical_scalar = 2, real_spectral_scalar = 0),
+  (:RK4, :PhaseShift, false) => (spectral_vector = 4, physical_vector = 4, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK4, :PhaseShift, true)  => (spectral_vector = 4, physical_vector = 4, spectral_scalar = 4, physical_scalar = 2, real_spectral_scalar = 0),
   # IFHeun: the SAME cells as :RK3 since 2026-12-25 (decision 127), one spectral vector and one
   # spectral scalar fewer: the corrector's first half goes straight into the state, so the second
   # stage's right-hand side reuses the first's register.
@@ -127,13 +128,12 @@ const BASE = Dict(
   (:RK2, :TwoThirds,  true)  => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 3, physical_scalar = 1, real_spectral_scalar = 0),
   (:RK2, :HouLi,      false) => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
   (:RK2, :HouLi,      true)  => (spectral_vector = 4, physical_vector = 2, spectral_scalar = 3, physical_scalar = 1, real_spectral_scalar = 0),
-  (:RK2, :PhaseShift, false) => (spectral_vector = 5, physical_vector = 4, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
-  (:RK2, :PhaseShift, true)  => (spectral_vector = 5, physical_vector = 4, spectral_scalar = 5, physical_scalar = 2, real_spectral_scalar = 0),
+  (:RK2, :PhaseShift, false) => (spectral_vector = 4, physical_vector = 4, spectral_scalar = 0, physical_scalar = 0, real_spectral_scalar = 0),
+  (:RK2, :PhaseShift, true)  => (spectral_vector = 4, physical_vector = 4, spectral_scalar = 4, physical_scalar = 2, real_spectral_scalar = 0),
 )
 # (History: the PhaseShift displaced-velocity register was once tried on the generator's spent
-# product scratch and REVERTED (2026-07-31) — the then-guarded `cross!` allocated per stage; the
-# alias-safe kernel has since landed PF-side and the retake is the Lamb-into-vorticity candidate of
-# the cache strand. PF adoption 2026-08-05/06: the stored translation kernels and the
+# product scratch and REVERTED (2026-07-31) — the then-guarded `cross!` allocated per stage. The
+# alias-safe kernel landed PF-side in August, and the register went with decision 128. PF adoption 2026-08-05/06: the stored translation kernels and the
 # integrating-factor register left the cells (PF decision 50, HT decision 39).)
 
 # What the stochastic forcing holds instead of field-scale arrays: its process and draw scratch live on
@@ -218,7 +218,8 @@ const FRAME = (spectral_vector = 0, physical_vector = 0, spectral_scalar = 0,
 # both ledgers by construction — but unlike the O(N) axis multipliers and shell vectors it groups
 # with, it is NOT small on GPU: measured 2026-08-25/26 on CUDA and ROCm it is COMPARABLE TO THE
 # WHOLE WORKING SET. Precisely, excess/ledger is 1.45 under TwoThirds (both grids) and 0.97 under
-# PhaseShift, whose ledger is larger — 9 field-scale arrays against 6 — while the plan set is not.
+# PhaseShift, whose ledger was larger — 9 field-scale arrays against 6, 8 since decision 128 — while
+# the plan set is not.
 # The plan set depends on the field TYPES a run transforms, never on the scheme or the dealiasing.
 #
 # WHAT IT IS (established 2026-08-26 by reading CUDA.jl and then MEASURING ON THE CARD, after three
@@ -381,8 +382,9 @@ end
 # From 2026-08-06 every cell was reported AT its bound. That held only because the bound counted the
 # charts as live across the whole step, and every scratch register from its first use to its last; with
 # liveness counted by value (2026-10-19) two gaps show, and both are claimed below; decision 127 took
-# one register from IFHeun, whose new order needs one fewer again. Mask cells of the
-# three-stage and five-stage schemes still sit at the bound.
+# one register from IFHeun, whose new order needs one fewer again under a mask. Decision 128 brought
+# every PhaseShift cell's spectral classes to the bound; mask cells of the three-stage and
+# five-stage schemes still sit at it.
 const GAP_HOLDERS = let claims = Dict{Tuple{Symbol, Symbol, Bool}, Dict{Symbol, Holder}}()
   for scheme in (:RK3, :RK4, :SSPRK3, :RK2), scalar in (false, true)
     if scheme === :RK2
@@ -392,10 +394,6 @@ const GAP_HOLDERS = let claims = Dict{Tuple{Symbol, Symbol, Bool}, Dict{Symbol, 
     end
     displaced = Dict{Symbol, Holder}(:physical_vector => DISPLACED_BESIDE_SPENT_CHARTS)
     scalar && (displaced[:physical_scalar] = DISPLACED_BESIDE_SPENT_CHARTS)
-    if scheme === :RK2
-      displaced[:spectral_vector] = IFHEUN_STAGE_REGISTERS
-      scalar && (displaced[:spectral_scalar] = IFHEUN_STAGE_REGISTERS)
-    end
     claims[(scheme, :PhaseShift, scalar)] = displaced
   end
   claims

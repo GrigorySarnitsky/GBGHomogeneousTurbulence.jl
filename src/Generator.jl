@@ -34,7 +34,6 @@ module Generator
 using GBGPeriodicFields
 using ..SimulationDomain: FixedDomain, DealiasingStrategy, TwoThirds, HouLi, PhaseShift,
                           new_vector_field_spectral, new_vector_field_physical, new_scalar_field_spectral, new_scalar_field_physical
-using ..Observables: vorticity_physical!
 using ..Forcing: AbstractForcing, NoForcing, VarianceController,
                  steady_linear_rate, project_forcing!, prepare_forcing!,
                  add_forcing_source!
@@ -152,22 +151,21 @@ FlowConditions(; viscosity, schmidt, velocity_forcing, scalar_forcing) =
 # Phase-shift dealiasing scratch + the two translation kernels (present only when `dealiasing isa
 # PhaseShift`). The kernels are built once from the half-cell displacement; the scalar fields are
 # `nothing` for a velocity-only run.
-struct PhaseShiftBuffers{K, KB, VS, VP, SS, SP}
+struct PhaseShiftBuffers{K, KB, VP, SS, SP}
   to_shifted::K                   # translation kernel: recover a field on the grid displaced by +½ cell
   back::K                         # translation kernel: shift a displaced term back to the grid
-  back_dealiased::KB              # back ∘ the spherical truncation, composed once — the final averaging convolve's kernel
-  velocity_shifted::VS            # û on the displaced grid, then the displaced nonlinear term
+  back_dealiased::KB              # back ∘ the spherical truncation, composed once — the averaging passes' kernel
   u_shifted::VP                   # velocity recovered on the displaced grid
   omega_shifted::VP               # vorticity recovered on the displaced grid
-  scalar_shifted::SS              # φ̂ on the displaced grid, then the displaced flux divergence (or nothing)
-  scalar_copy::SS                 # recovery scratch for the displaced scalar (or nothing)
+  scalar_shifted::SS              # φ̂ on the displaced grid, consumed by its recovery (or nothing)
   phi_shifted::SP                 # scalar recovered on the displaced grid (or nothing)
 end
 
 # Build the two translation kernels once (offset = half a cell), their composition with the
-# spherical truncation (the averaging convolve applies both in one pass), and the
-# displaced-evaluation scratch; the scalar fields only when a scalar is evolved. A scalar kernel
-# translates a vector or scalar field alike.
+# spherical truncation (the averaging passes apply both at once), and the displaced-evaluation
+# scratch; the scalar fields only when a scalar is evolved. A scalar kernel translates a vector or
+# scalar field alike. No vector in spectral representation is among them: the displaced evaluation
+# works in the generator's product scratch.
 function PhaseShiftBuffers(domain::FixedDomain, scalar::Bool)
   δ = 0.5 .* domain.grid.grid_spacing
   back = translation_kernel(domain.multipliers, δ)
@@ -175,9 +173,7 @@ function PhaseShiftBuffers(domain::FixedDomain, scalar::Bool)
     translation_kernel(domain.multipliers, .-δ),              # sample on the +½-cell grid (negated offset)
     back,
     convolve(domain.dealias, back),                           # 𝔻 ∘ back — kilobytes, never a field
-    new_vector_field_spectral(domain),
     new_vector_field_physical(domain), new_vector_field_physical(domain),
-    scalar ? new_scalar_field_spectral(domain) : nothing,
     scalar ? new_scalar_field_spectral(domain) : nothing,
     scalar ? new_scalar_field_physical(domain) : nothing,
   )
@@ -500,25 +496,31 @@ end
 
 # Phase-shift: average the primary and the half-cell-displaced evaluation (cancels the odd-parity
 # aliases); the spherical `domain.dealias` truncation removes the surviving two-axis aliases, folded
-# into the passes rather than swept separately — the primary carries it inside its projection, and
-# the displaced term picks it up through the composed shift-back∘truncation kernel of the averaging
-# convolve, so no whole-field truncation pass remains.
+# into the passes rather than swept separately — each term carries it inside its projection, the
+# displaced one through the composed shift-back∘truncation kernel, so no whole-field truncation pass
+# remains.
 function _velocity_nonlinear!(::PhaseShift, nonlinear, generator, û, u, ω_consumed, domain::FixedDomain)
   phase_shift = generator.phase_shift
   product_spectral = generator.product_spectral
   T = field_scalar_type(nonlinear)
   _velocity_advective_term!(nonlinear, u, ω_consumed, domain, product_spectral, domain.dealias)   # primary, truncated
-  convolve!(phase_shift.velocity_shifted, û, phase_shift.to_shifted)                                   # û on the displaced grid
-  to_physical!(phase_shift.u_shifted, phase_shift.velocity_shifted, domain.transform_plans, product_spectral)
-  vorticity_physical!(phase_shift.omega_shifted, phase_shift.velocity_shifted, domain, product_spectral)
+  # The product scratch serves the whole displaced evaluation: each recovery consumes it, so û is
+  # shifted once per recovery, and no register holds the shifted field between them.
+  convolve!(product_spectral, û, phase_shift.to_shifted)                                          # û on the displaced grid
+  to_physical!(phase_shift.u_shifted, product_spectral, domain.transform_plans)
+  curl!(product_spectral, û, domain.multipliers)
+  convolve!(product_spectral, product_spectral, phase_shift.to_shifted)                           # ω̂ on the displaced grid
+  to_physical!(phase_shift.omega_shifted, product_spectral, domain.transform_plans)
   # The displaced assembly consumes ω_shifted only, so u_shifted still holds this stage's displaced
   # velocity — left fresh for the scalar assembly of the SAME stage (the freshness contract that
   # deletes its re-recovery, decision 45).
   generator.displaced_velocity_source = û
-  _velocity_advective_term!(phase_shift.velocity_shifted, phase_shift.u_shifted, phase_shift.omega_shifted, domain, product_spectral)
-  # Shift-back, two-grid average, and truncation in ONE α/β convolve: ½·(𝔻⊙back)⊙(displaced) +
-  # ½·(primary, already truncated) — the composed kernel is built once at construction.
-  convolve!(nonlinear, phase_shift.velocity_shifted, phase_shift.back_dealiased, T(1 // 2), T(1 // 2))
+  cross!(phase_shift.omega_shifted, phase_shift.u_shifted, phase_shift.omega_shifted)
+  to_spectral!(product_spectral, phase_shift.omega_shifted, domain.transform_plans)
+  # Projection, shift-back, truncation and two-grid average in ONE pass: ½·(𝔻⊙back)⊙ℙ(displaced) +
+  # ½·(primary, already truncated) — the shift-back is a scalar per mode, so it commutes with ℙ.
+  helmholtz_projection!(nonlinear, product_spectral, domain.multipliers, phase_shift.back_dealiased,
+                        T(1 // 2), T(1 // 2))
   return nonlinear
 end
 
@@ -666,10 +668,9 @@ function _scalar_nonlinear!(::DealiasingStrategy, nonlinear, generator, û, φ̂
 end
 
 # Phase-shift: average the primary and half-cell-displaced flux divergences (cancels the odd-parity
-# aliases); the spherical truncation and the −∇· sign fold into the passes — the primary carries
-# both inside its divergence, the displaced term picks the truncation up through the composed
-# shift-back∘truncation kernel and the sign through the averaging α — so no whole-field truncation
-# pass remains.
+# aliases); the spherical truncation and the −∇· sign fold into the passes — each term carries both
+# inside its divergence, the displaced one through the composed shift-back∘truncation kernel and the
+# averaging weight — so no whole-field truncation pass remains.
 function _scalar_nonlinear!(::PhaseShift, nonlinear, generator, û, φ̂, u_consumed, φ, domain::FixedDomain,
                             displaced_velocity_current::Bool = false)
   phase_shift = generator.phase_shift
@@ -693,18 +694,18 @@ function _scalar_nonlinear!(::PhaseShift, nonlinear, generator, û, φ̂, u_cons
   # different stage's velocity a moment later and `===` cannot tell the two apart. Defaulting to the
   # rebuild makes a hand-run pairing correct rather than quietly wrong.
   if !(displaced_velocity_current && generator.displaced_velocity_source === û)
-    convolve!(phase_shift.velocity_shifted, û, phase_shift.to_shifted)                                   # û on the displaced grid
-    to_physical!(phase_shift.u_shifted, phase_shift.velocity_shifted, domain.transform_plans, product_spectral)
+    convolve!(product_spectral, û, phase_shift.to_shifted)                                        # û on the displaced grid
+    to_physical!(phase_shift.u_shifted, product_spectral, domain.transform_plans)
   end
   generator.displaced_velocity_source = nothing     # the flux below consumes u_shifted
-  convolve!(phase_shift.scalar_shifted, φ̂, phase_shift.to_shifted)                                       # φ̂ on the displaced grid
-  to_physical!(phase_shift.phi_shifted, phase_shift.scalar_shifted, domain.transform_plans, phase_shift.scalar_copy)
-  _scalar_flux!(product_spectral, phase_shift.u_shifted, phase_shift.phi_shifted, domain)                # (u_s φ_s)^, formed over u_s
-  divergence!(phase_shift.scalar_shifted, product_spectral, domain.multipliers)                          # displaced ∇·, still on the displaced grid
+  convolve!(phase_shift.scalar_shifted, φ̂, phase_shift.to_shifted)                                # φ̂ on the displaced grid
+  to_physical!(phase_shift.phi_shifted, phase_shift.scalar_shifted, domain.transform_plans)       # consumes scalar_shifted
+  _scalar_flux!(product_spectral, phase_shift.u_shifted, phase_shift.phi_shifted, domain)         # (u_s φ_s)^, formed over u_s
   # The shift-back symbol commutes through the iκ· contraction (iκ·(ĝ v̂) = ĝ (iκ·v̂)), so it rides
-  # the averaging convolve with the truncation composed in and the sign on α:
+  # the divergence with the truncation composed in, and the averaging weights carry the sign:
   # −½·(𝔻⊙back)⊙(displaced ∇·) + ½·(primary, already −𝔻∇·).
-  convolve!(nonlinear, phase_shift.scalar_shifted, phase_shift.back_dealiased, T(-1 // 2), T(1 // 2))
+  divergence!(nonlinear, product_spectral, domain.multipliers, phase_shift.back_dealiased,
+              T(-1 // 2), T(1 // 2))
   return nonlinear
 end
 
@@ -749,7 +750,7 @@ Base.show(io::IO, conditions::FlowConditions) =
         ", velocity_forcing ", conditions.velocity_forcing, ", scalar_forcing ", conditions.scalar_forcing, ")")
 
 function Base.show(io::IO, buffers::PhaseShiftBuffers)
-  print(io, "PhaseShiftBuffers(", buffers.velocity_shifted)
+  print(io, "PhaseShiftBuffers(", buffers.u_shifted)
   isnothing(buffers.scalar_shifted) ? print(io, ", no scalar") :
     print(io, ", scalar_shifted ", buffers.scalar_shifted)
   print(io, ")")

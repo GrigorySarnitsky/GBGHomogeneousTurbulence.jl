@@ -3697,6 +3697,21 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     remains is the projection, accumulation and update as one pass, which needs an operation writing
     two fields.
 
+128. **(2026-12-25, user-directed) `PhaseShift`'s displaced evaluation works in the generator's product
+    scratch.** It kept two fields in spectral representation of its own: the displaced velocity,
+    later the displaced term before the average, and a copy of the displaced scalar. The first was
+    tried on the product scratch on 28 July and reverted on 31 July, because the field library's
+    cross product then allocated when it wrote over an operand. That was fixed by August and the
+    retake was never made. The copy protected a field no one read again.
+
+    Each recovery now consumes the product scratch, so ``\hat{\boldsymbol{u}}`` is displaced once for the
+    velocity and once for the vorticity, and the displaced term goes into the average inside its own
+    projection, or for the scalar its own divergence. At ``256^{3}`` in double precision this frees
+    387 MiB, and 129 MiB more with a scalar. Every spectral class of the `PhaseShift` cells sits at
+    its liveness bound; the two displaced vectors in physical representation stay an open claim.
+
+    The transforms are the same and the arithmetic differs only in its rounding.
+
 ## References
 
 Works are cited author–year above and given in full here, each with its DOI where the work has one. Four do not,

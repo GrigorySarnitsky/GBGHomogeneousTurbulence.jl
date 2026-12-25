@@ -7,7 +7,7 @@
 # For an UNFORCED scalar that makes `scalar = false` a legitimate configuration — and under
 # `TwoThirds` and `HouLi` it demonstrably is: the scalar advances bit-identically either way
 # (checked below). But the same flag also, undocumented, gates the `PhaseShiftBuffers` scalar
-# scratch (`Generator.jl:260` → `Generator.jl:126–140`), leaving `scalar_shifted` / `scalar_copy` /
+# scratch (`Generator.jl:260` → `Generator.jl:126–140`), leaving `scalar_shifted` /
 # `phi_shifted` as `nothing`. `step!`'s `has_scalar` comes from `state.scalar_spectral`, not from the
 # generator, so `scalar_rhs!` reaches `convolve!(phase_shift.scalar_shifted, φ̂, …)`
 # (`Generator.jl:548`) with a `nothing` destination.

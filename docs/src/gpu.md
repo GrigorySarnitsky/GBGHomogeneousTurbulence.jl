@@ -27,10 +27,10 @@ the polynomial, lower-order terms included.
 | `TwoThirds()` | `Float32` | yes | 88 | 11.0 GiB | 37.2 GiB | 88.1 GiB |
 | `TwoThirds()` | `Float64` | no | 144 | 18.0 GiB | 60.9 GiB | 144.2 GiB |
 | `TwoThirds()` | `Float64` | yes | 176 | 22.1 GiB | 74.4 GiB | 176.2 GiB |
-| `PhaseShift()` | `Float32` | no | 108 | 13.5 GiB | 45.6 GiB | 108.1 GiB |
-| `PhaseShift()` | `Float32` | yes | 136 | 17.0 GiB | 57.5 GiB | 136.2 GiB |
-| `PhaseShift()` | `Float64` | no | 216 | 27.1 GiB | 91.3 GiB | 216.2 GiB |
-| `PhaseShift()` | `Float64` | yes | 272 | 34.1 GiB | 114.9 GiB | 272.3 GiB |
+| `PhaseShift()` | `Float32` | no | 96 | 12.0 GiB | 40.6 GiB | 96.1 GiB |
+| `PhaseShift()` | `Float32` | yes | 120 | 15.0 GiB | 50.7 GiB | 120.1 GiB |
+| `PhaseShift()` | `Float64` | no | 192 | 24.0 GiB | 81.1 GiB | 192.2 GiB |
+| `PhaseShift()` | `Float64` | yes | 240 | 30.1 GiB | 101.4 GiB | 240.3 GiB |
 
 The table holds for every forcing, for [`HouLi()`](@ref GBGHomogeneousTurbulence.SimulationDomain.HouLi) as for
 `TwoThirds()`, and for every integrator. `HouLi(materialized = true)`, which stores the filter per mode

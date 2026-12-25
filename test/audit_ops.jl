@@ -122,11 +122,10 @@ const VALUE_CLASS = Dict(
   :û => :spectral_vector, :ps => :spectral_vector,
   :hu => :spectral_vector, :nl => :spectral_vector,
   :s => :spectral_vector, :sb_s => :spectral_scalar,
-  :vshift => :spectral_vector,
   :chart_u => :physical_vector, :chart_ω => :physical_vector,
   :ushift => :physical_vector, :ωshift => :physical_vector,
   :φ̂ => :spectral_scalar,
-  :sb_nl => :spectral_scalar, :sb_h => :spectral_scalar, :sshift => :spectral_scalar, :scopy => :spectral_scalar,
+  :sb_nl => :spectral_scalar, :sb_h => :spectral_scalar, :sshift => :spectral_scalar,
   :chart_φ => :physical_scalar, :pshift => :physical_scalar,
 )
 # Values live at the ENDS of the op list — because the DYNAMICS of the iteration says so: the state
@@ -187,9 +186,9 @@ end
 # Lamb vector u×ω forms IN PLACE over ω's register (decision 41 — the alias-safe cross), so the assembly
 # consumes ω and owns no physical product array. A mask strategy (TwoThirds / HouLi) evaluates once
 # and low-passes; PhaseShift also reads the stage's SPECTRAL velocity `uspec` for the
-# half-cell-displaced evaluation through the generator's PhaseShiftBuffers registers, averages the
-# two grids (the shift-back riding the averaging convolve as one fused α/β pass — the PF-triage free
-# win, 2026-07-19), and truncates spherically. `source` appends the additive forcing's per-stage write
+# half-cell-displaced evaluation, whose spectral work all runs through the product scratch, and
+# averages the two grids and truncates spherically inside the displaced projection's own pass
+# (decision 128). `source` appends the additive forcing's per-stage write
 # (the OU's add_forcing_source!, a band-sized write into the assembled term).
 function _velocity_assembly(uspec, u, ω, out; source = false, phase_shift = false)
   ops = [
@@ -199,15 +198,14 @@ function _velocity_assembly(uspec, u, ω, out; source = false, phase_shift = fal
   ]
   if phase_shift
     append!(ops, [
-      Op("shift û",            [uspec],            [:vshift]),
-      Op("shifted copy",       [:vshift],          [:ps]),
-      Op("shifted u recovery", [:ps],              [:ushift]),
-      Op("shifted curl",       [:vshift],          [:ps]),
-      Op("shifted ω recovery", [:ps],              [:ωshift]),
-      Op("cross u×ω",          [:ushift, :ωshift], [:ωshift]),
-      Op("flux→spectral",      [:ωshift],          [:ps]),
-      Op("Leray projection",   [:ps],              [:vshift]),
-      Op("shift-back average", [out, :vshift],     [out]),
+      Op("shift û",               [uspec],            [:ps]),
+      Op("shifted u recovery",    [:ps],              [:ushift]),
+      Op("curl û",                [uspec],            [:ps]),
+      Op("shift ω̂",               [:ps],              [:ps]),
+      Op("shifted ω recovery",    [:ps],              [:ωshift]),
+      Op("cross u×ω",             [:ushift, :ωshift], [:ωshift]),
+      Op("flux→spectral",         [:ωshift],          [:ps]),
+      Op("averaging projection",  [out, :ps],         [out]),
     ])
   end
   # No separate dealias op: a mask strategy folds the kernel into the projection's own pass, and
@@ -241,12 +239,10 @@ function _scalar_assembly(uspec, φspec, u, out; recover = false, sscratch = :sb
   if phase_shift
     append!(ops, [
       Op("shift φ̂",           [φspec],          [:sshift]),
-      Op("shifted copy φ̂",    [:sshift],        [:scopy]),
-      Op("shifted φ recovery", [:scopy],         [:pshift]),
+      Op("shifted φ recovery", [:sshift],        [:pshift]),
       Op("flux uφ",            [:ushift, :pshift], [:ushift]),
       Op("flux→spectral",      [:ushift],        [:ps]),
-      Op("divergence",         [:ps],            [:sshift]),
-      Op("shift-back average", [out, :sshift],   [out]),
+      Op("averaging divergence", [out, :ps],     [out]),
     ])
   end
   # No separate dealias op — folded as in the velocity assembly (decision 39).
@@ -604,13 +600,12 @@ const DISPLACED_BESIDE_SPENT_CHARTS = Holder(
   "recoveries write over the stage's physical velocity, which velocity_rhs! now only reads.")
 const IFHEUN_STAGE_REGISTERS = Holder(
   "IFHEUN STAGE REGISTERS", :FIX,
-  "IFHeun's unforced operation order needs one spectral vector fewer than it allocates, about 384 MiB " *
-  "at 256³ / Float64: the predictor state is spent when the generator's product register (under " *
-  "PhaseShift, its displaced one) is first written, so the two could share an array. A forcing that " *
-  "measures the stage field, ConstantPower or VarianceController, reads the predictor after that " *
-  "write, so under a mask the merge would hold for the other forcings only. With PhaseShift and a " *
-  "scalar one spectral scalar is spare as well, the predictor scalar against the displaced-scalar " *
-  "copy register. (The second stage register went with decision 127.)")
+  "Under a mask, IFHeun's unforced operation order needs one spectral vector fewer than it allocates, " *
+  "about 384 MiB at 256³ / Float64: the predictor state is spent when the generator's product register " *
+  "is first written, so the two could share an array. A forcing that measures the stage field, " *
+  "ConstantPower or VarianceController, reads the predictor after that write, so the merge would hold " *
+  "for the other forcings only. PhaseShift reads the predictor for its displaced evaluation and has " *
+  "nothing spare. (The second stage register went with decision 127.)")
 const ALL_HOLDERS = (UNUSED_FUSION, DEVICE_PLAN_BUFFERS, DISPLACED_BESIDE_SPENT_CHARTS, IFHEUN_STAGE_REGISTERS,
                      TRANSFORM_PLANNING, SEEDING_NOISE_FIELD, FULL_STRAIN_TENSORS,
                      HOST_SIDE_FORCING_SCALARS, UNFUSED_QUADRATIC_REDUCTIONS,
@@ -702,9 +697,9 @@ const OP_COST = Dict(
   "add OU source"             => _cost(:noop),
 )
 # Plain pointwise ops — passes are their symbolic reads and writes alone.
-for name in ("copy û", "copy φ̂", "shifted copy", "shifted copy φ̂", "curl û", "shifted curl",
+for name in ("copy û", "copy φ̂", "curl û",
              "cross u×ω", "Leray projection", "divergence", "flux uφ",
-             "shift û", "shift φ̂", "shift-back average",
+             "shift û", "shift ω̂", "shift φ̂", "averaging projection", "averaging divergence",
              "accumulate hu", "accumulate hφ", "û ← E(û+B·hu)", "φ̂ ← E(φ̂+B·hφ)",
              "s ← E(û+Δt·N̂)", "sφ ← E(φ̂+Δt·N̂)", "s ← E⁻(s+Δt·N̂)", "sφ ← E⁻(sφ+Δt·N̂)",
              "s ← ¾E·û+¼s", "sφ ← ¾E·φ̂+¼sφ", "nl ← ⅓E·û+⅔Δt·nl", "sb_nl ← ⅓E·φ̂+⅔Δt·sb_nl",

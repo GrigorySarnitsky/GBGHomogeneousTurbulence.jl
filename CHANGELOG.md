@@ -22,6 +22,9 @@
 - `IFHeun` holds one velocity and one scalar field less, so all four schemes now need the same
   memory. `IntegratorBuffers` lost the fields `stage2` and `velocity_predictor_spectral`, which only
   `IFHeun` used.
+- `PhaseShift` holds one velocity field less, and with a scalar one scalar field less: 192 bytes per
+  grid point instead of 216 in Float64, 240 instead of 272 with a scalar. Its steps make fewer passes
+  over the fields, and a `PhaseShift` run differs from an earlier one at roundoff.
 
 ## 0.3.0 — 2026-12-22
 
