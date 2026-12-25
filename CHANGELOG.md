@@ -5,6 +5,8 @@
 - Fixed: `read_state` on a GPU returned the state of a `StochasticOU` forcing on the CPU, so
   `Simulation` refused to continue a run from it. The forcing state now comes back on the domain's
   backend with the fields. Checkpoints read with `read_simulation` were not affected.
+- Fixed: a `StochasticOU` built on one domain and run on a coarser one was not checked against the
+  run's dealiasing cutoff, and could fill modes the dealiasing holds empty. It is now refused.
 - A forcing state on another storage backend than the domain is now refused for that reason.
 
 ## 0.3.0 — 2026-12-22
