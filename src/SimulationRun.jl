@@ -1498,7 +1498,9 @@ end
 function _push_and_test!(m::StationarityMonitor, elapsed_turn, ε, φ2, S)
   if isempty(m.turn) || elapsed_turn - m.turn[end] ≥ m.sample_gap
     push!(m.turn, elapsed_turn); push!(m.eps, ε); push!(m.phi2, φ2); push!(m.skew, S)
-    while length(m.turn) > 2 && m.turn[1] < elapsed_turn - m.window_turnovers - m.sample_gap
+    # The newest sample at or before the window's start stays, however far back it lies: the coverage
+    # test below needs one, and the samples may be further apart than `sample_gap` when steps are long.
+    while length(m.turn) > 1 && m.turn[2] ≤ elapsed_turn - m.window_turnovers
       popfirst!(m.turn); popfirst!(m.eps); popfirst!(m.phi2); popfirst!(m.skew)
     end
   end

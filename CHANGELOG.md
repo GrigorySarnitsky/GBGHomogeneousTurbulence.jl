@@ -10,6 +10,8 @@
 - Fixed: in Float32 the `TwoThirds` and `PhaseShift` masks could drop the modes lying exactly on the
   dealiasing cutoff. They are kept, as in Float64; a Float32 run they were missing from does not
   repeat its earlier results bitwise.
+- Fixed: `StationarityCriterion` and `warmup!` could detect stationarity tens of turnovers late, or
+  not at all, when one timestep takes more than about a tenth of a turnover, as in very viscous flow.
 - A forcing state on another storage backend than the domain is now refused for that reason.
 
 ## 0.3.0 — 2026-12-22
