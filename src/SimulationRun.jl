@@ -970,6 +970,9 @@ function _forcing_state(forcing, carried, field, domain, name)
   started = initial_forcing_state(forcing, field, domain)
   carried === nothing && return started
   _fits(started, carried) && return carried
+  _on_another_backend(started, carried) &&
+    throw(ArgumentError("the adopted state's `$name` state lives on a different storage backend " *
+                        "than `domain`: move it, or build the domain, on the matching backend."))
   throw(ArgumentError("the adopted state carries a $(nameof(typeof(carried))) for `$name`, which " *
                       "does not fit the $(nameof(typeof(forcing))) given: " *
                       (started === nothing ? "that strategy evolves no state. " :
@@ -982,6 +985,15 @@ _fits(started, carried) = typeof(started) === typeof(carried)
 _fits(started::StochasticOUState, carried::StochasticOUState) =
   typeof(started) === typeof(carried) &&
   field_grid(started.process).grid_size == field_grid(carried.process).grid_size
+
+# Agreeing in grid, tensor order and precision while differing in type leaves only the array the
+# process is stored in, so a misplaced state is told apart from one that belongs to another forcing.
+_on_another_backend(started, carried) = false
+_on_another_backend(started::StochasticOUState, carried::StochasticOUState) =
+  typeof(started) !== typeof(carried) &&
+  field_grid(started.process) == field_grid(carried.process) &&
+  field_tensor_order(started.process) == field_tensor_order(carried.process) &&
+  field_scalar_type(started.process) == field_scalar_type(carried.process)
 
 
 function Simulation(; grid_points_per_axis::Integer, side_length::Real = 2π,

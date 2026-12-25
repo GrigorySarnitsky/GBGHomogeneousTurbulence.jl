@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: `read_state` on a GPU returned the state of a `StochasticOU` forcing on the CPU, so
+  `Simulation` refused to continue a run from it. The forcing state now comes back on the domain's
+  backend with the fields. Checkpoints read with `read_simulation` were not affected.
+- A forcing state on another storage backend than the domain is now refused for that reason.
+
 ## 0.3.0 — 2026-12-22
 
 The velocity at the particles is kept as a public trail of time-labelled samples, from which the
