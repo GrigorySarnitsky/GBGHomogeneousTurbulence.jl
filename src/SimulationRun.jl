@@ -912,10 +912,14 @@ directly, `κ_max_η` derives it from the grid. Pass one, not both."))
     ε_check = ε !== nothing ? ε : _seeded_dissipation(state, domain, ν)
     κ_max_η = max_resolved_wavenumber(domain) * kolmogorov_length(ε_check, ν)
     κ_max_η_B = κ_max_η / sqrt(schmidt)
-    if κ_max_η_B < 1.5
+    # A run designed AT the floor (`κ_max_η = 1.5`) can recompute to 1.4999999…, since ν came from
+    # the inverse relation. The margin covers that roundoff, in Float32 too, and is far below any
+    # difference in resolution that matters.
+    resolution_floor = 1.5 * (1 - 1e-6)
+    if κ_max_η_B < resolution_floor
       # The velocity clause must agree with the number it quotes: claim resolution only when the
       # velocity actually clears the same floor the sentence applies to the scalar.
-      velocity_clause = κ_max_η >= 1.5 ?
+      velocity_clause = κ_max_η >= resolution_floor ?
         "The grid resolves the velocity (κ_max·η = $(round(κ_max_η, digits = 2))), but at " *
         "Sc = $(schmidt) the scalar's Batchelor scale η_B = η/√Sc is finer by √Sc, and " :
         "The velocity is under-resolved too (κ_max·η = $(round(κ_max_η, digits = 2)) against " *

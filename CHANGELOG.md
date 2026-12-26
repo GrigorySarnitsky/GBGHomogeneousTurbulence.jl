@@ -16,6 +16,8 @@
   one multiple, or not at all, and a run stopped by `current_time(sim) < T` could take a step too
   many. The clock now carries the roundoff of each step into the next, and a checkpoint stores it;
   earlier files still read. Tracer positions can differ at roundoff from those of 0.3.0.
+- Fixed: a run with a scalar at exactly `κ_max_η = 1.5` could warn that the scalar is under-resolved,
+  "1.5 against the well-resolved floor of 1.5", because of roundoff.
 - A forcing state on another storage backend than the domain is now refused for that reason.
 - Faster steps: every field integration scheme makes fewer passes over the fields. The equations and
   coefficients are unchanged, but a run differs from an earlier one at roundoff.
