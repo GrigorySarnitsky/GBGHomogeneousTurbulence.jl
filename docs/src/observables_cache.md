@@ -424,6 +424,13 @@ using GBGPeriodicFields: CatmullRom
 tracers = Tracers(domain; number_of_particles = 1024, interpolation_scheme = CatmullRom)
 cache   = ObservablesCache(domain; scalar = true, tracers,
                           particle_integration_scheme = Heun())
+
+# To continue a run from the tracers and the trail it stored (with HDF5 loaded and `file` open),
+# give the cache that trail. Its newest sample is the current one, so only the fields are deposited:
+tracers = read_tracers(file, "tracers", domain)
+cache   = ObservablesCache(domain; scalar = true, tracers,
+                          particle_integration_scheme = Heun(),
+                          velocity_at_particles_trail = read_trail(file, "trail", tracers))
 ```
 
 ### 3.2 Coverage — the page against the code

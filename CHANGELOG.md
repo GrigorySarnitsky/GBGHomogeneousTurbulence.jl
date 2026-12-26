@@ -25,6 +25,9 @@
 - `time_derivative!` and `time_derivative` take `at`, the sample of the trail at whose time to
   differentiate: its offset, or `:middle`. The default is the newest sample, as before.
 - `trail[:middle]` reads the middle sample of a `ParticleTrail`.
+- `ObservablesCache` takes `velocity_at_particles_trail`, the trail of an earlier run, so that a run
+  assembled by hand continues bitwise from its files. Before, its particle scheme started over.
+  `write_simulation` and `read_simulation` already continued exactly.
 - Breaking: both now return the pair `(time, value)`, as reading a trail does. Code that used the
   returned derivative directly takes its `.value`.
 - `PhaseShift` holds one velocity field less, and with a scalar one scalar field less: 192 bytes per

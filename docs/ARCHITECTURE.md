@@ -3740,6 +3740,22 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     without one, and those pass the unit weight. The unread shift kernel of `PhaseShiftBuffers` and
     the unused `_zeros` are gone.
 
+131. **(2026-12-26, user-directed) A run assembled by hand restarts exactly, from its trail.** Its
+    state, tracers and velocity trail could each be written and read, but `ObservablesCache` took no
+    trail, so a multistep particle scheme began again on its lower-order first steps. Over ten steps
+    of ``\Delta t = 0.01`` the trajectories left the uninterrupted ones by about ``10^{-5}`` in a box
+    of side ``2\pi``.
+
+    The constructor's `velocity_at_particles_trail` closes the gap. The samples are copied, so the
+    cache still owns its storage, and the newest is taken as the velocity at the current positions,
+    with no particle deposit. A trail longer than the scheme needs gives its newest samples, and a
+    shorter one lets the scheme start up from what it holds. An empty trail, one without tracers,
+    and one whose values do not fit them are refused. Whether the trail was sampled at these
+    positions is not checked, since that would cost an interpolation, and the docstring says so.
+
+    A `Simulation` takes no trail: its clock starts at zero, and `read_simulation` restores the
+    trail with the clock.
+
 ## References
 
 Works are cited author–year above and given in full here, each with its DOI where the work has one. Four do not,

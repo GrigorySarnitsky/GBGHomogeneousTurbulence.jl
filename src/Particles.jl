@@ -767,8 +767,8 @@ Write the [`ParticleTrail`](@ref) `trail` under `parent` as one self-describing 
 capacity and every sample it holds, the values through `GBGPeriodicFields`' own write and read functions and the
 times beside them. Available once the `HDF5` package is loaded; the caller owns the file.
 
-A run's checkpoint stores the run's own velocity trail; a trail the caller keeps is the caller's
-to store, with this function.
+A checkpoint stores the run's velocity trail; this function is for a trail the caller keeps, or
+that of a hand-assembled run.
 
 # Arguments
 - `parent` — the open HDF5 file or group to write under.
@@ -784,10 +784,11 @@ function write_trail end
     read_trail(parent::HDF5.H5DataStore, name::AbstractString,
                tracers::Tracers) -> ParticleTrail
 
-Rebuild a [`ParticleTrail`](@ref) from the group [`write_trail`](@ref) wrote, with the stored
-capacity, samples and times, its storage allocated on the backend of `tracers`. A group not written
-by `write_trail`, or one whose values do not fit `tracers` in count or element type, is refused
-with an `ArgumentError`. Available once the `HDF5` package is loaded.
+Rebuild a [`ParticleTrail`](@ref) from the group [`write_trail`](@ref) wrote, its storage allocated
+on the backend of `tracers`. An
+[`ObservablesCache`](@ref GBGHomogeneousTurbulence.Cache.ObservablesCache) can continue from it. A
+group not written by `write_trail`, or one whose values do not fit `tracers` in count or element
+type, is refused with an `ArgumentError`. Available once the `HDF5` package is loaded.
 
 # Arguments
 - `parent` — the open HDF5 file or group holding the trail's group.

@@ -30,7 +30,7 @@ The slots are filled by [`deposit!`](@ref GBGHomogeneousTurbulence.Propagator.de
 """
 module Cache
 
-using GBGPeriodicFields: field_scalar_type
+using GBGPeriodicFields: field_scalar_type, point_value_tensor_order, npoints, adapt!
 using ..SimulationDomain: FixedDomain, new_vector_field_physical, new_scalar_field_physical
 using ..Particles: Tracers, ParticleTrail, new_vector_point_values, trail_capacity,
                    _new_trail, _next_slot!, _check_time, _push!, _empty!, _capacity
@@ -49,7 +49,8 @@ const SCRATCH = -1
 
 """
     ObservablesCache(domain; scalar = false, tracers = nothing,
-                     particle_integration_scheme = nothing)
+                     particle_integration_scheme = nothing,
+                     velocity_at_particles_trail = nothing)
 
 The observables cache of a run is the storage where each iteration deposits, at its end, the
 observables its own schedule produces: the velocity ``\\boldsymbol{u}`` and vorticity
@@ -61,21 +62,24 @@ reads), and — when the run advects tracers — the flow velocity at the tracer
 few earlier times the particle integration scheme works from.
 
 The contents are automatic, derived from the configuration: the cache holds
-exactly what the iteration computes, materializes, and leaves alive at its end, and nothing more.
-The cache allocates and owns every slot, the velocity at the particles included — that sample is an
-observable of the flow, not particle state (a tracer has no velocity of its own), so its storage
-lives here and the tracer advance writes into it exactly as the step writes into the field slots.
+exactly what the iteration computes and leaves alive at its end. It allocates and owns every slot.
 
 Build it on a [`FixedDomain`](@ref) `domain`. [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) builds, wires,
 and seeds one for you.
 
 # Arguments
-- `domain` — the `FixedDomain` the run lives on; it sizes every field slot.
-- `scalar = false` — pass `true` when the run evolves a passive scalar, which adds the scalar's slot.
+- `domain` — the `FixedDomain` the run lives on.
+- `scalar = false` — pass `true` when the run evolves a passive scalar, which adds its slot.
 - `tracers = nothing` — the [`Tracers`](@ref GBGHomogeneousTurbulence.Particles.Tracers) the run
-  advects; they size the trail of the velocity at the particles.
-- `particle_integration_scheme = nothing` — the scheme that advances those tracers, which fixes how
-  many samples the trail keeps. Give both of these or neither.
+  advects.
+- `particle_integration_scheme = nothing` — the scheme that advances them, which fixes how many
+  samples the trail of their velocity keeps. Give both of these or neither.
+- `velocity_at_particles_trail = nothing` — the trail of an earlier run, to continue these tracers
+  from. Its samples are copied.
+
+A run continued from a trail repeats the uninterrupted one exactly. The trail's newest sample must
+be the velocity at the tracers' current positions, which is not checked. Deposit the fields, not the
+particles, and go on from that sample's time.
 
 Read through the accessors — [`velocity_physical`](@ref), [`vorticity_physical`](@ref),
 [`scalar_physical`](@ref), [`velocity_at_particles_trail`](@ref), and `max_speed` — each of which
@@ -139,11 +143,15 @@ end
 
 function ObservablesCache(domain::FixedDomain; scalar::Bool = false,
                           tracers::Union{Nothing, Tracers} = nothing,
-                          particle_integration_scheme = nothing)
+                          particle_integration_scheme = nothing,
+                          velocity_at_particles_trail::Union{Nothing, ParticleTrail} = nothing)
   (tracers === nothing) == (particle_integration_scheme === nothing) ||
     throw(ArgumentError("give `tracers` and `particle_integration_scheme` together, or neither: " *
                         "the tracers size the trail of the velocity at the particles and the " *
                         "scheme fixes how many samples it keeps"))
+  velocity_at_particles_trail === nothing || tracers !== nothing ||
+    throw(ArgumentError("`velocity_at_particles_trail` was given without `tracers`: a trail is " *
+                        "continued by the tracers it was sampled at"))
   velocity = new_vector_field_physical(domain)
   # The speed slot takes the field's own element type, read off the velocity slot beside it: a
   # hardwired `Float64` promoted a Float32 run's timestep arithmetic and broke the element-type
@@ -156,10 +164,12 @@ function ObservablesCache(domain::FixedDomain; scalar::Bool = false,
   # to it.
   trail = tracers === nothing ? nothing :
           _new_trail(new_vector_point_values, tracers, trail_capacity(particle_integration_scheme), true)
-  return ObservablesCache(velocity, new_vector_field_physical(domain),
-                          scalar ? new_scalar_field_physical(domain) : nothing, trail,
-                          NEVER_DEPOSITED, NEVER_DEPOSITED, NEVER_DEPOSITED,
-                          T(NaN), NEVER_DEPOSITED, NEVER_DEPOSITED, 1, 1)
+  cache = ObservablesCache(velocity, new_vector_field_physical(domain),
+                           scalar ? new_scalar_field_physical(domain) : nothing, trail,
+                           NEVER_DEPOSITED, NEVER_DEPOSITED, NEVER_DEPOSITED,
+                           T(NaN), NEVER_DEPOSITED, NEVER_DEPOSITED, 1, 1)
+  velocity_at_particles_trail === nothing || _continue_trail!(cache, velocity_at_particles_trail)
+  return cache
 end
 
 
@@ -381,6 +391,25 @@ end
 
 restore_velocity_at_particles!(fill_value!, cache::ObservablesCache, t::Real) =
   (_push!(fill_value!, _particle_trail(cache), t); cache)
+
+# The restart of a run assembled by hand: copy the samples of an earlier run's trail into this
+# cache's own, which keeps the newest its scheme works from. The newest is taken as the velocity at
+# the current positions, so the particle side is current without a deposit.
+function _continue_trail!(cache::ObservablesCache, earlier::ParticleTrail)
+  isempty(earlier) &&
+    throw(ArgumentError("`velocity_at_particles_trail` holds no sample, so there is nothing to " *
+                        "continue; leave it out to start a new trail"))
+  given, own = earlier[0].value, _particle_trail(cache).values[1]
+  (point_value_tensor_order(given) == point_value_tensor_order(own) &&
+   eltype(given) == eltype(own) && npoints(given) == npoints(own)) ||
+    throw(ArgumentError("the samples of `velocity_at_particles_trail` do not fit the tracers: " *
+                        "they are $given, and the velocity at these tracers is $own"))
+  for sample in earlier
+    restore_velocity_at_particles!(value -> adapt!(value, sample.value), cache, sample.time)
+  end
+  cache.velocity_at_particles_epoch = cache.particles_epoch
+  return cache
+end
 
 
 # The deposit-completeness check: every slot the configuration carries must sit at the
