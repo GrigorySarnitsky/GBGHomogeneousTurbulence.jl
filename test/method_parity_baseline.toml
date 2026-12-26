@@ -535,12 +535,12 @@ count = 1  # (2026-11-15) the read of the trail, in place of `velocity_at_partic
 module = "Cache"
 
 [module]
-SimulationDomain = 27  # +2 (2026-12-25): `_retained_shell_squared`, the last squared shell each sharp mask keeps, in integers
+SimulationDomain = 26  # −1 (2026-12-26, decision 130): the unused `_zeros`; +2 (2026-12-25): `_retained_shell_squared`, the last squared shell each sharp mask keeps, in integers
 Observables = 21  # +1 (2026-10-16): `scalar_variance_and_dissipation`, the scalar twin of the fused velocity pair; +4 the same day: `integral_length(spectrum)`, `taylor_length`, `kolmogorov_time`, `kolmogorov_velocity` (decision 114)
 State = 8  # +1 (2026-11-06): `_peak_wavenumber`, the seed's κ_p from its shell in units of 2π/L (decision 117); +1 (2026-11-06): `_seed_envelope`, the one envelope both seeders share (decision 119)
 Cache = 27  # +6 (2026-11-15, decision 121): the trail's side of the cache (its checked reads for the particle step and for the start of an iteration, the scratch slot, the deposit, the checkpoint's reset and restore) in place of the old stamping call; −2 (2026-11-06): a run is changed by building a new `Simulation` that adopts its state
 Forcing = 78  # +1 (2026-12-25): `_check_band_retained`, `StochasticOU`'s cutoff check, asked of the run's domain as well as the one it was built on; +3 (2026-10-14): the deferred display's `_run_filled` (6) and `_either_or` (2) replace `_design_keyword` (5)
-Generator = 25
+Generator = 22  # −3 (2026-12-26, decision 130): the default-argument methods of the two nonlinear terms, which always take a kernel
 Propagator = 16  # −6 (2026-12-25, decision 127): one `allocate_buffers` for the four schemes (−3), and no pick of a scheme's spare register (−2) or listing of the registers it holds (−1)
 ParticlePropagator = 14  # new (2026-11-15, decision 121): the particle schemes `AB` and `ABM`, their weights and their one step, split from Particles to load after the cache
 Particles = 36  # +1 (2026-12-26, decision 129): `trail[:middle]`; +14 (2026-11-15, decision 121): `ParticleTrail` with its collection interface, `push!` and `time_derivative`, less the schemes, their step and their buffers, which left for ParticlePropagator or went away; −2 (2026-11-06): a run is changed by building a new `Simulation` that adopts its state; +2 (2026-10-14): `_order`, the two methods unwrapping a `ParticleTraversal` for the gathers (moved from SimulationRun)

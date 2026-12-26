@@ -290,9 +290,6 @@ struct FixedDomain{G, L, TP, M, SK, UK, D, DS, SF}
 end
 
 
-_zeros(array_family, ::Type{S}, dims::Tuple) where {S} = fill!(array_family{S}(undef, dims...), zero(S))
-
-
 _unit_symbol(κ²) = one(κ²)
 
 
@@ -468,8 +465,7 @@ end
 Allocate a single zeroed vector field in spectral representation on the [`FixedDomain`](@ref) `domain`'s backend and element type.
 """
 new_vector_field_spectral(domain::FixedDomain) =
-  (f = VectorFieldSpectral(domain.array_family, domain.grid; layout = domain.layout);
-   fill!(field_data(f), zero(eltype(field_data(f)))); f)
+  (f = VectorFieldSpectral(domain.array_family, domain.grid; layout = domain.layout); f .= 0)
 
 
 """
@@ -478,8 +474,7 @@ new_vector_field_spectral(domain::FixedDomain) =
 Allocate a single zeroed vector field in physical representation on the [`FixedDomain`](@ref) `domain`'s backend and element type.
 """
 new_vector_field_physical(domain::FixedDomain) =
-  (f = VectorFieldPhysical(domain.array_family, domain.grid; layout = domain.layout);
-   fill!(field_data(f), zero(eltype(field_data(f)))); f)
+  (f = VectorFieldPhysical(domain.array_family, domain.grid; layout = domain.layout); f .= 0)
 
 
 """
@@ -488,8 +483,7 @@ new_vector_field_physical(domain::FixedDomain) =
 Allocate a single zeroed scalar field in spectral representation on the [`FixedDomain`](@ref) `domain`'s backend and element type.
 """
 new_scalar_field_spectral(domain::FixedDomain) =
-  (f = ScalarFieldSpectral(domain.array_family, domain.grid; layout = domain.layout);
-   fill!(field_data(f), zero(eltype(field_data(f)))); f)
+  (f = ScalarFieldSpectral(domain.array_family, domain.grid; layout = domain.layout); f .= 0)
 
 
 """
@@ -498,8 +492,7 @@ new_scalar_field_spectral(domain::FixedDomain) =
 Allocate a single zeroed scalar field in physical representation on the [`FixedDomain`](@ref) `domain`'s backend and element type.
 """
 new_scalar_field_physical(domain::FixedDomain) =
-  (f = ScalarFieldPhysical(domain.array_family, domain.grid; layout = domain.layout);
-   fill!(field_data(f), zero(eltype(field_data(f)))); f)
+  (f = ScalarFieldPhysical(domain.array_family, domain.grid; layout = domain.layout); f .= 0)
 
 
 """
@@ -508,8 +501,7 @@ new_scalar_field_physical(domain::FixedDomain) =
 Allocate a single zeroed second-order tensor field in spectral representation on the [`FixedDomain`](@ref) `domain`'s backend and element type.
 """
 new_tensor_field_spectral(domain::FixedDomain) =
-  (f = TensorFieldSpectral(domain.array_family, domain.grid; layout = domain.layout);
-   fill!(field_data(f), zero(eltype(field_data(f)))); f)
+  (f = TensorFieldSpectral(domain.array_family, domain.grid; layout = domain.layout); f .= 0)
 
 
 """
@@ -518,8 +510,7 @@ new_tensor_field_spectral(domain::FixedDomain) =
 Allocate a single zeroed second-order tensor field in physical representation on the [`FixedDomain`](@ref) `domain`'s backend and element type.
 """
 new_tensor_field_physical(domain::FixedDomain) =
-  (f = TensorFieldPhysical(domain.array_family, domain.grid; layout = domain.layout);
-   fill!(field_data(f), zero(eltype(field_data(f)))); f)
+  (f = TensorFieldPhysical(domain.array_family, domain.grid; layout = domain.layout); f .= 0)
 
 
 """

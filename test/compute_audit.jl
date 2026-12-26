@@ -346,7 +346,7 @@ end
   @testset "op lists name real displaced registers" begin
     PB = GBGHomogeneousTurbulence.Generator.PhaseShiftBuffers
     @test all(f -> f in fieldnames(PB),
-              (:to_shifted, :back, :back_dealiased, :u_shifted, :omega_shifted,
+              (:to_shifted, :back_dealiased, :u_shifted, :omega_shifted,
                :scalar_shifted, :phi_shifted))
     # `u_shifted` remains a register the displaced evaluation needs today. The backend's cross
     # product is now alias-safe by construction (its former guard is retired), so landing displaced

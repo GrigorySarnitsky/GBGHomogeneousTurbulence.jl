@@ -3726,6 +3726,20 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     `(time, value)`, as `trail[0]` does, whatever `at` is, since with `:middle` the time changes
     while the trail fills.
 
+130. **(2026-12-26, user-directed) Leftovers removed, and a false reason corrected.** Decision 99 kept
+    the allocators' raw zero fill, and the storage test gave as the reason that PF has no operation
+    that zeroes a field. It has: the broadcast `f .= 0`, which overwrites a NaN too. The six
+    allocators use it, and their exemption is gone.
+
+    The storage test searched only for PF's accessors, so two reads of a PF struct's own fields in
+    `Simulation` passed it. They use `field_grid` and `field_data` now, and the test refuses such
+    reads, with the names taken from PF's types.
+
+    `StochasticOU` advances its process in one pass instead of three for the velocity and two for the
+    scalar. The right-hand side's two nonlinear terms always take a kernel: only tests called them
+    without one, and those pass the unit weight. The unread shift kernel of `PhaseShiftBuffers` and
+    the unused `_zeros` are gone.
+
 ## References
 
 Works are cited author–year above and given in full here, each with its DOI where the work has one. Four do not,

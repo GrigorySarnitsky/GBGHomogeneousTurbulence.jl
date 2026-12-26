@@ -1,6 +1,7 @@
 # Every place HT reads or writes a GBGPeriodicFields object's raw storage — a field's, `field_data(…)`,
 # or a point object's, `point_values(…)` and `point_positions(…)` — is listed
-# here with the ruling that allows it. PF owns the storage layout, and HT reaching past PF's operations
+# here with the ruling that allows it. Reading a field of a PF object's own struct, which reaches the
+# same storage by another spelling, is allowed nowhere. PF owns the storage layout, and HT reaching past PF's operations
 # is how the mean-mode index, the resident band indicator and the raw rescalings got in (decision 99).
 # The list works in both directions: a new call site fails until it is ruled on, and an entry whose
 # site has gone fails until it is removed.
@@ -9,14 +10,14 @@
 # to one machine's measurements, as the below-scale observable once had (decision 98). That is caught
 # only in review: a hardware-measured constant wrapped around a PF call is the sign to look for.
 using Test
+using GBGPeriodicFields
 
 const PACKAGE_ROOT = normpath(joinpath(@__DIR__, ".."))
 
 # The sites allowed, as (file relative to the package root, a fragment of the source line) => ruling.
 const ALLOWED = Dict(
-  ("src/SimulationDomain.jl", "fill!(field_data(f), zero(eltype(field_data(f))))") =>
-    "PF 2026-09-28: PF's constructors return uninitialized memory and PF has no zeroing operation; " *
-    "multiply!(f, 0, f) would keep a NaN",
+  ("src/SimulationRun.jl", "field_data(state.velocity_spectral) isa domain.array_family") =>
+    "which backend a field lives on; PF's array-family query is internal, as for the point sets below",
   ("src/SimulationRun.jl", "scale = maximum(abs, field_data(field))") =>
     "PF 2026-09-28: reality_residual is in stored-coefficient units, so the largest stored coefficient " *
     "is its yardstick; PF's `maximum` is physical-only",
@@ -46,6 +47,18 @@ const ALLOWED_POINTS = Dict(
   ("src/SimulationRun.jl", "!(point_positions(particles.tracers.positions) isa domain.array_family) &&") =>
     "PENDING A PF REQUEST: which backend a point set lives on; PF's array-family query is internal",
 )
+
+# The names of the fields PF's own field and point types store, taken from the types. Two of them are
+# also names in HT's types, so they are matched by what holds them: `grid`, which a `FixedDomain` has
+# too, and `positions`, where a `Tracers` holds the point set and the point set holds the array.
+const PF_STRUCT_FIELDS = unique(reduce(vcat, collect.(fieldnames.(
+  (ScalarFieldPhysical, VectorFieldPhysical, TensorFieldPhysical,
+   ScalarFieldSpectral, VectorFieldSpectral, TensorFieldSpectral,
+   PointSet, ScalarPointValues, VectorPointValues, TensorPointValues)))))
+_struct_needle(name) =
+  name === :grid      ? r"(?<!domain)(?<!companion)\.grid\b" :
+  name === :positions ? r"positions\.positions\b" :
+                        Regex("\\.$name\\b")
 
 # Every call of one of `needles` (a string, or a regex where a longer name must not match) in code,
 # skipping comment lines and docstring bodies. A line is a docstring line
@@ -135,5 +148,30 @@ end
     end
     planted, _, _ = unlisted_and_stale(tree; needles = point_needles, list = ALLOWED_POINTS)
     @test any(s -> s[1] == "src/Cache.jl" && occursin("_planted", s[3]), planted)
+  end
+end
+
+
+@testset "no field of a PF object's own struct is read" begin
+  # The names found are the ones this check rests on: were PF to rename them, the scan would go blind.
+  @test issubset((:fourier_coefficients, :values_at_grid, :grid, :positions, :data), PF_STRUCT_FIELDS)
+  needles = Tuple(_struct_needle.(PF_STRUCT_FIELDS))
+  unlisted, _, _ = unlisted_and_stale(PACKAGE_ROOT; needles, list = Dict())
+  for (file, number, line) in unlisted
+    @info "a PF object's own field is read — use PF's accessor, such as `field_grid`" file number line
+  end
+  @test isempty(unlisted)
+
+  # The check can fail: each spelling is reported when planted in a copy of the tree.
+  mktempdir() do tree
+    cp(joinpath(PACKAGE_ROOT, "src"), joinpath(tree, "src"))
+    cp(joinpath(PACKAGE_ROOT, "ext"), joinpath(tree, "ext"))
+    planted = ("state.velocity_spectral.fourier_coefficients", "state.velocity_spectral.grid",
+               "cache.vorticity_physical.values_at_grid", "tracers.positions.positions")
+    open(joinpath(tree, "src", "Cache.jl"), "a") do io
+      foreach(expression -> println(io, "_planted(x) = ", expression), planted)
+    end
+    found = first(unlisted_and_stale(tree; needles, list = Dict()))
+    @test all(expression -> any(s -> endswith(s[3], expression), found), planted)
   end
 end

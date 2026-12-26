@@ -1384,11 +1384,11 @@ function _advance_process!(ou::StochasticOU{T}, state::StochasticOUState, field,
   randn!(ou.rng, field_data(slots.draws))           # a host field: the draw follows the seed, not the backend
   adapt!(slots.physical, slots.draws)
   to_spectral!(slots.spectral, slots.physical, ou.companion.transform_plans)
-  convolve!(slots.spectral, slots.spectral, ou.band)
-  field_tensor_order(field) == 1 &&
-    helmholtz_projection!(slots.spectral, slots.spectral, ou.companion.multipliers)
-  combine!(state.process, α, state.process,
-           slots.scale * sqrt(ou.forcing_variance * (one(T) - α^2)), slots.spectral)
+  # The cut, the projection and the decay of the process are one pass over the companion's modes.
+  amplitude = slots.scale * sqrt(ou.forcing_variance * (one(T) - α^2))
+  field_tensor_order(field) == 1 ?
+    helmholtz_projection!(state.process, slots.spectral, ou.companion.multipliers, ou.band, amplitude, α) :
+    convolve!(state.process, slots.spectral, ou.band, amplitude, α)
   state.draws += 1
   return state
 end

@@ -153,8 +153,7 @@ FlowConditions(; viscosity, schmidt, velocity_forcing, scalar_forcing) =
 # `nothing` for a velocity-only run.
 struct PhaseShiftBuffers{K, KB, VP, SS, SP}
   to_shifted::K                   # translation kernel: recover a field on the grid displaced by +½ cell
-  back::K                         # translation kernel: shift a displaced term back to the grid
-  back_dealiased::KB              # back ∘ the spherical truncation, composed once — the averaging passes' kernel
+  back_dealiased::KB              # the shift back to the grid ∘ the spherical truncation, composed once — the averaging passes' kernel
   u_shifted::VP                   # velocity recovered on the displaced grid
   omega_shifted::VP               # vorticity recovered on the displaced grid
   scalar_shifted::SS              # φ̂ on the displaced grid, consumed by its recovery (or nothing)
@@ -168,11 +167,9 @@ end
 # works in the generator's product scratch.
 function PhaseShiftBuffers(domain::FixedDomain, scalar::Bool)
   δ = 0.5 .* domain.grid.grid_spacing
-  back = translation_kernel(domain.multipliers, δ)
   return PhaseShiftBuffers(
     translation_kernel(domain.multipliers, .-δ),              # sample on the +½-cell grid (negated offset)
-    back,
-    convolve(domain.dealias, back),                           # 𝔻 ∘ back — kilobytes, never a field
+    convolve(domain.dealias, translation_kernel(domain.multipliers, δ)),   # 𝔻 ∘ the shift back — kilobytes, never a field
     new_vector_field_physical(domain), new_vector_field_physical(domain),
     scalar ? new_scalar_field_spectral(domain) : nothing,
     scalar ? new_scalar_field_physical(domain) : nothing,
@@ -525,18 +522,16 @@ function _velocity_nonlinear!(::PhaseShift, nonlinear, generator, û, u, ω_cons
 end
 
 # The pseudospectral −ℙ(ω×u) in spectral representation, taken as ℙ(u×ω): the Lamb vector is ω×u, and
-# the operand order below is the whole of the sign — no negation pass. An optional dealias kernel folds
-# into the projection's own pass (the kernel-composed arity; `nothing` gives the raw projected term).
+# the operand order below is the whole of the sign — no negation pass. The dealias kernel folds into the
+# projection's own pass.
 # The negated Lamb vector is formed IN PLACE over ω's array: the backend's cross product reads each grid
 # point's whole fiber before writing, so the destination may be an operand, and the product needs no
 # physical register of its own (ω is dead the instant after the cross — the projection's spectral
 # image carries the term from here).
-function _velocity_advective_term!(out, u, ω, domain::FixedDomain, product_spectral, kernel = nothing)
+function _velocity_advective_term!(out, u, ω, domain::FixedDomain, product_spectral, kernel)
   cross!(ω, u, ω)
   to_spectral!(product_spectral, ω, domain.transform_plans)
-  kernel === nothing ? helmholtz_projection!(out, product_spectral, domain.multipliers) :
-                       helmholtz_projection!(out, product_spectral, domain.multipliers, kernel)
-  return out
+  return helmholtz_projection!(out, product_spectral, domain.multipliers, kernel)
 end
 
 
@@ -709,20 +704,11 @@ function _scalar_nonlinear!(::PhaseShift, nonlinear, generator, û, φ̂, u_cons
   return nonlinear
 end
 
-# ∇·(uφ) in spectral representation — with an optional dealias kernel and sign folded into the
-# divergence's own pass (the kernel-composed arity; `nothing` gives the raw divergence).
-function _scalar_flux_divergence!(out, u, φ, domain::FixedDomain, product_spectral,
-                                  kernel = nothing, α = 1)
+# α ∇·(uφ) in spectral representation, with the dealias kernel and the factor α folded into the
+# divergence's own pass.
+function _scalar_flux_divergence!(out, u, φ, domain::FixedDomain, product_spectral, kernel, α)
   _scalar_flux!(product_spectral, u, φ, domain)
-  if kernel === nothing
-    # No kernel to fold `α` into, so it is applied here. Dropping it — as this branch did — silently
-    # returned +∇·(uφ) to a caller who asked for the −∇· the scalar equation needs.
-    divergence!(out, product_spectral, domain.multipliers)
-    isone(α) || multiply!(out, α, out)
-  else
-    divergence!(out, product_spectral, domain.multipliers, kernel, α, 0)
-  end
-  return out
+  return divergence!(out, product_spectral, domain.multipliers, kernel, α, 0)
 end
 
 # The flux uφ (a vector), transformed to spectral into `flux_spectral`. The flux is formed IN PLACE

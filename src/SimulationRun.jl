@@ -800,11 +800,11 @@ function Simulation(domain::FixedDomain;
         "scalar the state does not hold. Build the state with a scalar, or drop `scalar`." :
         "the given `state` carries a scalar but no `scalar` was given: the run would silently " *
         "ignore it. Give `scalar = PassiveScalar()`, or hand over a velocity-only state."))
-    state.velocity_spectral.grid == domain.grid ||
+    field_grid(state.velocity_spectral) == domain.grid ||
       throw(ArgumentError("the given `state` lives on a different grid than `domain`: grid " *
                           "size, box size, and element type must all agree for the state to be " *
                           "adopted."))
-    state.velocity_spectral.fourier_coefficients isa domain.array_family ||
+    field_data(state.velocity_spectral) isa domain.array_family ||
       throw(ArgumentError("the given `state` lives on a different storage backend than " *
                           "`domain`: move it, or build the domain, on the matching backend."))
     # An imported or hand-built spectrum must be that of a real field. Nothing downstream would
