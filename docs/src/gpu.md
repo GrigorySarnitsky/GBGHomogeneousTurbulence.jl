@@ -23,9 +23,9 @@ the polynomial, lower-order terms included.
 
 | [Dealiasing](@ref GBGHomogeneousTurbulence.SimulationDomain.DealiasingStrategy) | Precision | Passive scalar | Bytes per grid point | ``512^3`` | ``768^3`` | ``1024^3`` |
 |:--|:--|:--|--:|--:|--:|--:|
-| `TwoThirds()` | `Float32` | no | 72 | 9.0 GiB | 30.4 GiB | 72.1 GiB |
+| `TwoThirds()` | `Float32` | no | 60 | 7.5 GiB | 25.4 GiB | 60.1 GiB |
 | `TwoThirds()` | `Float32` | yes | 88 | 11.0 GiB | 37.2 GiB | 88.1 GiB |
-| `TwoThirds()` | `Float64` | no | 144 | 18.0 GiB | 60.9 GiB | 144.2 GiB |
+| `TwoThirds()` | `Float64` | no | 120 | 15.0 GiB | 50.7 GiB | 120.1 GiB |
 | `TwoThirds()` | `Float64` | yes | 176 | 22.1 GiB | 74.4 GiB | 176.2 GiB |
 | `PhaseShift()` | `Float32` | no | 96 | 12.0 GiB | 40.6 GiB | 96.1 GiB |
 | `PhaseShift()` | `Float32` | yes | 120 | 15.0 GiB | 50.7 GiB | 120.1 GiB |

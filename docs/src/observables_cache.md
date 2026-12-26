@@ -215,12 +215,12 @@ third of a gigabyte; a number costs nothing worth counting.
 
 For scale: a velocity-only run of a three-stage scheme under
 [`TwoThirds`](@ref GBGHomogeneousTurbulence.SimulationDomain.TwoThirds) or
-[`HouLi`](@ref GBGHomogeneousTurbulence.SimulationDomain.HouLi) carries six vector-shaped fields — four
-in spectral representation and two in physical — about 2.3 GiB at ``256^{3}`` in double precision,
+[`HouLi`](@ref GBGHomogeneousTurbulence.SimulationDomain.HouLi) carries five vector-shaped fields — three
+in spectral representation and two in physical — about 1.9 GiB at ``256^{3}`` in double precision,
 before the scalar-shaped registers. It carried ten before this design landed: two physical vectors
 existed only because a slot and its producer's register were separate arrays, a spectral one was the
-cache's private recovery scratch, and a fourth held the quadratic products that now form in place
-over the slots (§2.3) — all four are gone, and the ledger sits at the schedule's own lower bound for
+cache's private recovery scratch, and two held the quadratic products and their transform, now
+formed in place (§2.3) — all five are gone, and the ledger sits at the schedule's own lower bound for
 every array shape.
 
 ---

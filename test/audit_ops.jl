@@ -184,7 +184,8 @@ end
 # The velocity right-hand side at a stage (velocity_rhs! in src/Generator.jl), reading the physical
 # (u, ω) named by the caller and writing the dealiased, Leray-projected term into `out`. The negated
 # Lamb vector u×ω forms IN PLACE over ω's register (decision 41 — the alias-safe cross), so the assembly
-# consumes ω and owns no physical product array. A mask strategy (TwoThirds / HouLi) evaluates once
+# consumes ω and owns no physical product array; its transform goes into `out` and is projected there
+# in place, so it owns no spectral one either (decision 132). A mask strategy (TwoThirds / HouLi) evaluates once
 # and low-passes; PhaseShift also reads the stage's SPECTRAL velocity `uspec` for the
 # half-cell-displaced evaluation, whose spectral work all runs through the product scratch, and
 # averages the two grids and truncates spherically inside the displaced projection's own pass
@@ -193,8 +194,8 @@ end
 function _velocity_assembly(uspec, u, ω, out; source = false, phase_shift = false)
   ops = [
     Op("cross u×ω",        [u, ω],        [ω]),
-    Op("flux→spectral",    [ω],           [:ps]),
-    Op("Leray projection", [:ps],         [out]),
+    Op("flux→spectral",    [ω],           [out]),
+    Op("Leray projection", [out],         [out]),
   ]
   if phase_shift
     append!(ops, [
@@ -600,12 +601,12 @@ const DISPLACED_BESIDE_SPENT_CHARTS = Holder(
   "recoveries write over the stage's physical velocity, which velocity_rhs! now only reads.")
 const IFHEUN_STAGE_REGISTERS = Holder(
   "IFHEUN STAGE REGISTERS", :FIX,
-  "Under a mask, IFHeun's unforced operation order needs one spectral vector fewer than it allocates, " *
-  "about 384 MiB at 256³ / Float64: the predictor state is spent when the generator's product register " *
-  "is first written, so the two could share an array. A forcing that measures the stage field, " *
-  "ConstantPower or VarianceController, reads the predictor after that write, so the merge would hold " *
-  "for the other forcings only. PhaseShift reads the predictor for its displaced evaluation and has " *
-  "nothing spare. (The second stage register went with decision 127.)")
+  "With a scalar under a mask, IFHeun's operation order needs one spectral vector fewer than it " *
+  "allocates, about 384 MiB at 256³ / Float64: the predictor velocity is spent once velocity_rhs! " *
+  "returns, before the scalar flux is first written to the generator's product register, so the two " *
+  "could share an array. PhaseShift reads the predictor for its displaced evaluation and has nothing " *
+  "spare. (The second stage register went with decision 127, and the velocity-only half of this gap " *
+  "with decision 132.)")
 const ALL_HOLDERS = (UNUSED_FUSION, DEVICE_PLAN_BUFFERS, DISPLACED_BESIDE_SPENT_CHARTS, IFHEUN_STAGE_REGISTERS,
                      TRANSFORM_PLANNING, SEEDING_NOISE_FIELD, FULL_STRAIN_TENSORS,
                      HOST_SIDE_FORCING_SCALARS, UNFUSED_QUADRATIC_REDUCTIONS,

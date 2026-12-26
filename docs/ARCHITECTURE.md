@@ -325,7 +325,7 @@ puts on any closure: net dissipation lives in the diffusion term alone, so a sub
 *remove* energy through that half (§8).
 
 The generator is reified: `ResolvedGenerator` bundles the `FlowConditions` with the assembly
-scratch its evaluations write through (the quadratic products' spectral image, the buffers of the `PhaseShift`
+scratch its evaluations write through (the scalar flux's spectral image, the buffers of the `PhaseShift`
 dealiasing's second evaluation on a half-cell-displaced grid, any steady forcing rate — in physical representation each
 quadratic product forms in place over an operand's own register, §11 decision 41), behind a six-verb
 protocol —
@@ -3755,6 +3755,19 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
 
     A `Simulation` takes no trail: its clock starts at zero, and `read_simulation` restores the
     trail with the clock.
+
+132. **(2026-12-26, user-directed) The velocity's product is projected in the right-hand side's own
+    register.** The transformed ``\boldsymbol{u}\times\boldsymbol{\omega}`` went into the generator's
+    product register and was projected from there into the right-hand side. The projection reads a
+    mode's three components before it writes any, so it can work in place, and the transform goes
+    straight into the right-hand side. The product register then serves the scalar flux and
+    `PhaseShift`'s displaced evaluation alone, and a velocity-only generator under a mask holds none:
+    387 MiB less at ``256^{3}`` in double precision. The transforms and the passes are the same, and
+    the results are identical bitwise.
+
+    A scalar-free generator therefore refuses `scalar_rhs!` under every strategy. A run with a scalar
+    keeps the register, because its flux needs a vector while both right-hand sides are held. Freeing
+    it there means evaluating the two in one call, which changes the generator's protocol.
 
 ## References
 

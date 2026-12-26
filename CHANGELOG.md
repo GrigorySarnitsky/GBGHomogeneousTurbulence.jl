@@ -33,6 +33,10 @@
 - `PhaseShift` holds one velocity field less, and with a scalar one scalar field less: 192 bytes per
   grid point instead of 216 in Float64, 240 instead of 272 with a scalar. Its steps make fewer passes
   over the fields, and a `PhaseShift` run differs from an earlier one at roundoff.
+- A run without a scalar under `TwoThirds` or `HouLi` holds one velocity field less: 120 bytes per
+  grid point instead of 144 in Float64, 60 instead of 72 in Float32. Its results are the same bitwise.
+- `scalar_rhs!` refuses a `ResolvedGenerator` built with `scalar = false` under every dealiasing
+  strategy, where only `PhaseShift` did. A run assembled by hand with a scalar needs `scalar = true`.
 
 ## 0.3.0 — 2026-12-22
 

@@ -1,21 +1,12 @@
 # Witness: `ResolvedGenerator`'s `scalar` keyword must mean the same thing under every dealiasing
 # strategy — and a mismatch against the state must not surface as a dependency-internal MethodError.
 #
-# Its docstring documents the keyword's whole effect as one allocation:
-#   "`scalar = false` — pass `true` when the run carries a passive scalar; it allocates the scalar's
-#    forcing-rate array, required for a scalar-forced run."
-# For an UNFORCED scalar that makes `scalar = false` a legitimate configuration — and under
-# `TwoThirds` and `HouLi` it demonstrably is: the scalar advances bit-identically either way
-# (checked below). But the same flag also, undocumented, gates the `PhaseShiftBuffers` scalar
-# scratch (`Generator.jl:260` → `Generator.jl:126–140`), leaving `scalar_shifted` /
-# `phi_shifted` as `nothing`. `step!`'s `has_scalar` comes from `state.scalar_spectral`, not from the
-# generator, so `scalar_rhs!` reaches `convolve!(phase_shift.scalar_shifted, φ̂, …)`
-# (`Generator.jl:548`) with a `nothing` destination.
-#
-# Either repair satisfies this test: allocate the scalar scratch unconditionally, or reject the
-# mismatch with a package-level error that names it (as the constructor already rejects a misdeclared
-# forcing). What must not stand is the current outcome — `MethodError: no method matching
-# convolve!(::Nothing, …)` thrown from inside GBGPeriodicFields, naming nothing a caller could act on.
+# A generator built with `scalar = false` and stepped on a state that carries a scalar once advanced it
+# under `TwoThirds` and `HouLi`, and under `PhaseShift` died in `convolve!(::Nothing, …)` inside
+# GBGPeriodicFields, naming nothing a caller could act on: `step!` takes `has_scalar` from the state,
+# not from the generator. `PhaseShift` was given a refusal that names the keyword. Since decision 132
+# a scalar-free generator holds no array for the scalar flux under a mask either, so all three
+# strategies refuse the mismatch alike.
 
 using Test, Random
 using GBGHomogeneousTurbulence
@@ -49,31 +40,14 @@ end
 
 
 @testset "the generator's `scalar` keyword means the same under every dealiasing strategy" begin
-  # The baseline: for an unforced scalar the flag is a no-op, as documented.
-  for dealiasing in (TwoThirds(), HouLi())
-    with_flag    = step_once(dealiasing, true)
-    without_flag = step_once(dealiasing, false)
-    @test with_flag isa AbstractArray
-    @test without_flag isa AbstractArray
-    @test with_flag == without_flag
-  end
-
-  # The same configuration under PhaseShift: the correct outcomes are the same advance, or a
-  # package-level rejection naming the misconfiguration. A MethodError from the field backend is
-  # neither.
-  reference = step_once(PhaseShift(), true)
-  @test reference isa AbstractArray
-
-  outcome = step_once(PhaseShift(), false)
-  # A Bool, not the exception itself: a bare `outcome isa MethodError` prints the whole captured
-  # field as the failure's evidence, which buries the one-line claim under a screenful of numbers.
-  threw_dispatch_failure = outcome isa MethodError
-  @test !threw_dispatch_failure                       # never a raw dispatch failure inside PF
-  if outcome isa Exception
-    message = sprint(showerror, outcome)
-    message_names_the_flag = occursin("scalar", first(split(message, '\n')))
-    @test message_names_the_flag                      # …and if rejected, the message must say why
-  else
-    @test outcome == reference                        # …or the scalar must simply advance
+  for dealiasing in (TwoThirds(), HouLi(), PhaseShift())
+    @test step_once(dealiasing, true) isa AbstractArray
+    # A Bool, not the exception itself: a bare `outcome isa ArgumentError` prints the whole captured
+    # field as the failure's evidence, which buries the one-line claim under a screenful of numbers.
+    outcome = step_once(dealiasing, false)
+    refused = outcome isa ArgumentError
+    @test refused
+    names_the_flag = refused && occursin("`scalar = false`", outcome.msg) && occursin("`scalar = true`", outcome.msg)
+    @test names_the_flag
   end
 end
