@@ -24,7 +24,7 @@
 #     GBGPeriodicFields); an unclaimed gap fails the suite.
 #
 # Both ledgers are STATIC projections of the op lists; their dynamic anchor is indirect but real —
-# the same op lists feed the memory audit's liveness bounds, whose resident ledger and @allocated
+# the same op lists feed the memory audit's register floors, whose resident ledger and @allocated
 # guards fail on structural drift, and decision 33's obligation (re-derive the op lists on any step!
 # or protocol change) covers both audits. Kernel-launch counts and achieved bandwidth on the GPU
 # hosts are benchmark-side empirics, deliberately outside the suite (decision 33's scope statement).
@@ -260,9 +260,9 @@ end
 
 @testset "compute audit" begin
   @testset "every op is priced" begin
-    all_ops = vcat((_ops(scheme, dealiasing, scalar; ou)
+    all_ops = vcat((_ops(scheme, dealiasing, scalar; ou, stage_source)
                     for scheme in (:RK3, :RK4, :SSPRK3, :RK2), dealiasing in DEALIASINGS, scalar in (false, true),
-                        ou in (false, true) if !(ou && scheme === :RK2))...)
+                        ou in (false, true), stage_source in (false, true) if !(ou && scheme === :RK2))...)
     @test all(op -> haskey(OP_COST, op.name), all_ops)
     @test all(op -> all(v -> haskey(VALUE_CLASS, v), Iterators.flatten((op.reads, op.writes))), all_ops)
   end

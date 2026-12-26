@@ -3786,6 +3786,30 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     The name says what the generator is asked for: the right-hand side of the whole system. The scalar
     arguments are `nothing` in a run without one. The results are identical bitwise.
 
+134. **(2026-12-26, user-directed) The memory audit's bound is taken over every order of the step's
+    operations.** Decision 116 says every audit bound is computed from what the work needs, never from
+    what the code does. For the memory audit that was not true. Its bound still took two things from the
+    code: the order of the operations, and a separate array for the input and the output of each. It
+    therefore reported every run under a mask at its bound, `IFHeun`'s apart, while each held a
+    spectral vector that decisions 132 and 133 then removed. The owner asked why the audit had not
+    listed them.
+
+    The bound now follows values, not arrays. An operation may write over an input it is the last to
+    read, and may run as soon as its inputs exist. A search over all the orders this allows gives the
+    fewest arrays of each shape class, and one order that reaches them all together. The suite checks
+    the search against trying every order on small random programs. On the lists as they stood before
+    decision 132 it reports both missed arrays.
+
+    It opened two gaps, both claimed as open local wins. `PhaseShift` with a scalar holds one spectral
+    scalar more than it needs, beside the arrays already claimed. `IFHeun` under `PhaseShift` holds one
+    spectral vector more, since the predictor is spent before the displaced evaluation ends. That one
+    is open only for a forcing that does not read the stage field: `ConstantPower` and
+    `VarianceController` do.
+
+    The bound still takes the set of operations from the code, so another algorithm can lie below it.
+    The compute audit's fused-traffic bound still takes the order as well: it is a bound for the order
+    the step runs in, and no more.
+
 ## References
 
 Works are cited author–year above and given in full here, each with its DOI where the work has one. Four do not,

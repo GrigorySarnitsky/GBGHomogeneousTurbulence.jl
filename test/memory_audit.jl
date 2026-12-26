@@ -26,14 +26,14 @@
 #     one of BACKEND: every domain built below passes `array_family = Array`, and the plan buffers
 #     exist only on a GPU. See the named exclusion at the frame ledger; the once-open item G2 was closed by decision 79 (the DEVICE_FRAME leg below).
 #
-#  3. THE LIVENESS AUDIT — the step as a straight-line program: each op's reads and writes, taken
-#     from the step! bodies and the generator protocol, give every value a live range; the peak
-#     number of simultaneously live values per shape class is the LOWER BOUND on the buffers the
-#     implemented operation order needs. The gap register records achieved − bound per class with a
-#     NAMED HOLDER for every nonzero gap (an ownership boundary, a survive-the-step contract, a
-#     PF-kernel granularity). A gap without a holder is an optimization left on the table, and the
-#     test fails; a bound crossing achieved is a bookkeeping error. Re-derive the op lists whenever
-#     a step! body or the generator protocol changes — the ledger failing is the reminder.
+#  3. THE REGISTER FLOOR — the step as a list of operations, each op's reads and writes taken from the
+#     step! bodies and the generator protocol. A search over every order their data dependencies allow
+#     gives the fewest arrays of each shape class in which they can run (`register_floor`), a LOWER
+#     BOUND on the buffers that takes neither the order nor the arrays from the code (decision 134).
+#     The gap register records achieved − bound per class with a NAMED HOLDER for every nonzero gap. A
+#     gap without a holder is an optimization left on the table, and the test fails; a bound crossing
+#     achieved is a bookkeeping error. Re-derive the op lists whenever a step! body or the generator
+#     protocol changes — the ledger failing is the reminder.
 #
 # Shape classes (Float64 sizes per unit, in units of N³ reals): spectral_vector ≈ 3·(1+1/N),
 # physical_vector = 3, spectral_scalar ≈ 1+1/N, physical_scalar = 1,
@@ -47,7 +47,7 @@ using Test
 
 
 # The shared op model (CLASSES, the class decomposition and its reflective counter, Op, the step op
-# lists, peak_liveness) — one source of truth for this audit's residency and liveness projections
+# lists, register_floor) — one source of truth for this audit's residency and register projections
 # and test/compute_audit.jl's cost projection.
 include("audit_ops.jl")
 
@@ -358,14 +358,14 @@ const DEVICE_BACKEND = let found = nothing
 end
 
 
-# ---------------------------------------------------------------- the liveness audit
+# ---------------------------------------------------------------- the register floor and its gaps
 
-# The op lists (rk3_ops / rk2_ops and their builders) and peak_liveness live in audit_ops.jl —
+# The op lists (rk3_ops / rk2_ops and their builders) and register_floor live in audit_ops.jl —
 # shared with the compute audit; re-derive them there whenever a step! body or the generator
 # protocol changes.
 
 # The gap register: achieved working buffers (kernels, masks, and rate arrays are configuration, not
-# working values, and are excluded on both sides) minus the liveness bound, with a named holder for
+# working values, and are excluded on both sides) minus the register floor, with a named holder for
 # every nonzero gap. An unclaimed gap is a finding, and the test fails; a holder left behind after
 # its gap closes fails too (the register works in both directions).
 #
@@ -386,13 +386,15 @@ end
 # charts as live across the whole step, and every scratch register from its first use to its last; with
 # liveness counted by value (2026-10-19) two gaps show, and both are claimed below; decision 127 took
 # one register from IFHeun, whose new order needed one fewer again under a mask, and decisions 132 and
-# 133 took that one. Decision 128 brought
-# every PhaseShift cell's spectral classes to the bound; every mask cell
-# sits at it.
+# 133 took that one. That bound still took the order of operations from the code, and an op's input
+# and output as two arrays, so it reported the mask cells at their bound while each held a spectral
+# vector it did not need. Since decision 134 the floor is taken over every order. Every mask cell sits
+# at it; the PhaseShift cells do not, and their gaps are claimed below.
 const GAP_HOLDERS = let claims = Dict{Tuple{Symbol, Symbol, Bool}, Dict{Symbol, Holder}}()
   for scheme in (:RK3, :RK4, :SSPRK3, :RK2), scalar in (false, true)
     displaced = Dict{Symbol, Holder}(:physical_vector => DISPLACED_BESIDE_SPENT_CHARTS)
-    scalar && (displaced[:physical_scalar] = DISPLACED_BESIDE_SPENT_CHARTS)
+    scalar && (displaced[:physical_scalar] = displaced[:spectral_scalar] = DISPLACED_BESIDE_SPENT_CHARTS)
+    scheme === :RK2 && (displaced[:spectral_vector] = PREDICTOR_AFTER_ITS_LAST_READ)
     claims[(scheme, :PhaseShift, scalar)] = displaced
   end
   claims
@@ -687,56 +689,128 @@ end   # claims from the one register (audit_ops.jl)
     @test _counts(Any[state, ou], N) == ZERO
   end
 
-  @testset "liveness bounds and the gap register" begin
-    # Every cell's ledger is held against the value-level bound of its own op list, and the register
-    # works both ways: a class above its bound with no claim fails, and so does a claim on a class at
-    # its bound. This CAN fail in either direction: add a resident buffer, or keep an array the order
-    # does not need, and the ledger rises off the bound with no holder; take a win, and its claim is
-    # left naming nothing.
+  @testset "register floors and the gap register" begin
+    # Every cell's ledger is held against the floor of its own operations, over every order they can
+    # run in, and the register works both ways: a class above its floor with no claim fails, and so does
+    # a claim on a class at its floor. This CAN fail in either direction: add a resident buffer, or run
+    # the operations in an order that needs one more, and the ledger rises off the floor with no holder;
+    # take a win, and its claim is left naming nothing.
     for ((scheme, dealiasing, scalar), achieved) in BASE
-      bound = peak_liveness(_ops(scheme, dealiasing, scalar))
+      ops = _ops(scheme, dealiasing, scalar)
+      floor = register_floor(ops)
+      @test runs_within(ops, floor)                     # one order reaches every class's floor at once
       claims = get(GAP_HOLDERS, (scheme, dealiasing, scalar), Dict{Symbol, Holder}())
       for class in CLASSES
-        gap = getproperty(achieved, class) - getproperty(bound, class)
-        @test gap >= 0                                  # a bound above the ledger is a bookkeeping error
+        gap = getproperty(achieved, class) - getproperty(floor, class)
+        @test gap >= 0                                  # a floor above the ledger is a bookkeeping error
         @test (gap > 0) == haskey(claims, class)        # every gap claimed, every claim a live gap
         haskey(claims, class) && @test claims[class] in ALL_HOLDERS
       end
+
+      # A forcing that measures the stage field needs that field to the evaluation's end. It costs a
+      # register in one place, IFHeun under PhaseShift, where it is what keeps the predictor.
+      forced = register_floor(_ops(scheme, dealiasing, scalar; stage_source = true))
+      keeps_predictor = scheme === :RK2 && dealiasing === :PhaseShift
+      @test forced == merge(floor, (; spectral_vector = floor.spectral_vector + keeps_predictor))
     end
     @test Set(keys(GAP_HOLDERS)) ⊆ Set(keys(BASE))      # no claim on a cell the ledger does not hold
 
-    # The OU-forced cell sits at its bound (decision 90): nothing of the forcing is field-scale, so the
-    # ledger and the bound are the unforced cell's.
+    # The OU-forced cell sits at its floor (decision 90): nothing of the forcing is field-scale, so the
+    # ledger and the floor are the unforced cell's.
     ou_ops = rk3_ops(false; ou = true)
     ou_achieved = _add(BASE[(:RK3, :TwoThirds, false)], _forcing_delta(:ou, :velocity))
-    @test peak_liveness(ou_ops) == ou_achieved
+    @test register_floor(ou_ops) == ou_achieved
 
     # The physical-vector floor, in numbers: TWO registers — the chart slots, doubling as the
     # substage recovery registers AND as the quadratic products' in-place targets (decision 41) —
     # with the three vectors retired since decision 37 (the two-chart gap + the product register,
     # 1.15 GiB at 256³ / Float64) banked, not held. PhaseShift's displaced evaluation needs no more:
-    # it starts once both primary terms are in spectral representation (decision 133).
+    # it can start once both primary terms are in spectral representation (decision 133).
     for scheme in (:RK3, :RK4, :SSPRK3, :RK2), dealiasing in DEALIASINGS, scalar in (false, true)
-      @test peak_liveness(_ops(scheme, dealiasing, scalar)).physical_vector == 2
+      @test register_floor(_ops(scheme, dealiasing, scalar)).physical_vector == 2
     end
   end
 
-  @testset "the bound counts values, not arrays" begin
+  @testset "the floor takes neither the arrays nor the order from the code" begin
     # Planted: two arrays of one class, each written and read once, the second only after the first
-    # is spent — one register serves both. The bound counted two while it took an array's first and
-    # last use as its live range.
-    plant = [Op("write", Symbol[], [:ushift]), Op("read", [:ushift], Symbol[]),
-             Op("write", Symbol[], [:ωshift]), Op("read", [:ωshift], Symbol[])]
-    @test peak_liveness(plant).physical_vector == 1
+    # is spent — one register serves both.
+    separate = [Op("write", Symbol[], [:ushift]), Op("read", [:ushift], Symbol[]),
+                Op("write", Symbol[], [:ωshift]), Op("read", [:ωshift], Symbol[])]
+    @test register_floor(separate).physical_vector == 1
     # …and an array refilled between two reads is free between the first read and the refill.
-    refill = [Op("write", Symbol[], [:ushift]), Op("read", [:ushift], Symbol[]),
-              Op("write", Symbol[], [:ωshift]), Op("read", [:ωshift], Symbol[]),
-              Op("write", Symbol[], [:ushift]), Op("read", [:ushift], Symbol[])]
-    @test peak_liveness(refill).physical_vector == 1
+    refill = [separate; Op("write", Symbol[], [:ushift]); Op("read", [:ushift], Symbol[])]
+    @test register_floor(refill).physical_vector == 1
     # A value carried between iterations is live at both ends, and nothing else may be read unwritten.
-    @test peak_liveness([Op("read", [:chart_u], Symbol[]), Op("write", Symbol[], [:ushift]),
-                         Op("read", [:ushift], Symbol[])]).physical_vector == 2
-    @test_throws "before any op writes it" peak_liveness([Op("read", [:ushift], Symbol[])])
+    @test register_floor([Op("read", [:chart_u], Symbol[]), Op("write", Symbol[], [:ushift]),
+                          Op("read", [:ushift], Symbol[])]).physical_vector == 2
+    @test_throws "before any op writes it" register_floor([Op("read", [:ushift], Symbol[])])
+
+    # An op writes over an input nothing reads again, and not over one that is still needed.
+    projection = [Op("write", Symbol[], [:ps]), Op("project", [:ps], [:nl]), Op("read", [:nl], Symbol[])]
+    @test register_floor(projection).spectral_vector == 1
+    @test register_floor([projection; Op("read both", [:ps, :nl], Symbol[])]).spectral_vector == 2
+
+    # The two arrays the audit missed until 2026-12-26, planted as the code then had them. The
+    # velocity's product went through a register of its own, and with a scalar the flux passed through
+    # that register after the velocity's term was finished. Either costs one spectral vector, and the
+    # order of operations is the whole of the second.
+    velocity = [Op("cross u×ω", [:chart_u, :chart_ω], [:chart_ω]), Op("flux→spectral", [:chart_ω], [:ps]),
+                Op("Leray projection", [:ps], [:nl])]
+    flux = [Op("flux uφ", [:chart_u, :chart_φ], [:chart_u]), Op("flux→spectral", [:chart_u], [:ps]),
+            Op("divergence", [:ps], [:sb_nl])]
+    update = [Op("û ← E(û+B·hu)", [:û, :nl], [:û]), Op("φ̂ ← E(φ̂+B·hφ)", [:φ̂, :sb_nl], [:φ̂])]
+    for ops in ([velocity; update[1]; _closing_deposit(false; scratch = :nl, sscratch = :sb_nl)],
+                [velocity; flux; update; _closing_deposit(true; scratch = :nl, sscratch = :sb_nl)])
+      @test register_floor(ops).spectral_vector == 2      # û, and one more
+    end
+    # The search refuses what no order can do: both products need the velocity, and neither can start
+    # with one physical vector.
+    @test !runs_within(velocity, merge(register_floor(velocity), (; physical_vector = 1)))
+  end
+
+  @testset "the search agrees with trying every order" begin
+    # Small random programs, on which every order can be tried. The floor and the joint question are
+    # computed a second way, sharing only the program in values with the search.
+    rng = MersenneTwister(134)
+    symbols = [:û, :nl, :ps, :chart_u, :ushift, :ωshift]
+    function least_by_enumeration(ops)
+      p = _value_program(ops)
+      outcomes = Set{NTuple{length(CLASSES), Int}}()
+      count_live(done) = ntuple(length(CLASSES)) do k
+        count(v -> p.class[v] === CLASSES[k] && (p.writer[v] == 0 || p.writer[v] in done) &&
+                   (p.kept[v] || any(!in(done), p.readers[v])), eachindex(p.class))
+      end
+      function visit(done, peak)
+        length(done) == length(ops) && return push!(outcomes, peak)
+        for i in eachindex(ops)
+          (i in done || !all(v -> p.writer[v] == 0 || p.writer[v] in done, p.reads[i])) && continue
+          after = [done; i]
+          unread = ntuple(k -> count(v -> p.class[v] === CLASSES[k] && isempty(p.readers[v]) && !p.kept[v],
+                                     p.writes[i]), length(CLASSES))
+          visit(after, max.(peak, count_live(after) .+ unread))
+        end
+      end
+      visit(Int[], count_live(Int[]))
+      return outcomes
+    end
+    order_mattered = 0
+    for _ in 1:150
+      ops, written = Op[], [:û, :chart_u]
+      for i in 1:6
+        reads = unique(rand(rng, written, rand(rng, 1:2)))
+        writes = rand(rng) < 0.85 ? [rand(rng, symbols)] : Symbol[]
+        push!(ops, Op("op $i", reads, writes))
+        union!(written, writes)
+      end
+      outcomes = least_by_enumeration(ops)
+      @test Tuple(register_floor(ops)) == reduce((a, b) -> min.(a, b), outcomes)
+      for capacity in ((1, 1), (2, 1), (1, 2), (2, 2), (3, 2), (2, 3))
+        limit = (capacity..., 0, 0, 0)
+        @test runs_within(ops, limit) == any(peak -> all(peak .<= limit), outcomes)
+      end
+      order_mattered += length(outcomes) > 1
+    end
+    @test order_mattered > 30                           # the programs exercise the order
   end
 
   @testset "the bound still encodes a falsifiable contract" begin

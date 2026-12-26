@@ -1,8 +1,8 @@
 # Audit op model — the step as a straight-line program, the single source of truth two audits project
 # (ARCHITECTURE decisions 33 and 34):
 #
-#   * test/memory_audit.jl  — the LIVENESS projection: the peak number of simultaneously live values
-#     per shape class, the lower bound on the resident registers the operation order needs.
+#   * test/memory_audit.jl  — the REGISTER projection: the fewest registers per shape class in which
+#     the operations can run, in any order their data dependencies allow.
 #   * test/compute_audit.jl — the COST projection: the per-step transform counts and memory-pass
 #     counts (the frozen compute ledger, its minimality bounds, and the fusion gap register).
 #   * test/optimality_audit.jl — the FLOOR projection (decision 35): the synchronization ledger and
@@ -191,8 +191,10 @@ end
 # evaluation, whose vector work in spectral representation all runs through one scratch field, and
 # averages the two grids and truncates spherically inside the displaced terms' own passes
 # (decision 128). `source` appends the additive forcing's per-stage write (the OU's
-# add_forcing_source!, a band-sized write into the assembled term).
-function _rhs_assembly(uspec, φspec, out, sout; scalar = false, source = false, phase_shift = false)
+# add_forcing_source!, a band-sized write into the assembled term); `stage_source` the source of a
+# forcing that measures the stage field and adds a multiple of its band (ConstantPower,
+# VarianceController), which keeps `uspec` and `φspec` needed to the evaluation's end.
+function _rhs_assembly(uspec, φspec, out, sout; scalar = false, source = false, stage_source = false, phase_shift = false)
   ops = [Op("cross u×ω", [:chart_u, :chart_ω], [:chart_ω])]
   scalar && append!(ops, [
     Op("flux uφ",          [:chart_u, :chart_φ], [:chart_u]),
@@ -228,6 +230,8 @@ function _rhs_assembly(uspec, φspec, out, sout; scalar = false, source = false,
   # PhaseShift's truncation rides the primary terms and the composed shift-back kernel
   # (decision 39) — the kernels are compressed symbols, no field-scale configuration read either way.
   source && push!(ops, Op("add OU source", [out], [out]))
+  stage_source && push!(ops, Op("add stage-field source", [out, uspec], [out]))
+  stage_source && scalar && push!(ops, Op("add stage-field source", [sout, φspec], [sout]))
   return ops
 end
 
@@ -289,13 +293,14 @@ rk3_ops(scalar::Bool; kw...) = _low_storage_ops(3, scalar; kw...)
 # coefficients. Two more stage bodies, nothing else.
 rk4_ops(scalar::Bool; kw...) = _low_storage_ops(5, scalar; kw...)
 
-function _low_storage_ops(stages, scalar::Bool; ou::Bool = false, phase_shift::Bool = false, closing::Bool = true)
+function _low_storage_ops(stages, scalar::Bool; ou::Bool = false, stage_source::Bool = false,
+                          phase_shift::Bool = false, closing::Bool = true)
   ops = Op[]
   nl, hu, sb_nl, sb_h = :nl, :hu, :sb_nl, :sb_h
   for i in 1:stages
     first = i == 1
     first || append!(ops, _recoveries(:û, :φ̂; scratch = nl, sscratch = sb_nl, scalar))
-    append!(ops, _rhs_assembly(:û, :φ̂, nl, sb_nl; scalar, source = ou, phase_shift))
+    append!(ops, _rhs_assembly(:û, :φ̂, nl, sb_nl; scalar, source = ou, stage_source, phase_shift))
     append!(ops, _velocity_update(nl, hu; first))
     scalar && append!(ops, _scalar_update(sb_nl, sb_h; first))
     nl, hu, sb_nl, sb_h = hu, nl, sb_h, sb_nl
@@ -318,15 +323,15 @@ end
 # with the accumulator's role played by the state itself. The combinations of stages 2 and 3 hold terms
 # under DIFFERENT integrating factors, so each is two passes, as RK3's stages 2 and 3 are: 5 per
 # field and step for both schemes.
-function ssprk3_ops(scalar::Bool; phase_shift::Bool = false, closing::Bool = true)
+function ssprk3_ops(scalar::Bool; stage_source::Bool = false, phase_shift::Bool = false, closing::Bool = true)
   ops = Op[]
   # stage 1 — RHS at the deposited state; q⁽¹⁾ into `s`, û untouched
-  append!(ops, _rhs_assembly(:û, :φ̂, :nl, :sb_nl; scalar, phase_shift))
+  append!(ops, _rhs_assembly(:û, :φ̂, :nl, :sb_nl; scalar, stage_source, phase_shift))
   push!(ops, Op("s ← E(û+Δt·N̂)", [:û, :nl], [:s]))
   scalar && push!(ops, Op("sφ ← E(φ̂+Δt·N̂)", [:φ̂, :sb_nl], [:sb_s]))
   for i in 2:3
     append!(ops, _recoveries(:s, :sb_s; scratch = :nl, sscratch = :sb_nl, scalar))
-    append!(ops, _rhs_assembly(:s, :sb_s, :nl, :sb_nl; scalar, phase_shift))
+    append!(ops, _rhs_assembly(:s, :sb_s, :nl, :sb_nl; scalar, stage_source, phase_shift))
     if i == 2   # q⁽²⁾ = ¾ E(Δt/2) û + ¼ E(−Δt/2)(q⁽¹⁾ + Δt N̂)
       push!(ops, Op("s ← E⁻(s+Δt·N̂)", [:s, :nl], [:s]))
       push!(ops, Op("s ← ¾E·û+¼s", [:û, :s], [:s]))
@@ -357,9 +362,9 @@ end
 # stage register `s` and the corrector's first half straight into the state, which spends `nl` for the
 # stage-2 assembly at the predictor state (recovered into the taken chart slots), the corrector's
 # second half, then the closing deposit.
-function rk2_ops(scalar::Bool; phase_shift::Bool = false, closing::Bool = true)
+function rk2_ops(scalar::Bool; stage_source::Bool = false, phase_shift::Bool = false, closing::Bool = true)
   ops = Op[]
-  append!(ops, _rhs_assembly(:û, :φ̂, :nl, :sb_nl; scalar, phase_shift))          # N̂₁
+  append!(ops, _rhs_assembly(:û, :φ̂, :nl, :sb_nl; scalar, stage_source, phase_shift))          # N̂₁
   append!(ops, [
     Op("s ← E(û+Δt·N̂)",  [:û, :nl], [:s]),
     Op("û ← E(û+½Δt·N̂)", [:û, :nl], [:û]),
@@ -369,7 +374,7 @@ function rk2_ops(scalar::Bool; phase_shift::Bool = false, closing::Bool = true)
     Op("φ̂ ← E(φ̂+½Δt·N̂)", [:φ̂, :sb_nl], [:φ̂]),
   ])
   append!(ops, _recoveries(:s, :sb_s; scratch = :nl, sscratch = :sb_nl, scalar))
-  append!(ops, _rhs_assembly(:s, :sb_s, :nl, :sb_nl; scalar, phase_shift))       # N̂₂
+  append!(ops, _rhs_assembly(:s, :sb_s, :nl, :sb_nl; scalar, stage_source, phase_shift))       # N̂₂
   push!(ops, Op("û ← û+½Δt·N̂", [:û, :nl], [:û]))
   scalar && push!(ops, Op("φ̂ ← φ̂+½Δt·N̂", [:φ̂, :sb_nl], [:φ̂]))
   push!(ops, Op("finalize", [:û], [:û]))
@@ -384,36 +389,108 @@ function rk2_ops(scalar::Bool; phase_shift::Bool = false, closing::Bool = true)
 end
 
 
-# Peak simultaneous liveness per shape class, by value rather than by array: walking the list
-# backwards, a value is live from the op that writes it to the last op that reads it before it is
-# overwritten, and a DYNAMICS_LIVE value also at the list's ends. An op occupies a register for each
-# value it reads or writes, beside every value live across it. An array that holds nothing needed
-# between two of its uses is free there, so the result is the lower bound on the registers this
-# operation order needs, not a count of the arrays the code allocates. Whether a register assignment
-# reaching it exists under the operations' in-place forms is a separate question, which the gap
-# register's holders state.
-function peak_liveness(ops)
-  used = Set{Symbol}()
-  for op in ops
-    union!(used, op.reads, op.writes)
-  end
-  live = intersect(DYNAMICS_LIVE, used)               # live past the list's end
-  peaks = Dict(class => 0 for class in CLASSES)
-  for op in Iterators.reverse(ops)
-    occupied = Dict(class => 0 for class in CLASSES)
-    for v in union(live, op.reads, op.writes)
-      occupied[VALUE_CLASS[v]] += 1
+# The register floor: the fewest arrays of each shape class in which the step's operations can run, in
+# ANY order their data dependencies allow, whatever order step! runs them in and whatever arrays it
+# keeps. Two assumptions of the code used to enter the bound this replaces (decision 134), and neither
+# does now:
+#
+#   the arrays — every write makes a new value, whatever symbol the op list gives it, and a value holds
+#     a register from the op that writes it to the last op that reads it. An op may write over an input
+#     it is the last to read, if both are of one class: every such op here is a pointwise or per-mode
+#     kernel, which reads all it needs at a point before it writes there. A transform or a divergence
+#     changes the class, so its input and its output hold a register each.
+#   the order — an op may run as soon as the values it reads exist.
+#
+# What the floor still takes from the code is the set of operations. Another algorithm, or an
+# operation PF does not have, can lie below it. It also covers one iteration: the values of
+# DYNAMICS_LIVE are held at both ends, and no op moves across them.
+
+# The op list in values instead of symbols: which values each op reads and writes, and for every value
+# its class, the op that writes it (0 when the previous iteration left it), its readers, and whether the
+# next iteration reads it.
+function _value_program(ops)
+  current = Dict{Symbol, Int}()                       # the value a symbol holds now
+  class, writer = Symbol[], Int[]
+  new_value!(symbol, op) = (push!(class, VALUE_CLASS[symbol]); push!(writer, op); current[symbol] = length(class))
+  reads, writes = Vector{Int}[], Vector{Int}[]
+  for (i, op) in enumerate(ops)
+    for symbol in op.reads
+      haskey(current, symbol) || symbol in DYNAMICS_LIVE || error("op list reads $symbol before any op writes it")
+      haskey(current, symbol) || new_value!(symbol, 0)
     end
-    for class in CLASSES
-      peaks[class] = max(peaks[class], occupied[class])
-    end
-    live = union(setdiff(live, op.writes), op.reads)
+    push!(reads, unique(current[symbol] for symbol in op.reads))
+    push!(writes, [new_value!(symbol, i) for symbol in op.writes])
   end
-  # Live before the first op means read before written: only a value carried in from the previous
-  # iteration may be. Anything else is an op list reading an array nothing has filled.
-  issubset(live, DYNAMICS_LIVE) ||
-    error("op list reads $(collect(setdiff(live, DYNAMICS_LIVE))) before any op writes it")
-  return NamedTuple{CLASSES}(Tuple(peaks[class] for class in CLASSES))
+  readers = [findall(values -> v in values, reads) for v in eachindex(class)]
+  kept = [current[symbol] for symbol in DYNAMICS_LIVE if haskey(current, symbol)]
+  return (; class, writer, reads, writes, readers, kept = [v in kept for v in eachindex(class)])
+end
+
+# Whether some order of `ops` runs within `capacity`, a count of registers per class. A depth-first
+# search over the sets of ops already run: what is live depends on that set alone, not on the order
+# that reached it, so each set is visited once. An op that raises the count of no class is run at once,
+# without trying the alternatives: moving it earlier in any order raises no count at any later point.
+function runs_within(ops, capacity)
+  program = _value_program(ops)
+  slot = Dict(class => k for (k, class) in enumerate(CLASSES))
+  class = [slot[c] for c in program.class]
+  limit = collect(Int, capacity)
+  spent(v, done) = !program.kept[v] && all(i -> done[i], program.readers[v])
+  ready(i, done) = !done[i] && all(v -> program.writer[v] == 0 || done[program.writer[v]], program.reads[i])
+
+  live = zeros(Int, length(CLASSES))
+  for v in eachindex(class)
+    program.writer[v] == 0 && (live[class[v]] += 1)
+  end
+  all(live .<= limit) || return false
+  seen = Set{BitVector}()
+  pending = [(falses(length(ops)), live)]
+  while !isempty(pending)
+    done, live = pop!(pending)
+    branches = empty(pending)
+    advanced = true
+    while advanced
+      done in seen && (empty!(branches); break)
+      push!(seen, done)
+      all(done) && return true
+      advanced = false
+      empty!(branches)
+      for i in eachindex(ops)
+        ready(i, done) || continue
+        after = copy(done)
+        after[i] = true
+        held = copy(live)                             # the registers in use as op i writes
+        for v in program.reads[i]
+          spent(v, after) && (held[class[v]] -= 1)
+        end
+        for v in program.writes[i]
+          held[class[v]] += 1
+        end
+        all(held .<= limit) || continue
+        free = all(held .<= live)
+        for v in program.writes[i]
+          spent(v, after) && (held[class[v]] -= 1)    # written and never read
+        end
+        if free
+          done, live, advanced = after, held, true
+          break
+        end
+        push!(branches, (after, held))
+      end
+    end
+    append!(pending, branches)
+  end
+  return false
+end
+
+# The floor of each class with the other classes unlimited. One order need not reach all of them at
+# once, so the memory audit also asks for an order that does: with it, the floors are one step's
+# footprint and not a list of separate ones.
+function register_floor(ops)
+  used = [count(==(class), _value_program(ops).class) for class in CLASSES]
+  return NamedTuple{CLASSES}(ntuple(length(CLASSES)) do k
+    findfirst(m -> runs_within(ops, Base.setindex(Tuple(used), m, k)), 0:used[k]) - 1
+  end)
 end
 
 
@@ -582,10 +659,20 @@ const DISPLACED_BESIDE_SPENT_CHARTS = Holder(
   "DISPLACED EVALUATION BESIDE SPENT CHARTS", :FIX,
   "PhaseShift keeps its displaced-grid u and ω, and φ with a scalar, in resident arrays of their own, " *
   "while the cache's u, ω and φ arrays hold nothing needed during the displaced evaluation: by then the " *
-  "primary terms are in spectral representation. Two physical vectors, 768 MiB at 256³ / Float64, and a " *
-  "physical scalar with a scalar. Taking it means the displaced recoveries write over the stage's " *
+  "primary terms are in spectral representation. Two physical vectors, 768 MiB at 256³ / Float64. With a " *
+  "scalar also a physical scalar and, if φ̂ is shifted through its right-hand side's array before that is " *
+  "written, a spectral one. Taking it means the displaced recoveries write over the stage's " *
   "physical fields, of which rhs! now leaves φ intact, and u in a velocity-only run.")
+const PREDICTOR_AFTER_ITS_LAST_READ = Holder(
+  "IFHEUN PREDICTOR AFTER ITS LAST READ", :FIX,
+  "In IFHeun's second stage under PhaseShift the predictor velocity is spent by the displaced recovery " *
+  "of the vorticity, so its array could serve the displaced products and the generator's spectral working " *
+  "field would go: one spectral vector, 387 MiB at 256³ / Float64. ConstantPower and VarianceController " *
+  "add a multiple of the predictor's band after the products, so with them the array is needed. Found by " *
+  "the search over orders (decision 134), and checked by a prototype to give the same results bitwise " *
+  "under no forcing, Linear and StochasticOU.")
 const ALL_HOLDERS = (UNUSED_FUSION, DEVICE_PLAN_BUFFERS, DISPLACED_BESIDE_SPENT_CHARTS,
+                     PREDICTOR_AFTER_ITS_LAST_READ,
                      TRANSFORM_PLANNING, SEEDING_NOISE_FIELD, FULL_STRAIN_TENSORS,
                      HOST_SIDE_FORCING_SCALARS, UNFUSED_QUADRATIC_REDUCTIONS,
                      UNIFORM_DEPOSIT_SCHEDULE, TRAVERSAL_ORDER_CHECK)
@@ -593,9 +680,10 @@ const ALL_HOLDERS = (UNUSED_FUSION, DEVICE_PLAN_BUFFERS, DISPLACED_BESIDE_SPENT_
 # A `:FIX` holder is a local win recorded as OPEN, never as accepted. The set is frozen so one
 # cannot be added silently, and taking the win means deleting the entry in the same commit.
 # (The temporary ledger's local wins of 2026-10-01 were taken, or kept by decision 108, and the tracer
-# seeding copies found on 2026-10-03 were taken the same day. The one below is open for study, the
-# owner's word of 2026-10-19; its twin, IFHeun's spare register, went with decisions 127, 132 and 133.)
-const OPEN_LOCAL_WINS = ("DISPLACED EVALUATION BESIDE SPENT CHARTS",)
+# seeding copies found on 2026-10-03 were taken the same day. The first below is open for study, the
+# owner's word of 2026-10-19; its twin, IFHeun's spare register, went with decisions 127, 132 and 133.
+# The second was found on 2026-12-26.)
+const OPEN_LOCAL_WINS = ("DISPLACED EVALUATION BESIDE SPENT CHARTS", "IFHEUN PREDICTOR AFTER ITS LAST READ")
 
 # Named holders for the fusion gaps, by shape class (the causes are configuration-independent).
 # The physical-scalar and configuration classes sit AT their bounds in every cell, and the
@@ -675,6 +763,7 @@ const OP_COST = Dict(
   # O(M) indexed write, below the ledger's resolution like the reality projection above. It stays in
   # the op list for the same two reasons.
   "add OU source"             => _cost(:noop),
+  "add stage-field source"    => _cost(:pointwise),
 )
 # Plain pointwise ops — passes are their symbolic reads and writes alone.
 for name in ("copy û", "copy φ̂", "curl û",
@@ -781,10 +870,10 @@ end
 # The audited configuration space, and the op list each cell projects.
 const DEALIASINGS = (:TwoThirds, :HouLi, :PhaseShift)
 
-_ops(scheme, dealiasing, scalar; ou = false) =
-  scheme === :RK3 ? rk3_ops(scalar; ou, phase_shift = dealiasing === :PhaseShift) :
-  scheme === :RK4 ? rk4_ops(scalar; ou, phase_shift = dealiasing === :PhaseShift) :
-  scheme === :SSPRK3 ? ssprk3_ops(scalar; phase_shift = dealiasing === :PhaseShift) :
-  rk2_ops(scalar; phase_shift = dealiasing === :PhaseShift)
+_ops(scheme, dealiasing, scalar; ou = false, stage_source = false) =
+  scheme === :RK3 ? rk3_ops(scalar; ou, stage_source, phase_shift = dealiasing === :PhaseShift) :
+  scheme === :RK4 ? rk4_ops(scalar; ou, stage_source, phase_shift = dealiasing === :PhaseShift) :
+  scheme === :SSPRK3 ? ssprk3_ops(scalar; stage_source, phase_shift = dealiasing === :PhaseShift) :
+  rk2_ops(scalar; stage_source, phase_shift = dealiasing === :PhaseShift)
 
 _evals(scheme)  = scheme === :RK2 ? 2 : scheme === :RK4 ? 5 : 3     # right-hand-side evaluations per step
