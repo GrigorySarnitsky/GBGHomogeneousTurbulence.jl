@@ -9,7 +9,7 @@
 
 using Test
 using GBGHomogeneousTurbulence
-using GBGHomogeneousTurbulence.Generator: _advective_terms!
+using GBGHomogeneousTurbulence.Generator: _form_products!, _assemble_terms!
 using GBGPeriodicFields: field_data, to_physical!
 
 
@@ -28,7 +28,8 @@ using GBGPeriodicFields: field_data, to_physical!
       field_data(φ)[i, j, k] = cos(x[i])
     end
     N̂_φ = new_scalar_field_spectral(domain)
-    _advective_terms!(new_vector_field_spectral(domain), N̂_φ, u, ω, φ, domain, kernel)
+    _form_products!(u, ω, φ)
+    _assemble_terms!(new_vector_field_spectral(domain), N̂_φ, u, ω, domain, kernel)
     result = new_scalar_field_physical(domain)
     to_physical!(result, N̂_φ, domain.transform_plans)
     @test maximum(abs, field_data(result) .- expected) < 1e-12

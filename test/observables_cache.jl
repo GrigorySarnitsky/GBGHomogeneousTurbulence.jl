@@ -9,6 +9,21 @@ using Random
 using Test
 
 
+# A forcing that adds nothing and notes, at every stage, which cached fields can be read.
+struct CacheProbe{C} <: AbstractForcing
+  cache::C
+  readable::Vector{Bool}
+end
+function GBGHomogeneousTurbulence.add_forcing_source!(probe::CacheProbe, forcing_state, N̂, field, domain::FixedDomain,
+                                                      diffusivity::Real)
+  reads = (velocity_physical, vorticity_physical, scalar_physical)
+  for read in (probe.cache.scalar_physical === nothing ? reads[1:2] : reads)
+    push!(probe.readable, try read(probe.cache); true catch; false end)
+  end
+  return N̂
+end
+
+
 @testset "observables cache" begin
   N = 16
   L = 2π
@@ -67,5 +82,24 @@ using Test
     deposit!(cache, state, domain, buffers)
     @test check_deposits(cache) === cache
     @test field_data(velocity_physical(cache)) != u_before       # the advanced state's recovery
+  end
+
+  @testset "no cached field is readable during a stage, the first included" begin
+    # rhs! works in the arrays it is given, and `PhaseShift` leaves displaced fields in all three. A
+    # forcing's source is evaluated at the end of rhs!, so one that reads the cache sees each stage.
+    for dealiasing in (TwoThirds(), PhaseShift()), scalar in (false, true),
+        scheme in (IFLowStorageRK3(), IFLowStorageRK4(), IFSSPRK3(), IFHeun())
+      small = FixedDomain(grid_points_per_axis = 8, side_length = L, element_type = Float64, dealiasing = dealiasing,
+                          array_family = Array)
+      cache = ObservablesCache(small; scalar)
+      probe = CacheProbe(cache, Bool[])
+      conditions = FlowConditions(viscosity = 0.1, schmidt = 1.0, velocity_forcing = probe, scalar_forcing = NoForcing())
+      stage_state = ResolvedFields(small; scalar)
+      stage_buffers = allocate_buffers(scheme, small; scalar)
+      deposit!(cache, stage_state, small, stage_buffers)
+      step!(scheme, stage_state, ResolvedGenerator(small, conditions; scalar), small, stage_buffers, cache, 0.01)
+      @test length(probe.readable) >= 2 * (scalar ? 3 : 2)
+      @test !any(probe.readable)
+    end
   end
 end

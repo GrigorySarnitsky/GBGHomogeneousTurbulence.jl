@@ -327,8 +327,8 @@ function _low_storage_2n_step!(a::NTuple{S, T}, b::NTuple{S, T}, d::NTuple{S, T}
       u = velocity_physical(cache)                     # the deposited observables, deposited by the
       ω = vorticity_physical(cache)                    # previous iteration's closing deposit (never recomputed)
       φ = has_scalar ? scalar_physical(cache) : nothing
-      take_vorticity!(cache)                           # the assembly forms u×ω, the negated Lamb vector, in ω's register
-      has_scalar && take_velocity!(cache)              # …and, with a scalar, the flux in u's register
+      take_velocity!(cache); take_vorticity!(cache)    # rhs! works in the arrays it is given, so a read
+      has_scalar && take_scalar!(cache)                # of any of them before the next deposit throws
     else
       # From stage 2 on the cache slots ARE the recovery registers: take them (their epochs go to
       # scratch, so a mid-iteration read throws) and recover the stage state into them. The spectral
@@ -439,14 +439,13 @@ function step!(::IFHeun, state::ResolvedFields, generator::ResolvedGenerator,
   prepare!(generator, state, domain, dt)          # per-step forcing state advance
 
   # stage 1 — right-hand sides at the state between iterations, read from the cache (deposited by the previous
-  # iteration's closing deposit; never recomputed). The assemblies consume the cache's slots as
-  # registers — the negated Lamb vector u×ω forms in the vorticity's, and the scalar flux in the
-  # velocity's — so those slots are taken first.
+  # iteration's closing deposit; never recomputed). rhs! works in the arrays it is given, so the slots
+  # are taken first, and a read of any of them before the next deposit throws.
   u = velocity_physical(cache)
   ω = vorticity_physical(cache)
   φ = has_scalar ? scalar_physical(cache) : nothing
-  take_vorticity!(cache)
-  has_scalar && take_velocity!(cache)
+  take_velocity!(cache); take_vorticity!(cache)
+  has_scalar && take_scalar!(cache)
   rhs!(nl, nφ, generator, û, φ̂, u, ω, φ, domain)                                 # N̂_u,1 and N̂_φ,1
 
   # The predictor, then the first half of the corrector straight into the state: both apply the one
@@ -557,8 +556,8 @@ function step!(::IFSSPRK3, state::ResolvedFields, generator::ResolvedGenerator,
   u = velocity_physical(cache)                     # the deposited observables, deposited by the
   ω = vorticity_physical(cache)                    # previous iteration's closing deposit
   φ = has_scalar ? scalar_physical(cache) : nothing
-  take_vorticity!(cache)                           # the assembly forms u×ω, the negated Lamb vector, in ω's register
-  has_scalar && take_velocity!(cache)              # …and, with a scalar, the flux in u's register
+  take_velocity!(cache); take_vorticity!(cache)    # rhs! works in the arrays it is given, so a read
+  has_scalar && take_scalar!(cache)                # of any of them before the next deposit throws
   rhs!(nl, nφ, generator, û, φ̂, u, ω, φ, domain)
   ℰ_full = velocity_integrating_factor(generator, dt)
   _exponential_update!(s, one(T), û, dt_T, nl, domain, ℰ_full)                    # q⁽¹⁾, û untouched

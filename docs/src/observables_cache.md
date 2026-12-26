@@ -295,8 +295,8 @@ according to its *dealiasing rule*. [`TwoThirds`](@ref) and [`HouLi`](@ref) are 
 discarding or tapering the aliased wavenumbers in one per-wavenumber multiplication.
 [`PhaseShift`](@ref) evaluates the term a second time on a half-cell-displaced grid and averages,
 cancelling the aliases rather than filtering them, at exactly twice the transforms — for the
-velocity and the scalar alike, since the scalar term reads the displaced velocity its stage's
-velocity term has just built.
+velocity and the scalar alike, since both terms read one displaced velocity. The displaced fields
+overwrite the stage's own.
 
 Under a mask rule one *evaluation* of the velocity term proceeds as follows: recover
 ``\boldsymbol{u}`` (3 inverse transforms); form

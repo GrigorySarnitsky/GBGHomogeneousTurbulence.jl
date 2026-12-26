@@ -148,32 +148,24 @@ FlowConditions(; viscosity, schmidt, velocity_forcing, scalar_forcing) =
   FlowConditions(Float64(viscosity), Float64(schmidt), velocity_forcing, scalar_forcing)
 
 
-# Phase-shift dealiasing scratch + the two translation kernels (present only when `dealiasing isa
-# PhaseShift`). The kernels are built once from the half-cell displacement; the scalar fields are
-# `nothing` for a velocity-only run.
-struct PhaseShiftBuffers{K, KB, VS, VP, SS, SP}
+# Phase-shift dealiasing's two translation kernels and its one working field (present only when
+# `dealiasing isa PhaseShift`). The kernels are built once from the half-cell displacement.
+struct PhaseShiftBuffers{K, KB, VS}
   to_shifted::K                   # translation kernel: recover a field on the grid displaced by +½ cell
   back_dealiased::KB              # the shift back to the grid ∘ the spherical truncation, composed once — the averaging passes' kernel
   product_spectral::VS            # the displaced evaluation's spectral working field: each recovery's source, then each product's transform
-  u_shifted::VP                   # velocity recovered on the displaced grid
-  omega_shifted::VP               # vorticity recovered on the displaced grid
-  scalar_shifted::SS              # φ̂ on the displaced grid, consumed by its recovery (or nothing)
-  phi_shifted::SP                 # scalar recovered on the displaced grid (or nothing)
 end
 
 # Build the two translation kernels once (offset = half a cell), their composition with the
-# spherical truncation (the averaging passes apply both at once), and the displaced-evaluation
-# scratch; the scalar fields only when a scalar is evolved. A scalar kernel translates a vector or
-# scalar field alike. One vector in spectral representation serves the whole displaced evaluation.
-function PhaseShiftBuffers(domain::FixedDomain, scalar::Bool)
+# spherical truncation (the averaging passes apply both at once), and the working field. A scalar
+# kernel translates a vector or scalar field alike, and the displaced fields in physical representation
+# take the arrays of the stage's own (decision 135), so a scalar adds nothing here.
+function PhaseShiftBuffers(domain::FixedDomain)
   δ = 0.5 .* domain.grid.grid_spacing
   return PhaseShiftBuffers(
     translation_kernel(domain.multipliers, .-δ),              # sample on the +½-cell grid (negated offset)
     convolve(domain.dealias, translation_kernel(domain.multipliers, δ)),   # 𝔻 ∘ the shift back — kilobytes, never a field
     new_vector_field_spectral(domain),
-    new_vector_field_physical(domain), new_vector_field_physical(domain),
-    scalar ? new_scalar_field_spectral(domain) : nothing,
-    scalar ? new_scalar_field_physical(domain) : nothing,
   )
 end
 
@@ -230,7 +222,7 @@ That scratch is the generator's own storage, distinct from the run's
 do meet at one point: the physical quadratic products are formed *in place over the cache's arrays*,
 the negated Lamb vector ``\\boldsymbol{u}\\times\\boldsymbol{\\omega}``, with ``\\boldsymbol{u}`` the velocity and
 ``\\boldsymbol{\\omega}`` its vorticity, over the cached vorticity, and the scalar flux ``\\boldsymbol{u}\\varphi`` of the
-passive scalar ``\\varphi`` over the cached velocity, so no product field in physical representation is allocated anywhere.
+passive scalar ``\\varphi`` over the cached velocity, so no field in physical representation is allocated anywhere.
 
 A time-marching scheme consumes the generator through a fixed protocol: [`prepare!`](@ref) once per
 step, [`rhs!`](@ref) at each stage state,
@@ -311,7 +303,7 @@ function ResolvedGenerator(domain::FixedDomain, conditions::FlowConditions; scal
                           "silently ignored."))
   end
   return ResolvedGenerator(conditions, scalar,
-                    domain.dealiasing isa PhaseShift ? PhaseShiftBuffers(domain, scalar) : nothing,
+                    domain.dealiasing isa PhaseShift ? PhaseShiftBuffers(domain) : nothing,
                     _steady_rate(domain, conditions.velocity_forcing),
                     scalar ? _steady_rate(domain, conditions.scalar_forcing) : nothing,
                     nothing, nothing)
@@ -397,9 +389,8 @@ any additive forcing source. A run without a scalar passes `nothing` for `N̂_φ
 - `generator` — the [`ResolvedGenerator`](@ref) whose conditions and assembly scratch are used. It
   must have been built with `scalar = true` to evaluate a scalar's.
 - `û`, `φ̂` — the stage velocity and scalar in spectral representation, only read.
-- `u`, `ω` — the stage velocity and vorticity in physical representation, overwritten as the note
-  below says.
-- `φ` — the stage scalar in physical representation, only read.
+- `u`, `ω`, `φ` — the stage velocity, vorticity and scalar in physical representation, overwritten
+  as the note below says.
 - `domain` — the [`FixedDomain`](@ref) whose dealiasing strategy and transforms assemble the terms.
 
 With ``\\mathbb{P}`` the Leray–Helmholtz projection onto divergence-free fields, which absorbs the
@@ -443,12 +434,12 @@ A forcing source, added after, may carry a mean.
 
 Returns `nothing`.
 
-!!! note "The physical velocity and vorticity are overwritten"
-    Each product is formed over one of its own operands, so on return `ω` holds
-    ``\\boldsymbol{u}\\times\\boldsymbol{\\omega}``, the negated Lamb vector, and with a scalar `u`
-    holds the flux ``\\boldsymbol{u}\\varphi``. The transforms go through `N̂_u` itself, the flux first, and the
-    velocity's own product is then projected there. Under a mask strategy the evaluation therefore needs no field besides its
-    arguments, and under every strategy it allocates nothing.
+!!! note "The physical fields are working space"
+    Each product is formed over one of its own operands, the negated Lamb vector
+    ``\\boldsymbol{u}\\times\\boldsymbol{\\omega}`` in `ω` and the flux ``\\boldsymbol{u}\\varphi`` in `u`.
+    `PhaseShift` then recovers its displaced fields into all three. Read none of them afterwards.
+    The transforms go through `N̂_u` itself, so a mask strategy needs no field besides the arguments.
+    The evaluation allocates nothing under any strategy.
 """
 function rhs!(N̂_u, N̂_φ, generator::ResolvedGenerator, û, φ̂, u, ω, φ, domain::FixedDomain)
   has_scalar = N̂_φ !== nothing
@@ -466,56 +457,65 @@ function rhs!(N̂_u, N̂_φ, generator::ResolvedGenerator, û, φ̂, u, ω, φ, 
 end
 
 # Mask strategies (TwoThirds / HouLi): one evaluation, the low-pass kernel folded into its passes.
-_nonlinear_terms!(::DealiasingStrategy, N̂_u, N̂_φ, generator, û, φ̂, u, ω, φ, domain::FixedDomain) =
-  _advective_terms!(N̂_u, N̂_φ, u, ω, φ, domain, domain.dealias)
+function _nonlinear_terms!(::DealiasingStrategy, N̂_u, N̂_φ, generator, û, φ̂, u, ω, φ, domain::FixedDomain)
+  _form_products!(u, ω, φ)
+  _assemble_terms!(N̂_u, N̂_φ, u, ω, domain, domain.dealias)
+  return nothing
+end
 
 # Phase-shift: average the primary and the half-cell-displaced evaluation (cancels the odd-parity
 # aliases); the spherical `domain.dealias` truncation removes the surviving two-axis aliases. It is
 # folded into the passes: each term carries it, the displaced ones through the composed
-# shift-back∘truncation kernel, so no whole-field truncation pass remains. The displaced velocity
-# serves both products, so it is recovered once.
+# shift-back∘truncation kernel, so no whole-field truncation pass remains.
+#
+# The displaced fields are recovered over the stage's own u, ω and φ, each once the primary evaluation
+# is done with it (decision 135). The scalar comes first: its products formed, φ's array is free, and
+# N̂_φ holds nothing yet, so φ̂ is shifted there. The primary terms then empty u and ω.
 function _nonlinear_terms!(::PhaseShift, N̂_u, N̂_φ, generator, û, φ̂, u, ω, φ, domain::FixedDomain)
-  phase_shift = generator.phase_shift
-  # One spectral working field serves the whole displaced evaluation: each recovery consumes it, so û
-  # is shifted once per recovery, and no register holds the shifted field between them.
-  product_spectral = phase_shift.product_spectral
-  u_shifted, ω_shifted = phase_shift.u_shifted, phase_shift.omega_shifted
+  (; to_shifted, back_dealiased, product_spectral) = generator.phase_shift
   plans, multipliers = domain.transform_plans, domain.multipliers
   half = field_scalar_type(N̂_u)(1 // 2)
-  _advective_terms!(N̂_u, N̂_φ, u, ω, φ, domain, domain.dealias)            # the primary terms, truncated
-  convolve!(product_spectral, û, phase_shift.to_shifted)                   # û on the displaced grid
-  to_physical!(u_shifted, product_spectral, plans)
+  _form_products!(u, ω, φ)
+  if N̂_φ !== nothing
+    convolve!(N̂_φ, φ̂, to_shifted)                                          # φ̂ on the displaced grid
+    to_physical!(φ, N̂_φ, plans)
+  end
+  _assemble_terms!(N̂_u, N̂_φ, u, ω, domain, domain.dealias)                 # the primary terms, truncated
+  # One spectral working field serves the rest: each recovery consumes it, so û is shifted once per
+  # recovery, and no register holds the shifted field between them.
+  convolve!(product_spectral, û, to_shifted)                               # û on the displaced grid
+  to_physical!(u, product_spectral, plans)
   curl!(product_spectral, û, multipliers)
-  convolve!(product_spectral, product_spectral, phase_shift.to_shifted)    # ω̂ on the displaced grid
-  to_physical!(ω_shifted, product_spectral, plans)
-  cross!(ω_shifted, u_shifted, ω_shifted)
+  convolve!(product_spectral, product_spectral, to_shifted)                # ω̂ on the displaced grid
+  to_physical!(ω, product_spectral, plans)
+  _form_products!(u, ω, φ)
   # Each displaced term joins its average inside its own pass: ½·(𝔻⊙back)⊙(displaced) + ½·(primary,
   # already truncated). The shift-back is a scalar per mode, so it commutes with ℙ and with iκ·.
   if N̂_φ !== nothing
-    convolve!(phase_shift.scalar_shifted, φ̂, phase_shift.to_shifted)       # φ̂ on the displaced grid
-    to_physical!(phase_shift.phi_shifted, phase_shift.scalar_shifted, plans)
-    multiply!(u_shifted, phase_shift.phi_shifted, u_shifted)               # over u_shifted, which the cross has read
-    to_spectral!(product_spectral, u_shifted, plans)
-    divergence!(N̂_φ, product_spectral, multipliers, phase_shift.back_dealiased, -half, half)
+    to_spectral!(product_spectral, u, plans)
+    divergence!(N̂_φ, product_spectral, multipliers, back_dealiased, -half, half)
   end
-  to_spectral!(product_spectral, ω_shifted, plans)
-  helmholtz_projection!(N̂_u, product_spectral, multipliers, phase_shift.back_dealiased, half, half)
+  to_spectral!(product_spectral, ω, plans)
+  helmholtz_projection!(N̂_u, product_spectral, multipliers, back_dealiased, half, half)
   return nothing
 end
 
-# One pseudospectral evaluation of the two nonlinear terms, −ℙ(ω×u) and −∇·(uφ), the dealias kernel and
-# the scalar's sign folded into the last pass of each. The velocity's sign is the operand order:
-# −(ω×u) = u×ω, so it costs no pass.
-#
-# No field is needed beyond the arguments (decisions 41, 132 and 133). Each product is formed over an
-# operand: the backend's cross product and multiply read a grid point before writing it. Both must be
-# formed before either operand is gone, the cross product first, since the flux takes u's array. The
-# spectral register N̂_u then serves twice: the flux passes through it into N̂_φ, and the velocity's
-# product follows and is projected in place, each mode's three components read before any is written.
-function _advective_terms!(N̂_u, N̂_φ, u, ω, φ, domain::FixedDomain, kernel)
+# The two quadratic products in physical representation, each over one of its own operands (decision
+# 41): the backend's cross product and multiply read a grid point before writing it. −(ω×u) = u×ω
+# goes to ω's array, the velocity's sign being the operand order, and the scalar flux uφ to u's. The
+# cross product comes first, since the flux takes the array it reads.
+function _form_products!(u, ω, φ)
   cross!(ω, u, ω)
+  φ === nothing || multiply!(u, φ, u)
+  return nothing
+end
+
+# The two nonlinear terms −ℙ(ω×u) and −∇·(uφ) from their products, u×ω in ω and uφ in u, the dealias
+# kernel and the scalar's sign folded into the last pass of each. The spectral register N̂_u serves
+# twice (decisions 132 and 133): the flux passes through it into N̂_φ, and the velocity's product
+# follows and is projected in place, each mode's three components read before any is written.
+function _assemble_terms!(N̂_u, N̂_φ, u, ω, domain::FixedDomain, kernel)
   if N̂_φ !== nothing
-    multiply!(u, φ, u)
     to_spectral!(N̂_u, u, domain.transform_plans)
     divergence!(N̂_φ, N̂_u, domain.multipliers, kernel, -1, 0)
   end
@@ -576,7 +576,7 @@ scalar_integrating_factor(generator::ResolvedGenerator, δt::Real) =
 # Display (the convention is stated once, at `SimulationDomain`'s display section). The conditions
 # print their two numbers and nest each forcing's own display; the generator prints its conditions,
 # whether it evaluates a scalar's right-hand side, which a caller is refused on, and the
-# displaced-grid scratch of `PhaseShift` through the field library's `show`. The rate slots are filled only under a
+# working field of `PhaseShift` through the field library's `show`. The rate slots are filled only under a
 # `Linear` forcing (its `steady_linear_rate`), so their absence is a fact of the conditions, not of
 # the moment. An optional part prints through its own display when present and as `no …` when not.
 
@@ -584,12 +584,8 @@ Base.show(io::IO, conditions::FlowConditions) =
   print(io, "FlowConditions(viscosity ", conditions.viscosity, ", schmidt ", conditions.schmidt,
         ", velocity_forcing ", conditions.velocity_forcing, ", scalar_forcing ", conditions.scalar_forcing, ")")
 
-function Base.show(io::IO, buffers::PhaseShiftBuffers)
-  print(io, "PhaseShiftBuffers(", buffers.product_spectral, ", ", buffers.u_shifted)
-  isnothing(buffers.scalar_shifted) ? print(io, ", no scalar") :
-    print(io, ", scalar_shifted ", buffers.scalar_shifted)
-  print(io, ")")
-end
+Base.show(io::IO, buffers::PhaseShiftBuffers) =
+  print(io, "PhaseShiftBuffers(", buffers.product_spectral, ")")
 
 _show_optional(io::IO, name, value, absent) =
   isnothing(value) ? print(io, ", no ", absent) : print(io, ", ", name, " ", value)

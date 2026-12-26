@@ -325,9 +325,9 @@ puts on any closure: net dissipation lives in the diffusion term alone, so a sub
 *remove* energy through that half (§8).
 
 The generator is reified: `ResolvedGenerator` bundles the `FlowConditions` with the assembly
-scratch its evaluations write through (the buffers of the `PhaseShift`
-dealiasing's second evaluation on a half-cell-displaced grid, any steady forcing rate — in physical representation each
-quadratic product forms in place over an operand's own register, §11 decision 41), behind a five-verb
+scratch its evaluations write through (one spectral working field for the `PhaseShift`
+dealiasing's second evaluation on a half-cell-displaced grid, any steady forcing rate — in physical representation all
+work is done in the arrays of the stage's own fields, §11 decisions 41 and 135), behind a five-verb
 protocol —
 `prepare!` opens the step (advances each forcing's evolving state),
 `rhs!` evaluates each field's explicit right-hand side at a stage state
@@ -3809,6 +3809,21 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     The bound still takes the set of operations from the code, so another algorithm can lie below it.
     The compute audit's fused-traffic bound still takes the order as well: it is a bound for the order
     the step runs in, and no more.
+
+135. **(2026-12-26, user-directed) `PhaseShift` evaluates on the displaced grid in the stage's own
+    arrays.** Its displaced velocity and vorticity had arrays of their own, and so had the scalar,
+    in both representations. Since decision 133 one call evaluates everything, so by the time the
+    displaced grid is reached the stage's physical fields are spent, and the displaced ones are
+    recovered over them. The scalar comes first: once the flux is formed its array is free, and its
+    right-hand side's register is not yet written, so ``\hat{\varphi}`` is shifted through that.
+
+    One spectral vector is left to the displaced evaluation. A run holds two physical vectors less,
+    768 MiB at ``256^{3}`` in double precision, and with a scalar 257 MiB more. The operations are the
+    same, and the results are identical bitwise. The memory audit's search (decision 134) finds no
+    order that needs less, except in `IFHeun`, whose gap stays open.
+
+    `rhs!` may now overwrite every physical field it is given. Every scheme therefore takes all the
+    cache's slots before its first stage, whatever the dealiasing, so a read during a step throws.
 
 ## References
 

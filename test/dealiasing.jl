@@ -96,7 +96,8 @@ using Test
                                   velocity_forcing = NoForcing(), scalar_forcing = NoForcing())
         rhs!(out, nothing, ResolvedGenerator(domain, unforced), ûf, nothing, u, ω, nothing, domain)
       else
-        GEN._advective_terms!(out, nothing, u, ω, nothing, domain, domain.unit_kernel)   # no cutoff; consumes ω (decision 41)
+        GEN._form_products!(u, ω, nothing)                                       # consumes ω (decision 41)
+        GEN._assemble_terms!(out, nothing, u, ω, domain, domain.unit_kernel)     # no cutoff
       end
       field_data(out)
     end

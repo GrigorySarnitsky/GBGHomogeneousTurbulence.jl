@@ -160,8 +160,8 @@ further than the [`TwoThirds`](@ref) rule's ``\\tfrac{2}{3}\\kappa_{\\mathrm{Ny}
 
 Use it when the recovered bulk of the top third of the band that the two-thirds rule discards — out to
 ``\\approx 0.94\\kappa_{\\mathrm{Ny}}``, never the Nyquist-adjacent remainder — is worth the price: a second nonlinear-term transform
-per time-integration stage (``2\\times`` the transforms) and the second evaluation's buffers (two
-velocity-sized arrays, plus two scalar-sized). Because it retains energy out to
+per time-integration stage (``2\\times`` the transforms) and the second evaluation's buffer (one
+velocity-sized array). Because it retains energy out to
 ``\\tfrac{2\\sqrt{2}}{3}\\kappa_{\\mathrm{Ny}}`` it takes a proportionally smaller advective-CFL step
 than the ``2/3`` rule — handled automatically by
 [`recommended_cfl`](@ref GBGHomogeneousTurbulence.Propagator.recommended_cfl).

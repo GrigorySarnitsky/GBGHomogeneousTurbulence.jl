@@ -343,15 +343,11 @@ end
     @test TRACER_PASS_DELTA == ZERO
   end
 
-  @testset "op lists name real displaced registers" begin
-    PB = GBGHomogeneousTurbulence.Generator.PhaseShiftBuffers
-    @test all(f -> f in fieldnames(PB),
-              (:to_shifted, :back_dealiased, :product_spectral, :u_shifted, :omega_shifted,
-               :scalar_shifted, :phi_shifted))
-    # `u_shifted` remains a register the displaced evaluation needs today. The backend's cross
-    # product is now alias-safe by construction (its former guard is retired), so landing displaced
-    # values on spent registers is no longer blocked — that reuse is scheduled with the cache's
-    # slot-register merges (the closing-refresh design), not as a drive-by here.
+  @testset "op lists name the displaced evaluation's one register" begin
+    # The displaced fields take the arrays of the stage's own (decision 135), so what is left is the
+    # spectral working field and the two kernels.
+    @test fieldnames(GBGHomogeneousTurbulence.Generator.PhaseShiftBuffers) ==
+          (:to_shifted, :back_dealiased, :product_spectral)
   end
 
   @testset "the factor verbs supply parameters, never a field (decision 39)" begin

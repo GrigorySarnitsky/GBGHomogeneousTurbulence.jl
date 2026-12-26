@@ -123,10 +123,9 @@ const VALUE_CLASS = Dict(
   :hu => :spectral_vector, :nl => :spectral_vector,
   :s => :spectral_vector, :sb_s => :spectral_scalar,
   :chart_u => :physical_vector, :chart_ω => :physical_vector,
-  :ushift => :physical_vector, :ωshift => :physical_vector,
   :φ̂ => :spectral_scalar,
-  :sb_nl => :spectral_scalar, :sb_h => :spectral_scalar, :sshift => :spectral_scalar,
-  :chart_φ => :physical_scalar, :pshift => :physical_scalar,
+  :sb_nl => :spectral_scalar, :sb_h => :spectral_scalar,
+  :chart_φ => :physical_scalar,
 )
 # Values live at the ENDS of the op list — because the DYNAMICS of the iteration says so: the state
 # persists between steps, and the cache slots hold the deposited observables the NEXT iteration's first
@@ -188,7 +187,8 @@ end
 # flux passes through `out` on its way to `sout`, and the velocity's product follows and is projected
 # there in place (decisions 132 and 133). A mask strategy (TwoThirds / HouLi) stops at that;
 # PhaseShift also reads the stage's SPECTRAL fields `uspec` and `φspec` for the half-cell-displaced
-# evaluation, whose vector work in spectral representation all runs through one scratch field, and
+# evaluation, which recovers its displaced fields over the stage's own (decision 135), φ̂ through `sout`
+# and all vector work in spectral representation through one scratch field, and
 # averages the two grids and truncates spherically inside the displaced terms' own passes
 # (decision 128). `source` appends the additive forcing's per-stage write (the OU's
 # add_forcing_source!, a band-sized write into the assembled term); `stage_source` the source of a
@@ -196,34 +196,36 @@ end
 # VarianceController), which keeps `uspec` and `φspec` needed to the evaluation's end.
 function _rhs_assembly(uspec, φspec, out, sout; scalar = false, source = false, stage_source = false, phase_shift = false)
   ops = [Op("cross u×ω", [:chart_u, :chart_ω], [:chart_ω])]
+  scalar && push!(ops, Op("flux uφ", [:chart_u, :chart_φ], [:chart_u]))
+  phase_shift && scalar && append!(ops, [
+    Op("shift φ̂",            [φspec],       [sout]),
+    Op("shifted φ recovery", [sout],        [:chart_φ]),
+  ])
   scalar && append!(ops, [
-    Op("flux uφ",          [:chart_u, :chart_φ], [:chart_u]),
-    Op("flux→spectral",    [:chart_u],     [out]),
-    Op("divergence",       [out],          [sout]),
+    Op("flux→spectral",      [:chart_u],    [out]),
+    Op("divergence",         [out],         [sout]),
   ])
   append!(ops, [
-    Op("flux→spectral",    [:chart_ω],     [out]),
-    Op("Leray projection", [out],          [out]),
+    Op("flux→spectral",      [:chart_ω],    [out]),
+    Op("Leray projection",   [out],         [out]),
   ])
   if phase_shift
     append!(ops, [
-      Op("shift û",               [uspec],            [:ps]),
-      Op("shifted u recovery",    [:ps],              [:ushift]),
-      Op("curl û",                [uspec],            [:ps]),
-      Op("shift ω̂",               [:ps],              [:ps]),
-      Op("shifted ω recovery",    [:ps],              [:ωshift]),
-      Op("cross u×ω",             [:ushift, :ωshift], [:ωshift]),
+      Op("shift û",               [uspec],              [:ps]),
+      Op("shifted u recovery",    [:ps],                [:chart_u]),
+      Op("curl û",                [uspec],              [:ps]),
+      Op("shift ω̂",               [:ps],                [:ps]),
+      Op("shifted ω recovery",    [:ps],                [:chart_ω]),
+      Op("cross u×ω",             [:chart_u, :chart_ω], [:chart_ω]),
     ])
     scalar && append!(ops, [
-      Op("shift φ̂",               [φspec],            [:sshift]),
-      Op("shifted φ recovery",    [:sshift],          [:pshift]),
-      Op("flux uφ",               [:ushift, :pshift], [:ushift]),
-      Op("flux→spectral",         [:ushift],          [:ps]),
-      Op("averaging divergence",  [sout, :ps],        [sout]),
+      Op("flux uφ",               [:chart_u, :chart_φ], [:chart_u]),
+      Op("flux→spectral",         [:chart_u],           [:ps]),
+      Op("averaging divergence",  [sout, :ps],          [sout]),
     ])
     append!(ops, [
-      Op("flux→spectral",         [:ωshift],          [:ps]),
-      Op("averaging projection",  [out, :ps],         [out]),
+      Op("flux→spectral",         [:chart_ω],           [:ps]),
+      Op("averaging projection",  [out, :ps],           [out]),
     ])
   end
   # No separate dealias op: a mask strategy folds the kernel into the last pass of each term, and
@@ -655,14 +657,6 @@ const TRAVERSAL_ORDER_CHECK = Holder(
 # as live through the spans it holds nothing. It is open for study, not accepted: it claims registers
 # the operation order does not need, and taking it changes what an operation may overwrite, so it is
 # the owner's to decide.
-const DISPLACED_BESIDE_SPENT_CHARTS = Holder(
-  "DISPLACED EVALUATION BESIDE SPENT CHARTS", :FIX,
-  "PhaseShift keeps its displaced-grid u and ω, and φ with a scalar, in resident arrays of their own, " *
-  "while the cache's u, ω and φ arrays hold nothing needed during the displaced evaluation: by then the " *
-  "primary terms are in spectral representation. Two physical vectors, 768 MiB at 256³ / Float64. With a " *
-  "scalar also a physical scalar and, if φ̂ is shifted through its right-hand side's array before that is " *
-  "written, a spectral one. Taking it means the displaced recoveries write over the stage's " *
-  "physical fields, of which rhs! now leaves φ intact, and u in a velocity-only run.")
 const PREDICTOR_AFTER_ITS_LAST_READ = Holder(
   "IFHEUN PREDICTOR AFTER ITS LAST READ", :FIX,
   "In IFHeun's second stage under PhaseShift the predictor velocity is spent by the displaced recovery " *
@@ -671,8 +665,7 @@ const PREDICTOR_AFTER_ITS_LAST_READ = Holder(
   "add a multiple of the predictor's band after the products, so with them the array is needed. Found by " *
   "the search over orders (decision 134), and checked by a prototype to give the same results bitwise " *
   "under no forcing, Linear and StochasticOU.")
-const ALL_HOLDERS = (UNUSED_FUSION, DEVICE_PLAN_BUFFERS, DISPLACED_BESIDE_SPENT_CHARTS,
-                     PREDICTOR_AFTER_ITS_LAST_READ,
+const ALL_HOLDERS = (UNUSED_FUSION, DEVICE_PLAN_BUFFERS, PREDICTOR_AFTER_ITS_LAST_READ,
                      TRANSFORM_PLANNING, SEEDING_NOISE_FIELD, FULL_STRAIN_TENSORS,
                      HOST_SIDE_FORCING_SCALARS, UNFUSED_QUADRATIC_REDUCTIONS,
                      UNIFORM_DEPOSIT_SCHEDULE, TRAVERSAL_ORDER_CHECK)
@@ -680,10 +673,10 @@ const ALL_HOLDERS = (UNUSED_FUSION, DEVICE_PLAN_BUFFERS, DISPLACED_BESIDE_SPENT_
 # A `:FIX` holder is a local win recorded as OPEN, never as accepted. The set is frozen so one
 # cannot be added silently, and taking the win means deleting the entry in the same commit.
 # (The temporary ledger's local wins of 2026-10-01 were taken, or kept by decision 108, and the tracer
-# seeding copies found on 2026-10-03 were taken the same day. The first below is open for study, the
-# owner's word of 2026-10-19; its twin, IFHeun's spare register, went with decisions 127, 132 and 133.
-# The second was found on 2026-12-26.)
-const OPEN_LOCAL_WINS = ("DISPLACED EVALUATION BESIDE SPENT CHARTS", "IFHEUN PREDICTOR AFTER ITS LAST READ")
+# seeding copies found on 2026-10-03 were taken the same day. Of the two opened for study on
+# 2026-10-19, IFHeun's spare register went with decisions 127, 132 and 133, and PhaseShift's displaced
+# arrays with decision 135. The one below was found on 2026-12-26.)
+const OPEN_LOCAL_WINS = ("IFHEUN PREDICTOR AFTER ITS LAST READ",)
 
 # Named holders for the fusion gaps, by shape class (the causes are configuration-independent).
 # The physical-scalar and configuration classes sit AT their bounds in every cell, and the
