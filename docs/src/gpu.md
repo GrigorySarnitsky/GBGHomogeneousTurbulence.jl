@@ -42,7 +42,7 @@ kept adds three reals.
 The test suite derives the table and every number in this paragraph from the code.
 
 On a GPU two costs come on top of the table: the CUDA context, fixed in size, and the
-FFT library's (cuFFT's) workspace. On an RTX 5070 Ti the whole footprint on the card measured 5 to 38
+FFT library's (cuFFT's) workspace. On an RTX 5070 Ti the whole footprint on the card measured 6 to 17
 bytes per grid point above the table across its eight rows, the allocator's rounding included.
 That figure was measured once, on one card, and nothing checks it.
 
@@ -73,7 +73,7 @@ A displayed `Simulation` shows `CuArray` either way, so this call is the check.
     The setting covers every array the Julia process allocates, not one run's fields. The cuFFT
     workspace stays in device memory, so it still has to fit on the card. Unified arrays
     ignore `CUDA.allowscalar(false)`, so a scalar index into a unified array runs, slowly, instead of
-    raising an error; develop in device memory. The package's own test suite runs only on the CPU. The
+    raising an error; develop in device memory. This package's GPU checks run only in device memory. The
     field library's GPU test suites, one of which runs in unified memory, cover the operations a run is
     built from, not a run.
 

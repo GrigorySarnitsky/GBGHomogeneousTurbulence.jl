@@ -769,7 +769,7 @@ generalization is built for them until a second concrete case forces the abstrac
 - **Stochastic (Eswaran–Pope OU) forcing — DELIVERED (decision 90).** Archived while its dense form
   drew a field of noise on the host every step; returned as a coarse companion field, with its process
   in the run's state.
-- **Checkpoint / exact restart to HDF5 — DELIVERED (decisions 75, 90).** Five writer/reader pairs,
+- **Checkpoint / exact restart to HDF5 — DELIVERED (decisions 75, 90).** Six writer/reader pairs,
   composed recursively on the field library's persistence groups, restore a run that continues
   bitwise (§4.7), a stochastically forced run included: its process and its position in the stream
   are part of the stored state.
@@ -891,11 +891,11 @@ Mori–Zwanzig decomposition, which is exact and so can carry that weight. The l
   clock reads nothing), so the flow is a skew product and `advance!` is its Gauss–Seidel sweep in
   topological order (step the fields, refresh the cache, push the tracers, tick the clock).
   Triangularity is what licenses the composed propagator: splitting error cannot propagate *up* the
-  triangle. It also gives every state slot a litmus. The restart record holds exactly what the
-  flow map needs — ``\hat{\boldsymbol{u}}``, ``\hat\varphi``, the tracer positions, and a
-  stochastic forcing's internal state (the extended-phase-space discipline of molecular dynamics'
-  thermostats). The observables cache holds spent compute, reconstructable from the record —
-  delete it and the trajectory is unchanged. The clock and what a run records are the
+  triangle. It also gives every state slot a litmus. The restart record holds what the
+  flow map needs — ``\hat{\boldsymbol{u}}``, ``\hat\varphi``, the tracer positions, the trail of
+  their velocity, and a stochastic forcing's internal state (the extended phase space of molecular
+  dynamics' thermostats). The cache's other slots hold spent compute; deleting them changes
+  no trajectory. The clock and what a run records are the
   experimenter's logbook rather than physics. The
   `ObservablesCache` charts are the tower's *algebraic* variables — solved, never integrated — and their
   per-factor epochs inherit the triangle: a chart is stale against exactly the factors it reads.
@@ -982,10 +982,9 @@ one usually encodes a decision.
   ``\mathbb{P}`` vs ``\mathcal{P}``); a rate with its time-integral; a spectral density ``E(\kappa)`` with an
   energy. Type each object from the code and expand the statement — the physics mirror of the sibling
   backends' type-error guard (`GBGStreamingStatistics`' density-vs-measure, estimator-vs-estimand).
-- **The `/check-docs` battery.** Documentation quality is enforced by a full matrix — (Correct /
-  Self-contained / Notation / Formatted / Current / Cited / variant-pairs) × (every surface:
-  `ARCHITECTURE.md`, every `src/*.jl` docstring, every `docs/src` page) — run to completion in one pass
-  (`.claude/commands/check-docs.md`). *Correct* extends to physical-formula and normalization checking
+- **The documentation review.** Documentation is reviewed over every surface
+  (`ARCHITECTURE.md`, every `src/*.jl` docstring, every `docs/src` page) by the rulebook's
+  `/documentation-review`, when the owner asks for it. *Correct* extends to physical-formula and normalization checking
   (the ``1/N``, the ``2\varkappa``, the ``\tfrac{1}{2}`` in the energy, Parseval factors) and to the
   category/type-error class above. The rulebook's programs and `checkdocs = :exports` are the
   mechanical backstop.

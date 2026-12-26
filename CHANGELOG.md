@@ -24,12 +24,12 @@
   `IFHeun` used.
 - `time_derivative!` and `time_derivative` take `at`, the sample of the trail at whose time to
   differentiate: its offset, or `:middle`. The default is the newest sample, as before.
+- Breaking: both now return the pair `(time, value)`, as reading a trail does. Code that used the
+  returned derivative directly takes its `.value`.
 - `trail[:middle]` reads the middle sample of a `ParticleTrail`.
 - `ObservablesCache` takes `velocity_at_particles_trail`, the trail of an earlier run, so that a run
   assembled by hand continues bitwise from its files. Before, its particle scheme started over.
   `write_simulation` and `read_simulation` already continued exactly.
-- Breaking: both now return the pair `(time, value)`, as reading a trail does. Code that used the
-  returned derivative directly takes its `.value`.
 - `PhaseShift` holds three velocity fields less, and with a scalar three scalar fields less: 144
   bytes per grid point instead of 216 in Float64, 176 instead of 272 with a scalar, and half of each
   in Float32. Its steps make fewer passes over the fields, and a `PhaseShift` run differs from an
