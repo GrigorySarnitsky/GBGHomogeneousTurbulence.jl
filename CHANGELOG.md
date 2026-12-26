@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-26
+
+A run takes less memory, most of all under `PhaseShift`, and its steps make fewer passes over the
+fields. Several defects in restarts, clocks and Float32 masks are fixed. Two changes break code: the
+time derivatives of a trail return their time with the value, and `rhs!` replaces the two separate
+right-hand sides.
 
 - Fixed: `read_state` on a GPU returned the state of a `StochasticOU` forcing on the CPU, so
   `Simulation` refused to continue a run from it. The forcing state now comes back on the domain's
