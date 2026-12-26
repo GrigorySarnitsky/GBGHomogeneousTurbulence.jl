@@ -130,7 +130,7 @@ first; the other modules follow in dependency order, none using one below it, as
 - [`Generator`](api/Generator.md): the flow's equations of motion — the rotational-form Navier–Stokes
   right-hand side, the passive-scalar advection, and the exact viscous integrating factor — gathered
   into one object, the [`ResolvedGenerator`](@ref GBGHomogeneousTurbulence.Generator.ResolvedGenerator), which a time-stepping scheme consumes through a fixed set of functions —
-  [`prepare!`](@ref GBGHomogeneousTurbulence.Generator.prepare!), [`velocity_rhs!`](@ref GBGHomogeneousTurbulence.Generator.velocity_rhs!), [`scalar_rhs!`](@ref GBGHomogeneousTurbulence.Generator.scalar_rhs!), [`velocity_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.velocity_integrating_factor),
+  [`prepare!`](@ref GBGHomogeneousTurbulence.Generator.prepare!), [`rhs!`](@ref GBGHomogeneousTurbulence.Generator.rhs!), [`velocity_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.velocity_integrating_factor),
   [`scalar_integrating_factor`](@ref GBGHomogeneousTurbulence.Generator.scalar_integrating_factor) and [`finalize!`](@ref GBGHomogeneousTurbulence.Generator.finalize!).
 - [`Propagator`](api/Propagator.md): the interchangeable integrating-factor schemes under
   [`AbstractIntegrator`](@ref GBGHomogeneousTurbulence.Propagator.AbstractIntegrator).

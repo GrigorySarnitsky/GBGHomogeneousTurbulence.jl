@@ -3,8 +3,7 @@
 # A `DealiasingStrategy` is consumed by FOUR internal functions. THREE refuse to answer for a
 # strategy that has not declared itself (`_retained_nyquist_fraction`, `_build_dealias` — both
 # with concrete-type methods only). The FOURTH, the nonlinear assembly, dispatches on the
-# ABSTRACT supertype (`_velocity_nonlinear!(::DealiasingStrategy, …)` Generator.jl:370,
-# `_scalar_nonlinear!(::DealiasingStrategy, …)` Generator.jl:518) with `PhaseShift` the only
+# ABSTRACT supertype (`_nonlinear_terms!(::DealiasingStrategy, …)`) with `PhaseShift` the only
 # override — so an unrecognized strategy is SILENTLY given the single-evaluation MASK treatment.
 #
 # The sibling axis states the opposite discipline explicitly, in Propagator.jl:578:
@@ -14,7 +13,7 @@ using GBGHomogeneousTurbulence
 using GBGHomogeneousTurbulence.SimulationDomain: FixedDomain, DealiasingStrategy, TwoThirds,
                                                _retained_nyquist_fraction, _build_dealias,
                                                spectral_cutoff
-using GBGHomogeneousTurbulence.Generator: _velocity_nonlinear!, _scalar_nonlinear!
+using GBGHomogeneousTurbulence.Generator: _nonlinear_terms!
 using GBGHomogeneousTurbulence.SimulationRun: Simulation, advance!
 
 # (1) A brand-new strategy that has declared NOTHING — which functions answer for it anyway?
@@ -24,8 +23,7 @@ println("=== functions answering for a strategy that declared NOTHING ===")
 for (name, answers) in (
       ("_retained_nyquist_fraction", hasmethod(_retained_nyquist_fraction, Tuple{ProbeBare})),
       ("_build_dealias",             hasmethod(_build_dealias, Tuple{ProbeBare, Any, Any, Any, Type{Float64}})),
-      ("_velocity_nonlinear!",       hasmethod(_velocity_nonlinear!, Tuple{ProbeBare, Any, Any, Any, Any, Any, FixedDomain})),
-      ("_scalar_nonlinear!",         hasmethod(_scalar_nonlinear!, Tuple{ProbeBare, Any, Any, Any, Any, Any, Any, FixedDomain, Bool})))
+      ("_nonlinear_terms!",          hasmethod(_nonlinear_terms!, Tuple{ProbeBare, ntuple(_ -> Any, 8)..., FixedDomain})))
   println(rpad(name, 28), " hasmethod = ", answers, answers ? "   <-- ANSWERS (abstract catch-all)" : "   (refuses)")
 end
 
@@ -46,8 +44,8 @@ sim = Simulation(domain; viscosity = 0.05)
 advance!(sim); advance!(sim)
 println("Simulation(domain; viscosity = 0.05) + advance! x2 -> COMPLETED, no error")
 println("  clock            = ", sim.clock)
-println("  assembly reached = ", hasmethod(_velocity_nonlinear!,
-          Tuple{ProbePad, Any, Any, Any, Any, Any, FixedDomain}),
+println("  assembly reached = ", hasmethod(_nonlinear_terms!,
+          Tuple{ProbePad, ntuple(_ -> Any, 8)..., FixedDomain}),
         "  (the MASK assembly answered for a strategy that never declared one)")
 
 # (3) The sibling axis, for contrast: the SAME shape of undeclared subtype hard-errors.

@@ -1,83 +1,51 @@
-# Witness: under `PhaseShift`, the generator's displaced-velocity freshness token records the
-# *container identity* of `û` (`generator.displaced_velocity_source = û`, Generator.jl:391), and
-# `scalar_rhs!` reuses the cached displaced velocity whenever that identity still matches
-# (`if generator.displaced_velocity_source !== û`, Generator.jl:525).  But `û` in a run is
-# `state.velocity_spectral`, ONE container whose contents every stage update overwrites in place.
-# Identity therefore says nothing about value: after an in-place update of `û` the token still
-# matches while `phase_shift.u_shifted` holds the displaced recovery of the PREVIOUS state, and the
-# scalar right-hand side comes out silently wrong — no error, no NaN.
+# Witness: the right-hand side at a state depends on that state alone, never on what the generator
+# evaluated before.
 #
-# The contract under test is the one the `ResolvedGenerator` docstring states:
-#   "It is opportunistic, never load-bearing: a `scalar_rhs!` handed a different `û` than the
-#    recorded one rebuilds the displaced velocity itself, value-identically."
-# For that to hold, `scalar_rhs!` must return the same value at a given state whether or not the
-# generator carries a cached displaced velocity.
+# Under `PhaseShift` the velocity recovered on the displaced grid serves both nonlinear terms. While
+# the velocity's and the scalar's right-hand sides were two calls, the generator kept it between them,
+# and recognised it by a flag, then by the identity of the `û` it was taken of. Both were wrong for a
+# caller that paired the calls at different states, or updated one `û` in place between them: the
+# scalar's right-hand side came out from the earlier velocity, with no error and no NaN. Since decision
+# 133 one call evaluates both and nothing is kept.
 #
-# Every comparison below is between two assemblies AT THE SAME `û` — a cached generator against a
-# freshly built one — so the only thing that varies is the cache.
+# Two generators evaluate the same state: one straight after building, one that has already evaluated
+# another state held in the very same containers. The results must be identical.
 
 using Test
 using Random
 using GBGHomogeneousTurbulence
-using GBGPeriodicFields: field_data, to_physical!, combine!
+using GBGPeriodicFields: field_data, to_physical!
 
-@testset "scalar_rhs! is value-independent of the generator's cached displaced velocity" begin
-  N, L, ν, dt = 16, 2π, 0.05, 0.05
-
-  # Drive one velocity assembly (which arms the cache), optionally apply an ordinary in-place stage
-  # update to `û`, then assemble the scalar RHS twice at the resulting state: once on the generator
-  # that carries the cache, once on a fresh generator that must rebuild.  Returns the two results.
-  function cached_versus_fresh(dealiasing; mutate::Bool)
-    domain = FixedDomain(grid_points_per_axis = N, side_length = L, element_type = Float64,
+@testset "rhs! depends on its arguments alone, not on an earlier evaluation" begin
+  function right_hand_sides(dealiasing; evaluated_before::Bool)
+    domain = FixedDomain(grid_points_per_axis = 12, side_length = 2π, element_type = Float64,
                          dealiasing = dealiasing, array_family = Array)
-    û = new_vector_field_spectral(domain)
-    φ̂ = new_scalar_field_spectral(domain)
-    random_solenoidal_velocity_spectral!(û, domain, 0.5; peak_shell = 2.0,
-                                         rng = MersenneTwister(1))
-    random_scalar_spectral!(φ̂, domain, 1.0; peak_shell = 2.0,
-                            rng = MersenneTwister(2))
-    state = ResolvedFields(û, φ̂)
-    conditions = FlowConditions(viscosity = ν, schmidt = 1.0,
+    conditions = FlowConditions(viscosity = 0.05, schmidt = 1.0,
                                 velocity_forcing = NoForcing(), scalar_forcing = NoForcing())
-
-    scratch_v = new_vector_field_spectral(domain)
-    scratch_s = new_scalar_field_spectral(domain)
-    # Both assemblies CONSUME their physical argument, so each recovery gets its own register.
-    velocity() = (u = new_vector_field_physical(domain);
-                  to_physical!(u, û, domain.transform_plans, scratch_v); u)
-    vorticity() = (ω = new_vector_field_physical(domain);
-                   vorticity_physical!(ω, û, domain, scratch_v); ω)
-    scalar() = (φ = new_scalar_field_physical(domain);
-                to_physical!(φ, φ̂, domain.transform_plans, scratch_s); φ)
-
-    cached = ResolvedGenerator(domain, conditions; scalar = true)
-    prepare!(cached, state, domain, dt)
-    N̂u = new_vector_field_spectral(domain)
-    velocity_rhs!(N̂u, cached, û, velocity(), vorticity(), domain)   # arms the cache / token
-
-    mutate && combine!(û, 1.0, û, dt, N̂u)     # ûᵢ ← ûᵢ + Δt N̂u — SAME container, new contents
-
-    N̂_cached = new_scalar_field_spectral(domain)
-    scalar_rhs!(N̂_cached, cached, û, φ̂, velocity(), scalar(), domain)
-
-    fresh = ResolvedGenerator(domain, conditions; scalar = true)    # no cache, no token
-    prepare!(fresh, state, domain, dt)
-    N̂_fresh = new_scalar_field_spectral(domain)
-    scalar_rhs!(N̂_fresh, fresh, û, φ̂, velocity(), scalar(), domain)
-
-    return field_data(N̂_cached), field_data(N̂_fresh)
+    generator = ResolvedGenerator(domain, conditions; scalar = true)
+    û, φ̂ = new_vector_field_spectral(domain), new_scalar_field_spectral(domain)
+    N̂_u, N̂_φ = new_vector_field_spectral(domain), new_scalar_field_spectral(domain)
+    # Fill the SAME containers with the state of `seed` and evaluate there.
+    function evaluate!(seed)
+      random_solenoidal_velocity_spectral!(û, domain, 0.5; peak_shell = 2.0, rng = MersenneTwister(seed))
+      random_scalar_spectral!(φ̂, domain, 1.0; peak_shell = 2.0, rng = MersenneTwister(seed + 1))
+      u, ω, φ = new_vector_field_physical(domain), new_vector_field_physical(domain), new_scalar_field_physical(domain)
+      to_physical!(u, û, domain.transform_plans, new_vector_field_spectral(domain))
+      vorticity_physical!(ω, û, domain, new_vector_field_spectral(domain))
+      to_physical!(φ, φ̂, domain.transform_plans, new_scalar_field_spectral(domain))
+      rhs!(N̂_u, N̂_φ, generator, û, φ̂, u, ω, φ, domain)
+      return copy(field_data(N̂_u)), copy(field_data(N̂_φ))
+    end
+    earlier = evaluated_before ? evaluate!(11) : nothing
+    return evaluate!(22), earlier
   end
 
-  reldiff((a, b)) = maximum(abs, a .- b) / maximum(abs, b)
-
-  # Control 1 — the harness is sound: with `û` left alone the token is honest, and the cached
-  # assembly agrees with the rebuilt one to round-off.
-  @test reldiff(cached_versus_fresh(PhaseShift(); mutate = false)) < 1e-12
-
-  # Control 2 — a mask strategy caches nothing, so the in-place update cannot desynchronize it.
-  @test reldiff(cached_versus_fresh(TwoThirds(); mutate = true)) < 1e-12
-
-  # The claim: after an ordinary in-place stage update of `û`, the cached assembly must STILL agree
-  # with the honest rebuild.  It does not — the token matched on identity while the value moved.
-  @test reldiff(cached_versus_fresh(PhaseShift(); mutate = true)) < 1e-12
+  for dealiasing in (TwoThirds(), HouLi(), PhaseShift())
+    fresh, _ = right_hand_sides(dealiasing; evaluated_before = false)
+    used, earlier = right_hand_sides(dealiasing; evaluated_before = true)
+    @test used[1] == fresh[1]
+    @test used[2] == fresh[2]
+    # The two states differ, so an evaluation left over from the first would show.
+    @test maximum(abs, earlier[2] .- fresh[2]) > 1e-2 * maximum(abs, fresh[2])
+  end
 end

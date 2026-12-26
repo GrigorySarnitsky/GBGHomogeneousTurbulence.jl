@@ -20,8 +20,8 @@ passive-scalar advection, and the exact viscous integrating factor. Its parts ar
 - [`ResolvedGenerator`](@ref) — the conditions bundled with the assembly scratch (its working arrays), consumed
   through the protocol below.
 - [`prepare!`](@ref) — open a step: advance the forcings' internal state.
-- [`velocity_rhs!`](@ref), [`scalar_rhs!`](@ref) — assemble the explicit right-hand sides (each
-  dealiased term plus its additive forcing source) at a stage state.
+- [`rhs!`](@ref) — evaluate the explicit right-hand sides (each dealiased term plus its additive
+  forcing source) at a stage state.
 - [`velocity_integrating_factor`](@ref), [`scalar_integrating_factor`](@ref) — supply each field's
   viscous/diffusive integrating factor, with any linear forcing rate folded in.
 - [`finalize!`](@ref) — apply the post-step forcing projections; the *iteration* ends later,
@@ -39,7 +39,7 @@ using ..Forcing: AbstractForcing, NoForcing, VarianceController,
                  add_forcing_source!
 
 export FlowConditions, ResolvedGenerator,
-       prepare!, velocity_rhs!, scalar_rhs!, velocity_integrating_factor, scalar_integrating_factor, finalize!
+       prepare!, rhs!, velocity_integrating_factor, scalar_integrating_factor, finalize!
 
 
 """
@@ -151,9 +151,10 @@ FlowConditions(; viscosity, schmidt, velocity_forcing, scalar_forcing) =
 # Phase-shift dealiasing scratch + the two translation kernels (present only when `dealiasing isa
 # PhaseShift`). The kernels are built once from the half-cell displacement; the scalar fields are
 # `nothing` for a velocity-only run.
-struct PhaseShiftBuffers{K, KB, VP, SS, SP}
+struct PhaseShiftBuffers{K, KB, VS, VP, SS, SP}
   to_shifted::K                   # translation kernel: recover a field on the grid displaced by +½ cell
   back_dealiased::KB              # the shift back to the grid ∘ the spherical truncation, composed once — the averaging passes' kernel
+  product_spectral::VS            # the displaced evaluation's spectral working field: each recovery's source, then each product's transform
   u_shifted::VP                   # velocity recovered on the displaced grid
   omega_shifted::VP               # vorticity recovered on the displaced grid
   scalar_shifted::SS              # φ̂ on the displaced grid, consumed by its recovery (or nothing)
@@ -163,13 +164,13 @@ end
 # Build the two translation kernels once (offset = half a cell), their composition with the
 # spherical truncation (the averaging passes apply both at once), and the displaced-evaluation
 # scratch; the scalar fields only when a scalar is evolved. A scalar kernel translates a vector or
-# scalar field alike. No vector in spectral representation is among them: the displaced evaluation
-# works in the generator's product scratch.
+# scalar field alike. One vector in spectral representation serves the whole displaced evaluation.
 function PhaseShiftBuffers(domain::FixedDomain, scalar::Bool)
   δ = 0.5 .* domain.grid.grid_spacing
   return PhaseShiftBuffers(
     translation_kernel(domain.multipliers, .-δ),              # sample on the +½-cell grid (negated offset)
     convolve(domain.dealias, translation_kernel(domain.multipliers, δ)),   # 𝔻 ∘ the shift back — kilobytes, never a field
+    new_vector_field_spectral(domain),
     new_vector_field_physical(domain), new_vector_field_physical(domain),
     scalar ? new_scalar_field_spectral(domain) : nothing,
     scalar ? new_scalar_field_physical(domain) : nothing,
@@ -220,7 +221,7 @@ end
 
 The `ResolvedGenerator` packs the flow's generator into one value a scheme can hold. It carries the
 [`FlowConditions`](@ref) parameter record together with the assembly scratch its evaluations write
-through: the scalar-flux field, any steady forcing rate, and — when the domain
+through: any steady forcing rate, and — when the domain
 dealiases by [`PhaseShift`](@ref GBGHomogeneousTurbulence.SimulationDomain.PhaseShift) — the
 buffers for evaluating on the half-cell-shifted grid.
 
@@ -232,7 +233,7 @@ the negated Lamb vector ``\\boldsymbol{u}\\times\\boldsymbol{\\omega}``, with ``
 passive scalar ``\\varphi`` over the cached velocity, so no product field in physical representation is allocated anywhere.
 
 A time-marching scheme consumes the generator through a fixed protocol: [`prepare!`](@ref) once per
-step, [`velocity_rhs!`](@ref) / [`scalar_rhs!`](@ref) at each stage state,
+step, [`rhs!`](@ref) at each stage state,
 [`velocity_integrating_factor`](@ref) / [`scalar_integrating_factor`](@ref) for the exact linear
 subflows, and [`finalize!`](@ref) after the completed step. The scheme does only stage arithmetic, so
 it can never assemble the right-hand side from a mismatched intermediate state.
@@ -246,21 +247,9 @@ it can never assemble the right-hand side from a mismatched intermediate state.
 [`Simulation`](@ref GBGHomogeneousTurbulence.SimulationRun.Simulation) builds one for
 you.
 
-!!! note "One optimization crosses two protocol functions"
-    Under `PhaseShift`, `velocity_rhs!` leaves the stage's displaced velocity (the velocity
-    recovered on the grid shifted by half a cell) fresh for the same stage's `scalar_rhs!` to
-    reuse. Neither function's signature carries the handoff: the generator records which `û` the
-    displaced velocity was taken of, and `scalar_rhs!` reuses the scratch only when that record
-    matches its own `û` and its caller promises, through its keyword `displaced_velocity_current`,
-    that the scratch is still fresh. The record is never load-bearing: a mismatch only forces a
-    rebuild of the same value.
-
 # Fields
 - `conditions` — the `FlowConditions` parameter record (``\\nu``, ``\\mathrm{Sc}``, the forcings).
-- `product_spectral` — holds the transformed scalar flux ``\\boldsymbol{u}\\varphi`` and
-  `PhaseShift`'s displaced evaluation; `nothing` in a scalar-free generator under a mask strategy,
-  since the transformed ``\\boldsymbol{u}\\times\\boldsymbol{\\omega}`` goes straight into the
-  right-hand side. In physical representation each product is formed over an operand's own array.
+- `scalar` — whether the generator was built to evaluate a scalar's right-hand side.
 - `phase_shift` — the displaced-evaluation scratch and translation kernels (`PhaseShift` dealiasing
   only), else `nothing`.
 - `velocity_rate`, `scalar_rate` — each field's steady linear forcing rate
@@ -271,26 +260,16 @@ you.
   integrating-factor functions return them alongside the viscous coefficient, so the forcing rides the
   exact linear solve instead of being added afterwards. Each is `nothing` for a field driven any
   other way, and `scalar_rate` also for a scalar-free generator.
-- `displaced_velocity_source` — the `û` whose displaced velocity the `phase_shift` buffer holds,
-  left fresh by `velocity_rhs!` for the same stage's `scalar_rhs!` (`PhaseShift` only). Reuse takes
-  two conditions together: this record must match the caller's `û`, and the caller must promise
-  through `displaced_velocity_current` that the scratch is still fresh. The record alone can only
-  force a rebuild.
 - `velocity_forcing_state`, `scalar_forcing_state` — each forcing's evolving state for the step
   `prepare!` opened, taken from the run's state so the forcing's per-stage source term can read it; `nothing` for a
   forcing that evolves none.
 """
-mutable struct ResolvedGenerator{C<:FlowConditions, PS, PB, RK, SR}
+mutable struct ResolvedGenerator{C<:FlowConditions, PB, RK, SR}
   const conditions::C
-  const product_spectral::PS
+  const scalar::Bool
   const phase_shift::PB
   const velocity_rate::RK
   const scalar_rate::SR
-  # PhaseShift: WHICH û the displaced velocity in u_shifted was built from, or `nothing` when the
-  # scratch is stale. Identity rather than a bare freshness flag, because the reuse is only valid for
-  # the very field the shift was taken of — a flag says "fresh" just as readily about a different
-  # stage's velocity, and the mismatch is silent.
-  displaced_velocity_source::Any
   # Each forcing's evolving state for the step `prepare!` opened, taken from the run's state so the
   # per-stage source term can read it: the right-hand-side verbs are handed a stage FIELD, not the
   # record it came from. Refreshed every step beside the scratch above, and `nothing` for a strategy
@@ -331,14 +310,11 @@ function ResolvedGenerator(domain::FixedDomain, conditions::FlowConditions; scal
                           "A method written to an old form is never called, so the forcing would be " *
                           "silently ignored."))
   end
-  return ResolvedGenerator(conditions,
-                    # The velocity's own product needs no array here: it is transformed into the
-                    # right-hand side's register and projected there.
-                    scalar || domain.dealiasing isa PhaseShift ? new_vector_field_spectral(domain) : nothing,
+  return ResolvedGenerator(conditions, scalar,
                     domain.dealiasing isa PhaseShift ? PhaseShiftBuffers(domain, scalar) : nothing,
                     _steady_rate(domain, conditions.velocity_forcing),
                     scalar ? _steady_rate(domain, conditions.scalar_forcing) : nothing,
-                    nothing, nothing, nothing)
+                    nothing, nothing)
 end
 
 
@@ -361,7 +337,6 @@ the generator was built.
 Returns `generator`.
 """
 function prepare!(generator::ResolvedGenerator, state, domain::FixedDomain, dt::Real)
-  generator.displaced_velocity_source = nothing     # a new step opens with the displaced scratch stale
   generator.velocity_forcing_state = state.velocity_forcing_state
   generator.scalar_forcing_state = state.scalar_forcing_state
   conditions = generator.conditions
@@ -411,129 +386,142 @@ end
 # so a forcing that deliberately drives a mean remains expressible and honest. An O(1) write, below
 # field scale — outside the pass ledgers by the same rule as the tracers' M×3 reads.
 """
-    velocity_rhs!(N̂, generator, û, u, ω_consumed, domain)
+    rhs!(N̂_u, N̂_φ, generator, û, φ̂, u, ω, φ, domain)
 
-Assemble the explicit right-hand side of the momentum equation into `N̂` — the dealiased,
-Leray-projected rotational nonlinear term plus any additive forcing source. Two arguments are
-written, not one: `N̂` receives the result, and `ω_consumed` is consumed in place — the
-`_consumed` suffix marks it, since Julia's `!` convention flags only the first.
+Evaluate the explicit right-hand side of the equations of motion at one stage state: the momentum
+equation's into `N̂_u` and the passive scalar's into `N̂_φ`, each the dealiased nonlinear term plus
+any additive forcing source. A run without a scalar passes `nothing` for `N̂_φ`, `φ̂` and `φ`.
 
 # Arguments
-- `N̂` — the field in spectral representation receiving the assembled term.
-- `generator` — the [`ResolvedGenerator`](@ref) whose conditions and assembly scratch are used.
-- `û` — the stage velocity in spectral representation, only read: [`PhaseShift`](@ref GBGHomogeneousTurbulence.SimulationDomain.PhaseShift)'s
-  evaluation on the half-cell-shifted grid consults it, and a mask strategy ([`TwoThirds`](@ref),
-  [`HouLi`](@ref)) leaves it unused.
-- `u` — the stage velocity in physical representation, only read.
-- `ω_consumed` — the stage vorticity in physical representation; on return it is overwritten by the
-  negated Lamb vector (see the note below).
-- `domain` — the [`FixedDomain`](@ref) whose dealiasing strategy and transforms assemble the term.
+- `N̂_u`, `N̂_φ` — the fields in spectral representation receiving the two right-hand sides.
+- `generator` — the [`ResolvedGenerator`](@ref) whose conditions and assembly scratch are used. It
+  must have been built with `scalar = true` to evaluate a scalar's.
+- `û`, `φ̂` — the stage velocity and scalar in spectral representation, only read.
+- `u`, `ω` — the stage velocity and vorticity in physical representation, overwritten as the note
+  below says.
+- `φ` — the stage scalar in physical representation, only read.
+- `domain` — the [`FixedDomain`](@ref) whose dealiasing strategy and transforms assemble the terms.
 
-In physical space the rotational form writes the convective term through the Lamb vector
-``\\boldsymbol{\\omega}\\times\\boldsymbol{u}``, by the identity
+With ``\\mathbb{P}`` the Leray–Helmholtz projection onto divergence-free fields, which absorbs the
+pressure, the equations are
+
+```math
+\\partial_t\\boldsymbol{u} = -\\mathbb{P} (\\boldsymbol{\\omega}\\times\\boldsymbol{u}) + \\nu\\nabla^{2}\\boldsymbol{u} + \\boldsymbol{f},
+```
+```math
+\\partial_t\\varphi = -\\nabla\\cdot(\\boldsymbol{u}\\varphi) + \\varkappa\\nabla^{2}\\varphi + f_\\varphi,
+```
+
+where ``\\boldsymbol{f}`` and ``f_\\varphi`` are the forcings. The momentum equation is in rotational
+form: the convective term is written through the Lamb vector
+``\\boldsymbol{\\omega}\\times\\boldsymbol{u}`` by the identity
 
 ```math
 (\\boldsymbol{u}\\cdot\\nabla)\\boldsymbol{u} = \\nabla\\bigl(\\tfrac{1}{2}\\lvert\\boldsymbol{u}\\rvert^{2}\\bigr) + \\boldsymbol{\\omega}\\times\\boldsymbol{u},
 ```
 
-so that, with the Leray–Helmholtz projection ``\\mathbb{P}`` onto divergence-free fields absorbing the
-pressure and the ``\\nabla\\bigl(\\tfrac{1}{2}\\lvert\\boldsymbol{u}\\rvert^{2}\\bigr)`` gradient, the momentum equation
-becomes
+whose gradient the projection removes. The scalar's is in conservative form, which conserves the mean
+of ``\\varphi`` exactly.
 
-```math
-\\partial_t\\boldsymbol{u} = -\\mathbb{P} (\\boldsymbol{\\omega}\\times\\boldsymbol{u}) + \\nu\\nabla^{2}\\boldsymbol{u} + \\boldsymbol{f}.
-```
+A mask strategy ([`TwoThirds`](@ref), [`HouLi`](@ref)) evaluates each product once and multiplies its
+transform by the domain's dealiasing multiplier, leaving `û` and `φ̂` to the forcings alone.
+[`PhaseShift`](@ref GBGHomogeneousTurbulence.SimulationDomain.PhaseShift) evaluates it a second time,
+from `û` and `φ̂` recovered on a grid displaced by half a cell, averages the two to cancel the
+aliasing, and truncates spherically with that multiplier.
 
-Here ``\\boldsymbol{f}`` is the forcing. The term computed is the spectral image of ``-\\mathbb{P} (\\boldsymbol{\\omega}\\times\\boldsymbol{u})``,
-dealiased by the domain's [`DealiasingStrategy`](@ref), plus the per-stage additive source of the
-generator's velocity forcing (its
-[`add_forcing_source!`](@ref GBGHomogeneousTurbulence.Forcing.add_forcing_source!)). Its minus
-sign costs nothing: the product is formed as the negated Lamb vector
-``\\boldsymbol{u}\\times\\boldsymbol{\\omega}``, operands in the order that carries the sign.
+Two linear pieces are deliberately left out: the viscous and diffusive terms and the exactly linear
+part of a forcing are advanced exactly by the integrating factors
+([`velocity_integrating_factor`](@ref), [`scalar_integrating_factor`](@ref)). Any other forcing adds
+its source here, by its
+[`add_forcing_source!`](@ref GBGHomogeneousTurbulence.Forcing.add_forcing_source!).
 
-A mask strategy (`TwoThirds`, `HouLi`) forms the term once from `u`, `ω_consumed` and multiplies
-by the domain's dealiasing multiplier, leaving `û` unused; `PhaseShift` forms it twice — from `u`,
-`ω_consumed`, and from the fields recovered on a grid displaced by half a cell (using `û` and the
-generator's displaced-evaluation scratch) — averages the two to cancel the aliasing, then truncates
-spherically with that multiplier.
+Neither nonlinear term changes a mean, which has no viscous or diffusive damping. The velocity's
+``\\boldsymbol{\\kappa} = \\boldsymbol{0}`` mode is zeroed exactly, since
+``\\langle\\boldsymbol{\\omega}\\times\\boldsymbol{u}\\rangle = 0`` holds discretely only to roundoff; the
+scalar's vanishes by construction, with the divergence multiplier ``\\mathrm{i}\\boldsymbol{\\kappa}``.
+A forcing source, added after, may carry a mean.
 
-Two linear pieces are deliberately not in `N̂`: the viscous term and the exactly-linear part of a
-forcing are advanced exactly by the integrating factor ([`velocity_integrating_factor`](@ref)).
+Returns `nothing`.
 
-The advective term's ``\\kappa = 0`` mode is zeroed exactly
-(``\\langle\\boldsymbol{\\omega}\\times\\boldsymbol{u}\\rangle = 0`` holds discretely only to
-roundoff, and the mean mode has no viscous damping); the forcing source, added after, may carry a mean.
-
-Returns `N̂`.
-
-!!! note "The vorticity argument is read and then overwritten"
-    The negated Lamb vector is formed in place over the vorticity's array — the backend's cross product may
-    write into one of its operands — so `ω_consumed` must hold the vorticity on entry and no longer
-    does on return, while `u` is only read. This is what keeps a product field in physical
-    representation from existing at all; passing a copy instead would cost a resident ``N^{3}``
-    vector (``N`` the grid points per axis), which the package's preference for the smallest working set forbids.
-
-    Which operand is consumed follows the physics, not the argument position: the negated Lamb
-    vector forms over the vorticity here, and the scalar flux over the velocity in
-    [`scalar_rhs!`](@ref) — which is why both name the consumed argument rather than leaving a caller
-    to infer it. The product's transform is projected in place in `N̂`, and the operation
-    allocates nothing.
+!!! note "The physical velocity and vorticity are overwritten"
+    Each product is formed over one of its own operands, so on return `ω` holds
+    ``\\boldsymbol{u}\\times\\boldsymbol{\\omega}``, the negated Lamb vector, and with a scalar `u`
+    holds the flux ``\\boldsymbol{u}\\varphi``. The transforms go through `N̂_u` itself, the flux first, and the
+    velocity's own product is then projected there. Under a mask strategy the evaluation therefore needs no field besides its
+    arguments, and under every strategy it allocates nothing.
 """
-velocity_rhs!(N̂, generator::ResolvedGenerator, û, u, ω_consumed, domain::FixedDomain) =
-  (_velocity_nonlinear!(domain.dealiasing, N̂, generator, û, u, ω_consumed, domain);
-   mean_free_projection!(N̂);
-   add_forcing_source!(generator.conditions.velocity_forcing, generator.velocity_forcing_state, N̂, û,
-                       domain, generator.conditions.viscosity))
-
-# Mask strategies (TwoThirds / HouLi): one evaluation, the low-pass kernel folded into the
-# projection's own pass (the kernel-composed ℙ arity) — one pass fewer than project-then-convolve.
-function _velocity_nonlinear!(::DealiasingStrategy, nonlinear, generator, û, u, ω_consumed, domain::FixedDomain)
-  _velocity_advective_term!(nonlinear, u, ω_consumed, domain, domain.dealias)
-  return nonlinear
+function rhs!(N̂_u, N̂_φ, generator::ResolvedGenerator, û, φ̂, u, ω, φ, domain::FixedDomain)
+  has_scalar = N̂_φ !== nothing
+  has_scalar && !generator.scalar &&
+    throw(ArgumentError("this generator was built with `scalar = false` and evaluates no scalar " *
+                        "right-hand side. Rebuild it with `scalar = true`."))
+  _nonlinear_terms!(domain.dealiasing, N̂_u, N̂_φ, generator, û, φ̂, u, ω, φ, domain)
+  mean_free_projection!(N̂_u)
+  conditions = generator.conditions
+  add_forcing_source!(conditions.velocity_forcing, generator.velocity_forcing_state, N̂_u, û, domain,
+                      conditions.viscosity)
+  has_scalar && add_forcing_source!(conditions.scalar_forcing, generator.scalar_forcing_state, N̂_φ, φ̂,
+                                    domain, scalar_diffusivity(conditions))
+  return nothing
 end
+
+# Mask strategies (TwoThirds / HouLi): one evaluation, the low-pass kernel folded into its passes.
+_nonlinear_terms!(::DealiasingStrategy, N̂_u, N̂_φ, generator, û, φ̂, u, ω, φ, domain::FixedDomain) =
+  _advective_terms!(N̂_u, N̂_φ, u, ω, φ, domain, domain.dealias)
 
 # Phase-shift: average the primary and the half-cell-displaced evaluation (cancels the odd-parity
-# aliases); the spherical `domain.dealias` truncation removes the surviving two-axis aliases, folded
-# into the passes rather than swept separately — each term carries it inside its projection, the
-# displaced one through the composed shift-back∘truncation kernel, so no whole-field truncation pass
-# remains.
-function _velocity_nonlinear!(::PhaseShift, nonlinear, generator, û, u, ω_consumed, domain::FixedDomain)
+# aliases); the spherical `domain.dealias` truncation removes the surviving two-axis aliases. It is
+# folded into the passes: each term carries it, the displaced ones through the composed
+# shift-back∘truncation kernel, so no whole-field truncation pass remains. The displaced velocity
+# serves both products, so it is recovered once.
+function _nonlinear_terms!(::PhaseShift, N̂_u, N̂_φ, generator, û, φ̂, u, ω, φ, domain::FixedDomain)
   phase_shift = generator.phase_shift
-  product_spectral = generator.product_spectral
-  T = field_scalar_type(nonlinear)
-  _velocity_advective_term!(nonlinear, u, ω_consumed, domain, domain.dealias)                     # primary, truncated
-  # The product scratch serves the whole displaced evaluation: each recovery consumes it, so û is
-  # shifted once per recovery, and no register holds the shifted field between them.
-  convolve!(product_spectral, û, phase_shift.to_shifted)                                          # û on the displaced grid
-  to_physical!(phase_shift.u_shifted, product_spectral, domain.transform_plans)
-  curl!(product_spectral, û, domain.multipliers)
-  convolve!(product_spectral, product_spectral, phase_shift.to_shifted)                           # ω̂ on the displaced grid
-  to_physical!(phase_shift.omega_shifted, product_spectral, domain.transform_plans)
-  # The displaced assembly consumes ω_shifted only, so u_shifted still holds this stage's displaced
-  # velocity — left fresh for the scalar assembly of the SAME stage (the freshness contract that
-  # deletes its re-recovery, decision 45).
-  generator.displaced_velocity_source = û
-  cross!(phase_shift.omega_shifted, phase_shift.u_shifted, phase_shift.omega_shifted)
-  to_spectral!(product_spectral, phase_shift.omega_shifted, domain.transform_plans)
-  # Projection, shift-back, truncation and two-grid average in ONE pass: ½·(𝔻⊙back)⊙ℙ(displaced) +
-  # ½·(primary, already truncated) — the shift-back is a scalar per mode, so it commutes with ℙ.
-  helmholtz_projection!(nonlinear, product_spectral, domain.multipliers, phase_shift.back_dealiased,
-                        T(1 // 2), T(1 // 2))
-  return nonlinear
+  # One spectral working field serves the whole displaced evaluation: each recovery consumes it, so û
+  # is shifted once per recovery, and no register holds the shifted field between them.
+  product_spectral = phase_shift.product_spectral
+  u_shifted, ω_shifted = phase_shift.u_shifted, phase_shift.omega_shifted
+  plans, multipliers = domain.transform_plans, domain.multipliers
+  half = field_scalar_type(N̂_u)(1 // 2)
+  _advective_terms!(N̂_u, N̂_φ, u, ω, φ, domain, domain.dealias)            # the primary terms, truncated
+  convolve!(product_spectral, û, phase_shift.to_shifted)                   # û on the displaced grid
+  to_physical!(u_shifted, product_spectral, plans)
+  curl!(product_spectral, û, multipliers)
+  convolve!(product_spectral, product_spectral, phase_shift.to_shifted)    # ω̂ on the displaced grid
+  to_physical!(ω_shifted, product_spectral, plans)
+  cross!(ω_shifted, u_shifted, ω_shifted)
+  # Each displaced term joins its average inside its own pass: ½·(𝔻⊙back)⊙(displaced) + ½·(primary,
+  # already truncated). The shift-back is a scalar per mode, so it commutes with ℙ and with iκ·.
+  if N̂_φ !== nothing
+    convolve!(phase_shift.scalar_shifted, φ̂, phase_shift.to_shifted)       # φ̂ on the displaced grid
+    to_physical!(phase_shift.phi_shifted, phase_shift.scalar_shifted, plans)
+    multiply!(u_shifted, phase_shift.phi_shifted, u_shifted)               # over u_shifted, which the cross has read
+    to_spectral!(product_spectral, u_shifted, plans)
+    divergence!(N̂_φ, product_spectral, multipliers, phase_shift.back_dealiased, -half, half)
+  end
+  to_spectral!(product_spectral, ω_shifted, plans)
+  helmholtz_projection!(N̂_u, product_spectral, multipliers, phase_shift.back_dealiased, half, half)
+  return nothing
 end
 
-# The pseudospectral −ℙ(ω×u) in spectral representation, taken as ℙ(u×ω): the Lamb vector is ω×u, and
-# the operand order below is the whole of the sign — no negation pass. The dealias kernel folds into the
-# projection's own pass.
-# The negated Lamb vector is formed IN PLACE over ω's array: the backend's cross product reads each grid
-# point's whole fiber before writing, so the destination may be an operand, and the product needs no
-# physical register of its own (ω is dead the instant after the cross — its spectral image carries the
-# term from here). That image is projected in place, each mode's three components being read before
-# any is written, so the product needs no spectral register of its own either (decision 132).
-function _velocity_advective_term!(out, u, ω, domain::FixedDomain, kernel)
+# One pseudospectral evaluation of the two nonlinear terms, −ℙ(ω×u) and −∇·(uφ), the dealias kernel and
+# the scalar's sign folded into the last pass of each. The velocity's sign is the operand order:
+# −(ω×u) = u×ω, so it costs no pass.
+#
+# No field is needed beyond the arguments (decisions 41, 132 and 133). Each product is formed over an
+# operand: the backend's cross product and multiply read a grid point before writing it. Both must be
+# formed before either operand is gone, the cross product first, since the flux takes u's array. The
+# spectral register N̂_u then serves twice: the flux passes through it into N̂_φ, and the velocity's
+# product follows and is projected in place, each mode's three components read before any is written.
+function _advective_terms!(N̂_u, N̂_φ, u, ω, φ, domain::FixedDomain, kernel)
   cross!(ω, u, ω)
-  to_spectral!(out, ω, domain.transform_plans)
-  return helmholtz_projection!(out, out, domain.multipliers, kernel)
+  if N̂_φ !== nothing
+    multiply!(u, φ, u)
+    to_spectral!(N̂_u, u, domain.transform_plans)
+    divergence!(N̂_φ, N̂_u, domain.multipliers, kernel, -1, 0)
+  end
+  to_spectral!(N̂_u, ω, domain.transform_plans)
+  helmholtz_projection!(N̂_u, N̂_u, domain.multipliers, kernel)
+  return nothing
 end
 
 
@@ -584,154 +572,11 @@ scalar_integrating_factor(generator::ResolvedGenerator, δt::Real) =
    offset = generator.scalar_rate)
 
 
-"""
-    scalar_rhs!(N̂, generator, û, φ̂, u_consumed, φ, domain;
-                displaced_velocity_current = false)
-
-Assemble the explicit right-hand side of the passive-scalar equation into `N̂` — the dealiased
-advection term plus any additive forcing source. Two arguments are written, not one: `N̂` receives
-the result, and `u_consumed` is consumed in place — the `_consumed` suffix marks it, since Julia's
-`!` convention flags only the first.
-
-# Arguments
-- `N̂` — the field in spectral representation receiving the assembled term.
-- `generator` — the [`ResolvedGenerator`](@ref) whose conditions and assembly scratch are used.
-- `û`, `φ̂` — the stage velocity and scalar in spectral representation, only read: [`PhaseShift`](@ref GBGHomogeneousTurbulence.SimulationDomain.PhaseShift)
-  consults them, and a mask strategy leaves both unused.
-- `u_consumed` — the stage velocity in physical representation; on return it is overwritten by the
-  flux (see the note below).
-- `φ` — the stage scalar in physical representation, only read.
-- `domain` — the [`FixedDomain`](@ref) whose dealiasing strategy and transforms assemble the term.
-- `displaced_velocity_current = false` — the reuse promise for `PhaseShift`'s displaced velocity,
-  explained below.
-
-In conservative form the advection is ``-\\nabla\\cdot(\\boldsymbol{u}\\varphi)`` (equal to
-``-\\boldsymbol{u}\\cdot\\nabla\\varphi`` since ``\\nabla\\cdot\\boldsymbol{u} = 0``). The conservative
-form conserves the scalar mean exactly: the divergence has no ``\\boldsymbol{\\kappa}=\\boldsymbol{0}``
-component, and the domain's dealiasing multiplier (the sharp ``2/3`` rule by default) leaves
-that mode untouched.
-
-The term is computed pseudospectrally as
-``- \\operatorname{dealias}\\bigl(\\mathrm{i}\\boldsymbol{\\kappa}\\cdot\\widehat{\\boldsymbol{u}\\varphi}\\bigr)``,
-plus the per-stage additive source of the generator's scalar forcing (its
-[`add_forcing_source!`](@ref GBGHomogeneousTurbulence.Forcing.add_forcing_source!)).
-
-The dealiasing strategy controls the aliasing of the quadratic product. A mask strategy
-([`TwoThirds`](@ref), [`HouLi`](@ref)) forms the flux once from `u_consumed`, `φ`, leaving `û` and
-`φ̂` unused. `PhaseShift` instead averages it with the flux recovered on a grid displaced
-half a cell — using `φ̂` and the generator's displaced-evaluation scratch, and reading the displaced
-velocity the same stage's [`velocity_rhs!`](@ref) left fresh there (a bare `scalar_rhs!` with no
-preceding velocity evaluation rebuilds it from `û` instead) — before the spherical truncation.
-
-The diffusion ``\\varkappa\\nabla^{2}\\varphi`` and the exactly-linear part of a forcing are not in
-`N̂`: they are advanced exactly by [`scalar_integrating_factor`](@ref).
-
-Pass `displaced_velocity_current = true` only if nothing has changed since this generator's
-`velocity_rhs!` was called on the same `û` — a time-stepping scheme knows this because it evaluates
-both right-hand sides at one stage before updating either field; a hand-written caller generally
-does not. Reuse needs both the keyword and the generator's recorded source matching `û`. The
-record alone can only force a rebuild, never a wrong reuse; the keyword is the load-bearing half —
-containers are rewritten in place, so a false promise over the *same* container is quietly wrong,
-where the default merely rebuilds (one shift, three inverse transforms) and stays correct.
-
-The advective term's ``\\kappa = 0`` mode is zero exactly by construction, under every dealiasing
-strategy: the divergence multiplier ``\\mathrm{i}\\boldsymbol{\\kappa}`` vanishes identically at
-``\\boldsymbol{\\kappa} = \\boldsymbol{0}``, so no further step removes it. That exactness matters,
-since the mean of ``\\varphi`` has no diffusive damping. The forcing source, added after, may carry
-a mean.
-
-Returns `N̂`.
-
-!!! note "The assembly consumes the velocity argument"
-    The flux ``\\boldsymbol{u}\\varphi`` is formed in place over the velocity's array (a pointwise
-    product may write into an operand), so on return `u_consumed` no longer holds the velocity; `φ`
-    is only read. As in `velocity_rhs!`, the consumed argument is fixed by the physics rather than
-    by its position in the signature, and is named for it. Only the spectral product scratch remains
-    on the generator, and the operation allocates nothing.
-"""
-scalar_rhs!(N̂, generator::ResolvedGenerator, û, φ̂, u_consumed, φ, domain::FixedDomain;
-            displaced_velocity_current::Bool = false) =
-  (_scalar_nonlinear!(domain.dealiasing, N̂, generator, û, φ̂, u_consumed, φ, domain,
-                      displaced_velocity_current);
-   add_forcing_source!(generator.conditions.scalar_forcing, generator.scalar_forcing_state, N̂, φ̂, domain,
-                       scalar_diffusivity(generator.conditions)))
-
-# A generator built without a scalar holds none of the scalar's working arrays, so it is refused by the
-# keyword the caller set rather than by a `MethodError` from inside the field library.
-_require_scalar_scratch(scratch) =
-  scratch === nothing &&
-    throw(ArgumentError("this generator was built with `scalar = false`, so it carries no working " *
-                        "arrays for a scalar and cannot assemble a scalar right-hand side. Rebuild " *
-                        "it with `scalar = true`."))
-
-# Mask strategies: one flux evaluation, then the divergence with the low-pass kernel AND the −∇·
-# sign folded into its own pass (the kernel-composed arity, α = −1) — one pass fewer.
-function _scalar_nonlinear!(::DealiasingStrategy, nonlinear, generator, û, φ̂, u_consumed, φ, domain::FixedDomain,
-                            displaced_velocity_current::Bool = false)
-  _require_scalar_scratch(generator.product_spectral)
-  _scalar_flux_divergence!(nonlinear, u_consumed, φ, domain, generator.product_spectral, domain.dealias, -1)
-  return nonlinear
-end
-
-# Phase-shift: average the primary and half-cell-displaced flux divergences (cancels the odd-parity
-# aliases); the spherical truncation and the −∇· sign fold into the passes — each term carries both
-# inside its divergence, the displaced one through the composed shift-back∘truncation kernel and the
-# averaging weight — so no whole-field truncation pass remains.
-function _scalar_nonlinear!(::PhaseShift, nonlinear, generator, û, φ̂, u_consumed, φ, domain::FixedDomain,
-                            displaced_velocity_current::Bool = false)
-  phase_shift = generator.phase_shift
-  _require_scalar_scratch(phase_shift.scalar_shifted)     # φ̂ on the displaced grid has nowhere else to go
-  product_spectral = generator.product_spectral
-  T = field_scalar_type(nonlinear)
-  _scalar_flux_divergence!(nonlinear, u_consumed, φ, domain, product_spectral, domain.dealias, -1)   # primary −𝔻∇·(uφ)
-  # The same stage's velocity assembly left the displaced velocity fresh in u_shifted (its displaced
-  # assembly consumes only ω_shifted), so the re-recovery — one shift convolve and three inverse
-  # transforms — exists only on the fallback path a hand-run bare `scalar_rhs!` takes (decision 45).
-  # The reuse needs BOTH: the caller's assurance that no field has changed since `velocity_rhs!`
-  # (only a scheme evaluating both right-hand sides at one stage can give it), and a matching `û`.
-  # Identity alone is not enough — these containers are written in place, so the same object holds a
-  # different stage's velocity a moment later and `===` cannot tell the two apart. Defaulting to the
-  # rebuild makes a hand-run pairing correct rather than quietly wrong.
-  if !(displaced_velocity_current && generator.displaced_velocity_source === û)
-    convolve!(product_spectral, û, phase_shift.to_shifted)                                        # û on the displaced grid
-    to_physical!(phase_shift.u_shifted, product_spectral, domain.transform_plans)
-  end
-  generator.displaced_velocity_source = nothing     # the flux below consumes u_shifted
-  convolve!(phase_shift.scalar_shifted, φ̂, phase_shift.to_shifted)                                # φ̂ on the displaced grid
-  to_physical!(phase_shift.phi_shifted, phase_shift.scalar_shifted, domain.transform_plans)       # consumes scalar_shifted
-  _scalar_flux!(product_spectral, phase_shift.u_shifted, phase_shift.phi_shifted, domain)         # (u_s φ_s)^, formed over u_s
-  # The shift-back symbol commutes through the iκ· contraction (iκ·(ĝ v̂) = ĝ (iκ·v̂)), so it rides
-  # the divergence with the truncation composed in, and the averaging weights carry the sign:
-  # −½·(𝔻⊙back)⊙(displaced ∇·) + ½·(primary, already −𝔻∇·).
-  divergence!(nonlinear, product_spectral, domain.multipliers, phase_shift.back_dealiased,
-              T(-1 // 2), T(1 // 2))
-  return nonlinear
-end
-
-# α ∇·(uφ) in spectral representation, with the dealias kernel and the factor α folded into the
-# divergence's own pass.
-function _scalar_flux_divergence!(out, u, φ, domain::FixedDomain, product_spectral, kernel, α)
-  _scalar_flux!(product_spectral, u, φ, domain)
-  return divergence!(out, product_spectral, domain.multipliers, kernel, α, 0)
-end
-
-# The flux uφ (a vector), transformed to spectral into `flux_spectral`. The flux is formed IN PLACE
-# over u's array (the pointwise multiply writes each grid point from its own operands, so the
-# destination may be an operand): u is dead the instant after the multiply, and the flux needs no
-# physical register of its own.
-function _scalar_flux!(flux_spectral, u, φ, domain::FixedDomain)
-  multiply!(u, φ, u)
-  to_spectral!(flux_spectral, u, domain.transform_plans)
-  return flux_spectral
-end
-
-
 # ————————————————————————————————————————————————————————————————————————————————————————————————
 # Display (the convention is stated once, at `SimulationDomain`'s display section). The conditions
 # print their two numbers and nest each forcing's own display; the generator prints its conditions,
-# its assembly scratch through the field library's `show` (the grid and storage it was built on),
-# and the two things a caller is refused on — whether it carries the displaced-grid scratch of
-# `PhaseShift` and whether that scratch extends to a scalar. The rate slots are filled only under a
+# whether it evaluates a scalar's right-hand side, which a caller is refused on, and the
+# displaced-grid scratch of `PhaseShift` through the field library's `show`. The rate slots are filled only under a
 # `Linear` forcing (its `steady_linear_rate`), so their absence is a fact of the conditions, not of
 # the moment. An optional part prints through its own display when present and as `no …` when not.
 
@@ -740,7 +585,7 @@ Base.show(io::IO, conditions::FlowConditions) =
         ", velocity_forcing ", conditions.velocity_forcing, ", scalar_forcing ", conditions.scalar_forcing, ")")
 
 function Base.show(io::IO, buffers::PhaseShiftBuffers)
-  print(io, "PhaseShiftBuffers(", buffers.u_shifted)
+  print(io, "PhaseShiftBuffers(", buffers.product_spectral, ", ", buffers.u_shifted)
   isnothing(buffers.scalar_shifted) ? print(io, ", no scalar") :
     print(io, ", scalar_shifted ", buffers.scalar_shifted)
   print(io, ")")
@@ -751,7 +596,7 @@ _show_optional(io::IO, name, value, absent) =
 
 function Base.show(io::IO, generator::ResolvedGenerator)
   print(io, "ResolvedGenerator(", generator.conditions)
-  _show_optional(io, "product_spectral", generator.product_spectral, "product scratch")
+  print(io, generator.scalar ? ", scalar" : ", no scalar")
   _show_optional(io, "phase_shift", generator.phase_shift, "phase-shift scratch")
   _show_optional(io, "velocity_rate", generator.velocity_rate, "velocity-rate slot")
   _show_optional(io, "scalar_rate", generator.scalar_rate, "scalar-rate slot")

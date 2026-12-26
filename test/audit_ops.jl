@@ -181,22 +181,28 @@ function _closing_deposit(scalar; scratch, sscratch)
 end
 
 
-# The velocity right-hand side at a stage (velocity_rhs! in src/Generator.jl), reading the physical
-# (u, ω) named by the caller and writing the dealiased, Leray-projected term into `out`. The negated
-# Lamb vector u×ω forms IN PLACE over ω's register (decision 41 — the alias-safe cross), so the assembly
-# consumes ω and owns no physical product array; its transform goes into `out` and is projected there
-# in place, so it owns no spectral one either (decision 132). A mask strategy (TwoThirds / HouLi) evaluates once
-# and low-passes; PhaseShift also reads the stage's SPECTRAL velocity `uspec` for the
-# half-cell-displaced evaluation, whose spectral work all runs through the product scratch, and
-# averages the two grids and truncates spherically inside the displaced projection's own pass
-# (decision 128). `source` appends the additive forcing's per-stage write
-# (the OU's add_forcing_source!, a band-sized write into the assembled term).
-function _velocity_assembly(uspec, u, ω, out; source = false, phase_shift = false)
-  ops = [
-    Op("cross u×ω",        [u, ω],        [ω]),
-    Op("flux→spectral",    [ω],           [out]),
-    Op("Leray projection", [out],         [out]),
-  ]
+# The right-hand side at a stage (rhs! in src/Generator.jl), reading the physical u, ω and φ and
+# writing the two assembled terms into `out` and `sout`. Each product forms IN PLACE over an operand's
+# register (decision 41 — the alias-safe cross and multiply), so the evaluation consumes ω, and u with
+# a scalar, and owns no physical product array. The primary evaluation owns no spectral one either: the
+# flux passes through `out` on its way to `sout`, and the velocity's product follows and is projected
+# there in place (decisions 132 and 133). A mask strategy (TwoThirds / HouLi) stops at that;
+# PhaseShift also reads the stage's SPECTRAL fields `uspec` and `φspec` for the half-cell-displaced
+# evaluation, whose vector work in spectral representation all runs through one scratch field, and
+# averages the two grids and truncates spherically inside the displaced terms' own passes
+# (decision 128). `source` appends the additive forcing's per-stage write (the OU's
+# add_forcing_source!, a band-sized write into the assembled term).
+function _rhs_assembly(uspec, φspec, out, sout; scalar = false, source = false, phase_shift = false)
+  ops = [Op("cross u×ω", [:chart_u, :chart_ω], [:chart_ω])]
+  scalar && append!(ops, [
+    Op("flux uφ",          [:chart_u, :chart_φ], [:chart_u]),
+    Op("flux→spectral",    [:chart_u],     [out]),
+    Op("divergence",       [out],          [sout]),
+  ])
+  append!(ops, [
+    Op("flux→spectral",    [:chart_ω],     [out]),
+    Op("Leray projection", [out],          [out]),
+  ])
   if phase_shift
     append!(ops, [
       Op("shift û",               [uspec],            [:ps]),
@@ -205,48 +211,23 @@ function _velocity_assembly(uspec, u, ω, out; source = false, phase_shift = fal
       Op("shift ω̂",               [:ps],              [:ps]),
       Op("shifted ω recovery",    [:ps],              [:ωshift]),
       Op("cross u×ω",             [:ushift, :ωshift], [:ωshift]),
+    ])
+    scalar && append!(ops, [
+      Op("shift φ̂",               [φspec],            [:sshift]),
+      Op("shifted φ recovery",    [:sshift],          [:pshift]),
+      Op("flux uφ",               [:ushift, :pshift], [:ushift]),
+      Op("flux→spectral",         [:ushift],          [:ps]),
+      Op("averaging divergence",  [sout, :ps],        [sout]),
+    ])
+    append!(ops, [
       Op("flux→spectral",         [:ωshift],          [:ps]),
       Op("averaging projection",  [out, :ps],         [out]),
     ])
   end
-  # No separate dealias op: a mask strategy folds the kernel into the projection's own pass, and
-  # PhaseShift's truncation rides the primary projection and the composed shift-back kernel
+  # No separate dealias op: a mask strategy folds the kernel into the last pass of each term, and
+  # PhaseShift's truncation rides the primary terms and the composed shift-back kernel
   # (decision 39) — the kernels are compressed symbols, no field-scale configuration read either way.
   source && push!(ops, Op("add OU source", [out], [out]))
-  return ops
-end
-
-
-# The scalar right-hand side at a stage (scalar_rhs! in src/Generator.jl): form the conservative
-# flux uφ from the stage's physical scalar, transform, take the divergence into `out`, and dealias.
-# At stage 1 the physical scalar is the deposited chart, read as is (`recover = false`); at
-# a later stage the caller first recovers the stage scalar into the taken chart slot, through the
-# scheme's dead spectral register `sscratch`. PhaseShift adds the displaced flux divergence, reading
-# the displaced velocity the SAME stage's velocity assembly left fresh in `ushift` (the freshness
-# contract of decision 45 — the re-recovery that once cost three inverse transforms per stage is
-# gone, and the transform ledger sits at exactly double the mask cells everywhere).
-function _scalar_assembly(uspec, φspec, u, out; recover = false, sscratch = :sb_nl, phase_shift = false)
-  ops = Op[]
-  recover && append!(ops, [
-    Op("copy φ̂",       [φspec],    [sscratch]),
-    Op("φ recovery",    [sscratch], [:chart_φ]),
-  ])
-  # The flux forms IN PLACE over u's register (decision 41), so the assembly consumes u.
-  append!(ops, [
-    Op("flux uφ",       [u, :chart_φ], [u]),
-    Op("flux→spectral", [u],           [:ps]),
-    Op("divergence",    [:ps],         [out]),
-  ])
-  if phase_shift
-    append!(ops, [
-      Op("shift φ̂",           [φspec],          [:sshift]),
-      Op("shifted φ recovery", [:sshift],        [:pshift]),
-      Op("flux uφ",            [:ushift, :pshift], [:ushift]),
-      Op("flux→spectral",      [:ushift],        [:ps]),
-      Op("averaging divergence", [out, :ps],     [out]),
-    ])
-  end
-  # No separate dealias op — folded as in the velocity assembly (decision 39).
   return ops
 end
 
@@ -256,13 +237,21 @@ end
 # predictor for IFHeun's stage 2 — into the cache slots taken as the stage registers, through the
 # scheme's dead spectral register `scratch`. The plain recovery
 # copies first (the in-place inverse transform consumes its spectral source); the curl fuses that
-# copy into its derivative multiply.
-_recoveries(src; scratch) = [
-  Op("copy û",       [src],      [scratch]),
-  Op("u recovery",   [scratch],  [:chart_u]),
-  Op("curl û",       [src],      [scratch]),
-  Op("ω recovery",   [scratch],  [:chart_ω]),
-]
+# copy into its derivative multiply. With a scalar, its spectral stage state `ssrc` follows through its
+# own dead register `sscratch`.
+function _recoveries(src, ssrc; scratch, sscratch, scalar)
+  ops = [
+    Op("copy û",       [src],      [scratch]),
+    Op("u recovery",   [scratch],  [:chart_u]),
+    Op("curl û",       [src],      [scratch]),
+    Op("ω recovery",   [scratch],  [:chart_ω]),
+  ]
+  scalar && append!(ops, [
+    Op("copy φ̂",       [ssrc],     [sscratch]),
+    Op("φ recovery",   [sscratch], [:chart_φ]),
+  ])
+  return ops
+end
 
 
 # The low-storage stage update, faithful to step!: the accumulator is written over the right-hand side
@@ -305,9 +294,8 @@ function _low_storage_ops(stages, scalar::Bool; ou::Bool = false, phase_shift::B
   nl, hu, sb_nl, sb_h = :nl, :hu, :sb_nl, :sb_h
   for i in 1:stages
     first = i == 1
-    first || append!(ops, _recoveries(:û; scratch = nl))
-    append!(ops, _velocity_assembly(:û, :chart_u, :chart_ω, nl; source = ou, phase_shift))
-    scalar && append!(ops, _scalar_assembly(:û, :φ̂, :chart_u, sb_nl; recover = !first, sscratch = sb_nl, phase_shift))
+    first || append!(ops, _recoveries(:û, :φ̂; scratch = nl, sscratch = sb_nl, scalar))
+    append!(ops, _rhs_assembly(:û, :φ̂, nl, sb_nl; scalar, source = ou, phase_shift))
     append!(ops, _velocity_update(nl, hu; first))
     scalar && append!(ops, _scalar_update(sb_nl, sb_h; first))
     nl, hu, sb_nl, sb_h = hu, nl, sb_h, sb_nl
@@ -333,14 +321,12 @@ end
 function ssprk3_ops(scalar::Bool; phase_shift::Bool = false, closing::Bool = true)
   ops = Op[]
   # stage 1 — RHS at the deposited state; q⁽¹⁾ into `s`, û untouched
-  append!(ops, _velocity_assembly(:û, :chart_u, :chart_ω, :nl; phase_shift))
-  scalar && append!(ops, _scalar_assembly(:û, :φ̂, :chart_u, :sb_nl; phase_shift))
+  append!(ops, _rhs_assembly(:û, :φ̂, :nl, :sb_nl; scalar, phase_shift))
   push!(ops, Op("s ← E(û+Δt·N̂)", [:û, :nl], [:s]))
   scalar && push!(ops, Op("sφ ← E(φ̂+Δt·N̂)", [:φ̂, :sb_nl], [:sb_s]))
   for i in 2:3
-    append!(ops, _recoveries(:s; scratch = :nl))
-    append!(ops, _velocity_assembly(:s, :chart_u, :chart_ω, :nl; phase_shift))
-    scalar && append!(ops, _scalar_assembly(:s, :sb_s, :chart_u, :sb_nl; recover = true, sscratch = :sb_nl, phase_shift))
+    append!(ops, _recoveries(:s, :sb_s; scratch = :nl, sscratch = :sb_nl, scalar))
+    append!(ops, _rhs_assembly(:s, :sb_s, :nl, :sb_nl; scalar, phase_shift))
     if i == 2   # q⁽²⁾ = ¾ E(Δt/2) û + ¼ E(−Δt/2)(q⁽¹⁾ + Δt N̂)
       push!(ops, Op("s ← E⁻(s+Δt·N̂)", [:s, :nl], [:s]))
       push!(ops, Op("s ← ¾E·û+¼s", [:û, :s], [:s]))
@@ -373,8 +359,7 @@ end
 # second half, then the closing deposit.
 function rk2_ops(scalar::Bool; phase_shift::Bool = false, closing::Bool = true)
   ops = Op[]
-  append!(ops, _velocity_assembly(:û, :chart_u, :chart_ω, :nl; phase_shift))     # N̂_u,1
-  scalar && append!(ops, _scalar_assembly(:û, :φ̂, :chart_u, :sb_nl; phase_shift))
+  append!(ops, _rhs_assembly(:û, :φ̂, :nl, :sb_nl; scalar, phase_shift))          # N̂₁
   append!(ops, [
     Op("s ← E(û+Δt·N̂)",  [:û, :nl], [:s]),
     Op("û ← E(û+½Δt·N̂)", [:û, :nl], [:û]),
@@ -383,9 +368,8 @@ function rk2_ops(scalar::Bool; phase_shift::Bool = false, closing::Bool = true)
     Op("sφ ← E(φ̂+Δt·N̂)", [:φ̂, :sb_nl], [:sb_s]),
     Op("φ̂ ← E(φ̂+½Δt·N̂)", [:φ̂, :sb_nl], [:φ̂]),
   ])
-  append!(ops, _recoveries(:s; scratch = :nl))
-  append!(ops, _velocity_assembly(:s, :chart_u, :chart_ω, :nl; phase_shift))     # N̂_u,2
-  scalar && append!(ops, _scalar_assembly(:s, :sb_s, :chart_u, :sb_nl; recover = true, sscratch = :sb_nl, phase_shift))
+  append!(ops, _recoveries(:s, :sb_s; scratch = :nl, sscratch = :sb_nl, scalar))
+  append!(ops, _rhs_assembly(:s, :sb_s, :nl, :sb_nl; scalar, phase_shift))       # N̂₂
   push!(ops, Op("û ← û+½Δt·N̂", [:û, :nl], [:û]))
   scalar && push!(ops, Op("φ̂ ← φ̂+½Δt·N̂", [:φ̂, :sb_nl], [:φ̂]))
   push!(ops, Op("finalize", [:û], [:û]))
@@ -474,7 +458,9 @@ const UNUSED_FUSION = Holder(
   "Between two transforms the projection, the scheme's one or two updates and the copy the next " *
   "recovery consumes run as one kernel each, where one fused per-mode kernel could read every input " *
   "once and write every result once. The updates themselves are single passes (decision 127); joining " *
-  "them needs a kernel that writes two fields, which no PF operation does. PF records it as held " *
+  "them needs a kernel that writes two fields, which no PF operation does. With a scalar the cross " *
+  "product and the flux, adjacent since decision 133, each read the physical velocity, one read per " *
+  "evaluation that the same kind of kernel would save. PF records it as held " *
   "until HT sends the count with the fused exponentials wired in (PF decision 35).")
 
 # MATERIALIZED PER-MODE SYMBOLS — RETIRED 2026-08-06 (decisions 38/39), both claims closed by the
@@ -588,26 +574,18 @@ const TRAVERSAL_ORDER_CHECK = Holder(
   "million tracers; the temporary ledger's tracer-count rows and their device column",
   "the order is built only through PF's public constructor and rebuild, with no request to PF for " *
   "a one-off byte per tracer (a named property)")
-# The liveness gaps the value-level bound opened (2026-10-19), when the bound stopped counting an array
-# as live through the spans it holds nothing. Both are open for study, not accepted: each claims
-# registers the operation order does not need, and taking either changes what an operation may
-# overwrite, so each is the owner's to decide.
+# The liveness gap the value-level bound opened (2026-10-19), when the bound stopped counting an array
+# as live through the spans it holds nothing. It is open for study, not accepted: it claims registers
+# the operation order does not need, and taking it changes what an operation may overwrite, so it is
+# the owner's to decide.
 const DISPLACED_BESIDE_SPENT_CHARTS = Holder(
   "DISPLACED EVALUATION BESIDE SPENT CHARTS", :FIX,
   "PhaseShift keeps its displaced-grid u and ω, and φ with a scalar, in resident arrays of their own, " *
-  "while the cache's u, ω and φ arrays hold nothing needed during the displaced evaluation: the " *
-  "primary cross product has spent ω, a velocity-only run no longer needs u, and the primary flux has " *
-  "spent φ. Up to two physical vectors, 768 MiB at 256³ / Float64. Taking it means the displaced " *
-  "recoveries write over the stage's physical velocity, which velocity_rhs! now only reads.")
-const IFHEUN_STAGE_REGISTERS = Holder(
-  "IFHEUN STAGE REGISTERS", :FIX,
-  "With a scalar under a mask, IFHeun's operation order needs one spectral vector fewer than it " *
-  "allocates, about 384 MiB at 256³ / Float64: the predictor velocity is spent once velocity_rhs! " *
-  "returns, before the scalar flux is first written to the generator's product register, so the two " *
-  "could share an array. PhaseShift reads the predictor for its displaced evaluation and has nothing " *
-  "spare. (The second stage register went with decision 127, and the velocity-only half of this gap " *
-  "with decision 132.)")
-const ALL_HOLDERS = (UNUSED_FUSION, DEVICE_PLAN_BUFFERS, DISPLACED_BESIDE_SPENT_CHARTS, IFHEUN_STAGE_REGISTERS,
+  "while the cache's u, ω and φ arrays hold nothing needed during the displaced evaluation: by then the " *
+  "primary terms are in spectral representation. Two physical vectors, 768 MiB at 256³ / Float64, and a " *
+  "physical scalar with a scalar. Taking it means the displaced recoveries write over the stage's " *
+  "physical fields, of which rhs! now leaves φ intact, and u in a velocity-only run.")
+const ALL_HOLDERS = (UNUSED_FUSION, DEVICE_PLAN_BUFFERS, DISPLACED_BESIDE_SPENT_CHARTS,
                      TRANSFORM_PLANNING, SEEDING_NOISE_FIELD, FULL_STRAIN_TENSORS,
                      HOST_SIDE_FORCING_SCALARS, UNFUSED_QUADRATIC_REDUCTIONS,
                      UNIFORM_DEPOSIT_SCHEDULE, TRAVERSAL_ORDER_CHECK)
@@ -615,16 +593,16 @@ const ALL_HOLDERS = (UNUSED_FUSION, DEVICE_PLAN_BUFFERS, DISPLACED_BESIDE_SPENT_
 # A `:FIX` holder is a local win recorded as OPEN, never as accepted. The set is frozen so one
 # cannot be added silently, and taking the win means deleting the entry in the same commit.
 # (The temporary ledger's local wins of 2026-10-01 were taken, or kept by decision 108, and the tracer
-# seeding copies found on 2026-10-03 were taken the same day. The two below are open for study, the
-# owner's word of 2026-10-19.)
-const OPEN_LOCAL_WINS = ("DISPLACED EVALUATION BESIDE SPENT CHARTS", "IFHEUN STAGE REGISTERS")
+# seeding copies found on 2026-10-03 were taken the same day. The one below is open for study, the
+# owner's word of 2026-10-19; its twin, IFHeun's spare register, went with decisions 127, 132 and 133.)
+const OPEN_LOCAL_WINS = ("DISPLACED EVALUATION BESIDE SPENT CHARTS",)
 
 # Named holders for the fusion gaps, by shape class (the causes are configuration-independent).
-# The physical-side and configuration classes sit AT their bounds in every cell — the cross
-# products, fluxes, copies, and per-segment kernel reads are already ideal. Every gap lives in the
-# two spectral classes, and every one is a PF-kernel-granularity artifact of the numpy model: the
+# The physical-scalar and configuration classes sit AT their bounds in every cell, and the
+# physical-vector class in every scalar-free one. Every gap is a PF-kernel-granularity artifact of the numpy model: the
 # passes above the fused ideal are re-reads and re-writes between the op-per-kernel boundaries,
 # including the write of a value the next op of the same segment consumes and nothing reads again:
+#   physical_vector — the velocity, read by the cross product and again by the scalar flux;
 #   spectral_vector / spectral_scalar — UNFUSED STAGE PIPELINE: projection⊙dealias → accumulate →
 #     fused-exponential update, one kernel each. FACTOR MATERIALIZATION is RETIRED (decision 39): the
 #     fused exponential computes the factor in register. The rotations of the accumulator, IFHeun's
@@ -635,6 +613,7 @@ const OPEN_LOCAL_WINS = ("DISPLACED EVALUATION BESIDE SPENT CHARTS", "IFHEUN STA
 # optimality audit's pass floor alike, so the gap is one entry on the list, not two.
 const FUSION_GAP_HOLDERS = Dict(
   :spectral_vector => UNUSED_FUSION,
+  :physical_vector => UNUSED_FUSION,
   :spectral_scalar => UNUSED_FUSION,
 )
 

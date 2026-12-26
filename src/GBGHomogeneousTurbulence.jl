@@ -28,7 +28,7 @@
 #                      types must exist first.
 #   Generator        — the Navier–Stokes RHS (rotational form) + scalar advection + integrating factor,
 #                      gathered into ResolvedGenerator (FlowConditions + assembly scratch + the protocol
-#                      prepare!/velocity_rhs!/scalar_rhs!/velocity_integrating_factor/scalar_integrating_factor/finalize!)
+#                      prepare!/rhs!/velocity_integrating_factor/scalar_integrating_factor/finalize!)
 #   Propagator       — integrating-factor schemes (AbstractIntegrator) — the time map
 #   ParticlePropagator — the particle integration schemes (AbstractParticleIntegrator) — the time
 #                      map of the tracers, after the cache whose samples it integrates over
@@ -121,8 +121,7 @@ using .Generator:
   FlowConditions,
   ResolvedGenerator,
   prepare!,
-  velocity_rhs!,
-  scalar_rhs!,
+  rhs!,
   velocity_integrating_factor,
   scalar_integrating_factor,
   finalize!
@@ -236,8 +235,7 @@ export FixedDomain,
        vorticity_physical!,
        ResolvedGenerator,
        prepare!,
-       velocity_rhs!,
-       scalar_rhs!,
+       rhs!,
        velocity_integrating_factor,
        scalar_integrating_factor,
        finalize!,

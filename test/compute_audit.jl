@@ -50,8 +50,8 @@ include("audit_ops.jl")     # the op model AND its cost model — shared with th
 # three r2c) plus (1, 3) for the scalar (φ recovered; the flux vector back); PhaseShift doubles the
 # velocity ((12, 6): the displaced recovery and product have no cheaper route than their own
 # transforms) and exactly doubles the scalar too ((2, 6): the displaced φ recovery and flux — the
-# displaced velocity is the same stage's, left fresh by velocity_rhs! under decision 45's
-# freshness contract, so no re-recovery exists).
+# displaced velocity is the same stage's, recovered once for both products inside the one
+# rhs! call, so no re-recovery exists).
 const TRANSFORMS_BASE = Dict(
   (:RK3, :TwoThirds,  false) => (c2r = 18, r2c = 9),
   # IFLowStorageRK4 (decision 85): 5/3 of :RK3's stage-scaled transforms — the same iteration
@@ -96,9 +96,9 @@ end
 # component field an evaluation consumes costs one c2r (there is no cheaper route to a displaced or
 # underived physical field than its own inverse transform), each spectral product component one r2c.
 # EVERY cell sits AT the bound since decision 45 closed the last gap: the SHIFTED-VELOCITY REUSE
-# holder — scalar_rhs! re-recovering the displaced velocity velocity_rhs! left fresh at the same
-# stage (3 c2r per evaluation) — retired when the same-stage freshness contract landed on the
-# displaced scratch, and PhaseShift now costs exactly double its mask cell for the velocity and the
+# holder — the scalar's right-hand side recovering the displaced velocity again after the velocity's
+# had (3 c2r per evaluation) — retired when the two shared it, which since decision 133 is one call's
+# own business. PhaseShift now costs exactly double its mask cell for the velocity and the
 # scalar alike (the memory↔compute trade priced clean on both sides).
 # The bound is DERIVED from that count, per evaluation times evaluations per step, never read from
 # the ledger it judges: until 2026-10-19 it was a copy of TRANSFORMS_BASE, so `actual == bound` held by
@@ -346,7 +346,7 @@ end
   @testset "op lists name real displaced registers" begin
     PB = GBGHomogeneousTurbulence.Generator.PhaseShiftBuffers
     @test all(f -> f in fieldnames(PB),
-              (:to_shifted, :back_dealiased, :u_shifted, :omega_shifted,
+              (:to_shifted, :back_dealiased, :product_spectral, :u_shifted, :omega_shifted,
                :scalar_shifted, :phi_shifted))
     # `u_shifted` remains a register the displaced evaluation needs today. The backend's cross
     # product is now alias-safe by construction (its former guard is retired), so landing displaced

@@ -53,7 +53,7 @@ const GEN6 = GBGHomogeneousTurbulence.Generator
     to_physical!(u, ûf, domain.transform_plans, tmp)
     vorticity_physical!(ω, ûf, domain, tmp)
     out = SD6.new_vector_field_spectral(domain)
-    GEN6._velocity_advective_term!(out, u, ω, domain, domain.unit_kernel)   # no cutoff
+    GEN6._advective_terms!(out, nothing, u, ω, nothing, domain, domain.unit_kernel)   # no cutoff
     field_data(out)
   end
   raw = projected_advective_term(d23, û)

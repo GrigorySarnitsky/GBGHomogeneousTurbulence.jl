@@ -81,8 +81,7 @@ functions of state); realization / infrastructure concerns are named by their jo
 - `Forcing` — pluggable energy-injection strategies (`AbstractForcing`).
 - `Generator` — the Navier–Stokes RHS (rotational form) + scalar advection + the exact integrating
   factor, gathered into `ResolvedGenerator` (conditions + assembly scratch) behind the protocol
-  `prepare!` / `velocity_rhs!` / `scalar_rhs!` / `velocity_integrating_factor` /
-  `scalar_integrating_factor` / `finalize!`.
+  `prepare!` / `rhs!` / `velocity_integrating_factor` / `scalar_integrating_factor` / `finalize!`.
   The MZ *generator*.
 - `Propagator` — pluggable integrating-factor schemes (`AbstractIntegrator`) and the per-step scratch
   (`IntegratorBuffers`). Every scheme's exit re-imposes the two linear constraints the discretisation
@@ -148,9 +147,9 @@ exemption — so a new type is caught by the suite, not by memory.
 **Naming — flow-field math variables are Unicode math symbols.** A field *math variable* (a function
 parameter or a local) is named by its symbol: physical velocity / vorticity / scalar are `u` / `ω` /
 `φ`; their spectral representations `û` / `φ̂`. Storage slots keep descriptive names —
-`cache.vorticity_physical`, `generator.product_spectral`, `state.velocity_spectral`,
+`cache.vorticity_physical`, `buffers.nonlinear`, `state.velocity_spectral`,
 `cache.velocity_at_particles_trail` — as do
-function names (`vorticity_physical!`, `velocity_rhs!`), `conditions.velocity_forcing`, and prose. The rule: symbols for math
+function names (`vorticity_physical!`, `rhs!`), `conditions.velocity_forcing`, and prose. The rule: symbols for math
 variables, descriptive names for storage. (Type `û` as `u\hat<tab>`, `φ̂` as `\varphi\hat<tab>`, `ω`
 as `\omega<tab>`.)
 

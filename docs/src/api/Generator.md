@@ -30,8 +30,7 @@ sides and the exact linear factors at each stage, and closes with [`finalize!`](
 
 ```@docs
 prepare!
-velocity_rhs!
-scalar_rhs!
+rhs!
 velocity_integrating_factor
 scalar_integrating_factor
 finalize!

@@ -284,7 +284,7 @@ Its three terms are the seam made explicit, and the time-stepping treats each ac
 
 - **The reversible term.** The recoveries — the source-preserving four-argument `to_physical!` and
   the vorticity observable `vorticity_physical!` (decision 47) — produce the physical velocity and
-  vorticity from ``\hat{\boldsymbol{u}}``; `velocity_rhs!` then assembles
+  vorticity from ``\hat{\boldsymbol{u}}``; `rhs!` then assembles
   ``-\mathbb{P} (\boldsymbol{\omega}\times\boldsymbol{u})``, dealiased by the ``2/3`` rule to remove the
   aliasing of the quadratic product (the pseudospectral method; Orszag & Patterson 1972, the ``2/3`` rule
   Orszag 1971). Rotational form is the cheap way to compute the advection spectrally, and under a sharp mask the
@@ -313,7 +313,7 @@ Its three terms are the seam made explicit, and the time-stepping treats each ac
   right-hand side, not of ``\mathcal{E}``.
 
 The passive scalar rides the same generator: the source-preserving four-argument `to_physical!` recovers the
-physical ``\varphi`` from ``\hat\varphi`` at each stage, and `scalar_rhs!` assembles the advection in conservative form
+physical ``\varphi`` from ``\hat\varphi`` at each stage, and `rhs!` assembles the advection in conservative form
 ``-\nabla\cdot(\boldsymbol{u}\varphi)`` (equal to ``-\boldsymbol{u}\cdot\nabla\varphi`` since
 ``\nabla\cdot\boldsymbol{u} = 0``); the conservative form conserves the scalar mean exactly under the
 ``2/3`` rule.
@@ -325,15 +325,15 @@ puts on any closure: net dissipation lives in the diffusion term alone, so a sub
 *remove* energy through that half (§8).
 
 The generator is reified: `ResolvedGenerator` bundles the `FlowConditions` with the assembly
-scratch its evaluations write through (the scalar flux's spectral image, the buffers of the `PhaseShift`
+scratch its evaluations write through (the buffers of the `PhaseShift`
 dealiasing's second evaluation on a half-cell-displaced grid, any steady forcing rate — in physical representation each
-quadratic product forms in place over an operand's own register, §11 decision 41), behind a six-verb
+quadratic product forms in place over an operand's own register, §11 decision 41), behind a five-verb
 protocol —
 `prepare!` opens the step (advances each forcing's evolving state),
-`velocity_rhs!` / `scalar_rhs!` evaluate each field's explicit right-hand side at a stage state
+`rhs!` evaluates each field's explicit right-hand side at a stage state
 (dealiased nonlinear term plus additive forcing source), `velocity_integrating_factor` / `scalar_integrating_factor` supply
 each field's exact linear subflow, and `finalize!` closes the step (the post-step forcing projections).
-The required core is `velocity_rhs!` and `velocity_integrating_factor`; `prepare!` and `finalize!`
+The required core is `rhs!` and `velocity_integrating_factor`; `prepare!` and `finalize!`
 always run, and do nothing observable only when the configured forcing leaves `prepare_forcing!` and `project_forcing!` at
 their `AbstractForcing` defaults. A scheme consumes the physics only through this protocol, so it can never assemble the
 right-hand side from a mismatched intermediate — the class of the stage-ordering bug that motivated the
@@ -943,7 +943,7 @@ one usually encodes a decision.
 
 - **Docstrings are operator-first, then scheme.** State the continuous operator or PDE term and its
   exact/ideal form, *then* the discrete realization — as `velocity_integrating_factor` leads with
-  ``\partial_t f = D\nabla^{2} f`` before ``\mathcal{E}(\boldsymbol{\kappa})``, and `velocity_rhs!` with
+  ``\partial_t f = D\nabla^{2} f`` before ``\mathcal{E}(\boldsymbol{\kappa})``, and `rhs!` with
   the Lamb-vector identity before the pseudospectral product. This is the turbulence analogue of the
   siblings' physical-form-first / estimand-first rules.
 - **Coordinate-free where a coordinate-free form exists.** Homogeneous isotropic turbulence is
@@ -3768,6 +3768,23 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     A scalar-free generator therefore refuses `scalar_rhs!` under every strategy. A run with a scalar
     keeps the register, because its flux needs a vector while both right-hand sides are held. Freeing
     it there means evaluating the two in one call, which changes the generator's protocol.
+
+133. **(2026-12-26, user-directed) One `rhs!` replaces `velocity_rhs!` and `scalar_rhs!`.** The scalar
+    is passive and every scheme evaluates both right-hand sides at one stage state, so the two calls
+    were always a pair. Split, they cost a vector register in spectral representation, 387 MiB at
+    ``256^{3}`` in double precision, and a promise from the caller. The register held the flux while
+    the velocity's right-hand side was already in its own. In one call both products are formed in
+    physical representation first; the flux then passes through the velocity's register into the
+    scalar's, and the velocity's product follows. A run under a mask holds no product register at all,
+    and `IFHeun` loses the last register its operation order did not need.
+
+    The promise was `displaced_velocity_current`, by which a scheme let the scalar's call reuse
+    `PhaseShift`'s displaced velocity (decision 45). Given wrongly, it produced a wrong scalar with no
+    error. It is gone, with the generator's record of the velocity that was displaced, and the
+    displaced evaluation's spectral field moved to its own buffers.
+
+    The name says what the generator is asked for: the right-hand side of the whole system. The scalar
+    arguments are `nothing` in a run without one. The results are identical bitwise.
 
 ## References
 

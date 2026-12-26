@@ -94,9 +94,9 @@ using Test
       if phaseshift
         unforced = FlowConditions(viscosity = 1.0, schmidt = 1.0,
                                   velocity_forcing = NoForcing(), scalar_forcing = NoForcing())
-        velocity_rhs!(out, ResolvedGenerator(domain, unforced), ûf, u, ω, domain)
+        rhs!(out, nothing, ResolvedGenerator(domain, unforced), ûf, nothing, u, ω, nothing, domain)
       else
-        GEN._velocity_advective_term!(out, u, ω, domain, domain.unit_kernel)   # no cutoff; consumes ω (decision 41)
+        GEN._advective_terms!(out, nothing, u, ω, nothing, domain, domain.unit_kernel)   # no cutoff; consumes ω (decision 41)
       end
       field_data(out)
     end

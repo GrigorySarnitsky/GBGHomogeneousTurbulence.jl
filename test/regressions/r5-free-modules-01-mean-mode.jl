@@ -45,7 +45,7 @@ mean_mode_of(sim) = mean_mode(sim.state.velocity_spectral)
       to_physical!(u, û, domain.transform_plans, scratch)
       vorticity_physical!(ω, û, domain, scratch)
       prepare!(generator, ResolvedFields(û, nothing), domain, 0.005)
-      velocity_rhs!(N̂, generator, û, u, ω, domain)
+      rhs!(N̂, nothing, generator, û, nothing, u, ω, nothing, domain)
       @test all(iszero, mean_mode(N̂))
     end
   end

@@ -22,7 +22,7 @@ using GBGPeriodicFields: field_data
 using Random
 import GBGPeriodicFields
 using Logging
-using GBGHomogeneousTurbulence.Generator: prepare!, finalize!, velocity_rhs!, scalar_rhs!
+using GBGHomogeneousTurbulence.Generator: prepare!, finalize!, rhs!
 using GBGHomogeneousTurbulence.Forcing: add_forcing_source!, prepare_forcing!, project_forcing!
 using GBGHomogeneousTurbulence.Particles: new_vector_point_values
 using GBGHomogeneousTurbulence.ParticlePropagator: advect!
@@ -99,9 +99,8 @@ deposited_cache(sim) = (deposit_all!(sim); sim.cache)
   @testset "the generator" begin
     @alloc_below bound(transforms = 2) prepare!(GENERATOR, STATE, DOMAIN, 1e-3)
     @alloc_below bound() finalize!(GENERATOR, STATE, DOMAIN)
-    @alloc_below bound(transforms = 6) velocity_rhs!(N̂_VECTOR, GENERATOR, STATE.velocity_spectral, U, Ω, DOMAIN)
-    @alloc_below bound(transforms = 4) scalar_rhs!(N̂_SCALAR, GENERATOR, STATE.velocity_spectral,
-                                                  STATE.scalar_spectral, U, Φ, DOMAIN)
+    @alloc_below bound(transforms = 6) rhs!(N̂_VECTOR, N̂_SCALAR, GENERATOR, STATE.velocity_spectral,
+                                            STATE.scalar_spectral, U, Ω, Φ, DOMAIN)
     @alloc_below bound(transforms = 3) vorticity_physical!(Ω, STATE.velocity_spectral, DOMAIN, SCRATCH)
     @alloc_below bound() truncate_to_band!(STATE.velocity_spectral, DOMAIN)
   end

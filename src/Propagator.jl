@@ -2,7 +2,7 @@
 # dispatched by `step!`. All schemes are of the integrating-factor family: the stiff diffusive part
 # is advanced exactly through exp(-diffusivity·|κ|²Δt), and the nonlinear term is advanced explicitly
 # by a Runge–Kutta stage combination. A scheme consumes the physics only through the ResolvedGenerator
-# protocol (prepare!/velocity_rhs!/scalar_rhs!/velocity_integrating_factor/scalar_integrating_factor/finalize!) — it does
+# protocol (prepare!/rhs!/velocity_integrating_factor/scalar_integrating_factor/finalize!) — it does
 # stage arithmetic and stage-state recoveries, never assembling the right-hand side itself.
 #
 # `step!` advances the velocity û and the passive scalar φ̂ *together* through the same RK stages: the
@@ -47,7 +47,7 @@ using GBGPeriodicFields
 using ..SimulationDomain: FixedDomain, _retained_nyquist_fraction,
                           new_vector_field_spectral, new_vector_field_physical, new_scalar_field_spectral, new_scalar_field_physical
 using ..Generator: ResolvedGenerator, prepare!, finalize!,
-                   velocity_rhs!, scalar_rhs!, velocity_integrating_factor, scalar_integrating_factor
+                   rhs!, velocity_integrating_factor, scalar_integrating_factor
 using ..State: ResolvedFields
 using ..Cache: ObservablesCache, velocity_physical, vorticity_physical, scalar_physical,
                advance_fields_epoch!,
@@ -176,7 +176,7 @@ catalogued under [`AbstractIntegrator`](@ref)).
 
 A scheme does only stage arithmetic: it opens the step with the generator's
 [`prepare!`](@ref GBGHomogeneousTurbulence.Generator.prepare!), evaluates the right-hand sides and
-exact linear factors through the generator's [`velocity_rhs!`](@ref GBGHomogeneousTurbulence.Generator.velocity_rhs!), [`scalar_rhs!`](@ref GBGHomogeneousTurbulence.Generator.scalar_rhs!) and integrating-factor
+exact linear factors through the generator's [`rhs!`](@ref GBGHomogeneousTurbulence.Generator.rhs!) and integrating-factor
 methods at each stage, and closes with the generator's
 [`finalize!`](@ref GBGHomogeneousTurbulence.Generator.finalize!) — it never assembles the physics
 itself.
@@ -326,6 +326,7 @@ function _low_storage_2n_step!(a::NTuple{S, T}, b::NTuple{S, T}, d::NTuple{S, T}
     if i == 1
       u = velocity_physical(cache)                     # the deposited observables, deposited by the
       ω = vorticity_physical(cache)                    # previous iteration's closing deposit (never recomputed)
+      φ = has_scalar ? scalar_physical(cache) : nothing
       take_vorticity!(cache)                           # the assembly forms u×ω, the negated Lamb vector, in ω's register
       has_scalar && take_velocity!(cache)              # …and, with a scalar, the flux in u's register
     else
@@ -333,25 +334,17 @@ function _low_storage_2n_step!(a::NTuple{S, T}, b::NTuple{S, T}, d::NTuple{S, T}
       # scratch, so a mid-iteration read throws) and recover the stage state into them. The spectral
       # scratch is `nu`, dead here: the accumulator before last, which the previous stage consumed.
       u, ω = take_velocity!(cache), take_vorticity!(cache)
+      φ = has_scalar ? take_scalar!(cache) : nothing
       to_physical!(u, û, domain.transform_plans, nu)
       vorticity_physical!(ω, û, domain, nu)
+      has_scalar && to_physical!(φ, φ̂, domain.transform_plans, nφ)
     end
 
     # BOTH right-hand sides are evaluated at the stage state before either field is updated: the
     # PhaseShift displaced evaluations read û (and φ̂), so an assembly after the velocity update
     # would pair u at the next stage with φ at this one — breaking the alias cancellation and
     # degrading the scalar's coupling to first order (caught by the convergence-matrix test).
-    velocity_rhs!(nu, generator, û, u, ω, domain)                                 # N̂_u
-    if has_scalar
-      if i == 1
-        φ = scalar_physical(cache)                                             # the deposited scalar
-      else
-        φ = take_scalar!(cache)
-        to_physical!(φ, φ̂, domain.transform_plans, nφ)                                    # φ at the stage state
-      end
-      scalar_rhs!(nφ, generator, û, φ̂, u, φ, domain;                             # N̂_φ (N̂_u already banked)
-                  displaced_velocity_current = true)
-    end
+    rhs!(nu, nφ, generator, û, φ̂, u, ω, φ, domain)                                # N̂_u, N̂_φ
 
     # E is evaluated per mode from the factor's parameters — nothing built, stored, or swept. At the
     # first stage a₁ = 0: the right-hand side is the accumulator as it stands.
@@ -440,6 +433,8 @@ function step!(::IFHeun, state::ResolvedFields, generator::ResolvedGenerator,
   nl = buffers.nonlinear
   sb = buffers.scalar                                                            # ScalarBuffers, or nothing
   has_scalar = φ̂ !== nothing
+  # The scalar's two registers in the same roles, or `nothing`.
+  sφ, nφ = has_scalar ? (sb.stage1, sb.nonlinear) : (nothing, nothing)
 
   prepare!(generator, state, domain, dt)          # per-step forcing state advance
 
@@ -449,13 +444,10 @@ function step!(::IFHeun, state::ResolvedFields, generator::ResolvedGenerator,
   # velocity's — so those slots are taken first.
   u = velocity_physical(cache)
   ω = vorticity_physical(cache)
+  φ = has_scalar ? scalar_physical(cache) : nothing
   take_vorticity!(cache)
   has_scalar && take_velocity!(cache)
-  velocity_rhs!(nl, generator, û, u, ω, domain)                                  # N̂_u,1
-  if has_scalar
-    scalar_rhs!(sb.nonlinear, generator, û, φ̂, u, scalar_physical(cache), domain;  # N̂_φ,1
-                displaced_velocity_current = true)
-  end
+  rhs!(nl, nφ, generator, û, φ̂, u, ω, φ, domain)                                 # N̂_u,1 and N̂_φ,1
 
   # The predictor, then the first half of the corrector straight into the state: both apply the one
   # factor E(Δt) to a combination of q̂ₙ and N̂₁, so each is one pass. Neither q̂ₙ nor N̂₁ is read
@@ -465,25 +457,22 @@ function step!(::IFHeun, state::ResolvedFields, generator::ResolvedGenerator,
   _exponential_update!(û, one(T), û, half, nl, domain, ℰ)                        # û ← E_ν(ûₙ + (Δt/2) N̂_u,1)
   if has_scalar
     ℰφ = scalar_integrating_factor(generator, dt)                                # E_ϰ parameters
-    _exponential_update!(sb.stage1, one(T), φ̂, dt_T, sb.nonlinear, domain, ℰφ)   # φ̂* ← E_ϰ(φ̂ₙ + Δt N̂_φ,1)
-    _exponential_update!(φ̂, one(T), φ̂, half, sb.nonlinear, domain, ℰφ)           # φ̂ ← E_ϰ(φ̂ₙ + (Δt/2) N̂_φ,1)
+    _exponential_update!(sφ, one(T), φ̂, dt_T, nφ, domain, ℰφ)                    # φ̂* ← E_ϰ(φ̂ₙ + Δt N̂_φ,1)
+    _exponential_update!(φ̂, one(T), φ̂, half, nφ, domain, ℰφ)                     # φ̂ ← E_ϰ(φ̂ₙ + (Δt/2) N̂_φ,1)
   end
 
   # stage 2 — right-hand sides at the predictor state. The cache slots are taken as the recovery
   # registers (epochs to scratch); `nonlinear` is spent, so it is the spectral scratch.
   u, ω = take_velocity!(cache), take_vorticity!(cache)
+  φ = has_scalar ? take_scalar!(cache) : nothing
   to_physical!(u, s, domain.transform_plans, nl)
   vorticity_physical!(ω, s, domain, nl)
-  velocity_rhs!(nl, generator, s, u, ω, domain)                                  # N̂_u,2
-  if has_scalar
-    φ = take_scalar!(cache)
-    to_physical!(φ, sb.stage1, domain.transform_plans, sb.nonlinear)
-    scalar_rhs!(sb.nonlinear, generator, s, sb.stage1, u, φ, domain; displaced_velocity_current = true)  # N̂_φ,2
-  end
+  has_scalar && to_physical!(φ, sφ, domain.transform_plans, nφ)
+  rhs!(nl, nφ, generator, s, sφ, u, ω, φ, domain)                                # N̂_u,2 and N̂_φ,2
 
   # The second half of the corrector, at tₙ₊₁ already: q̂ₙ₊₁ = E(q̂ₙ + (Δt/2) N̂₁) + (Δt/2) N̂₂.
   combine!(û, one(T), û, half, nl)
-  has_scalar && combine!(φ̂, one(T), φ̂, half, sb.nonlinear)
+  has_scalar && combine!(φ̂, one(T), φ̂, half, nφ)
 
   finalize!(generator, state, domain)             # post-step forcing projections (e.g. VarianceRescaling)
   # The two exit projections of the low-storage loop, for the reasons given there: divergence-free
@@ -559,36 +548,32 @@ function step!(::IFSSPRK3, state::ResolvedFields, generator::ResolvedGenerator,
   nl = buffers.nonlinear
   sb = buffers.scalar
   has_scalar = φ̂ !== nothing
+  # The scalar's two registers in the same roles, or `nothing`.
+  sφ, nφ = has_scalar ? (sb.stage1, sb.nonlinear) : (nothing, nothing)
 
   prepare!(generator, state, domain, dt)          # per-step forcing state advance
 
   # ---- stage 1: N̂ at the deposited state; q⁽¹⁾ = E(Δt)(û + Δt N̂) ----
   u = velocity_physical(cache)                     # the deposited observables, deposited by the
   ω = vorticity_physical(cache)                    # previous iteration's closing deposit
+  φ = has_scalar ? scalar_physical(cache) : nothing
   take_vorticity!(cache)                           # the assembly forms u×ω, the negated Lamb vector, in ω's register
   has_scalar && take_velocity!(cache)              # …and, with a scalar, the flux in u's register
-  velocity_rhs!(nl, generator, û, u, ω, domain)
-  if has_scalar
-    φ = scalar_physical(cache)
-    scalar_rhs!(sb.nonlinear, generator, û, φ̂, u, φ, domain; displaced_velocity_current = true)
-  end
+  rhs!(nl, nφ, generator, û, φ̂, u, ω, φ, domain)
   ℰ_full = velocity_integrating_factor(generator, dt)
   _exponential_update!(s, one(T), û, dt_T, nl, domain, ℰ_full)                    # q⁽¹⁾, û untouched
   if has_scalar
     ℰφ_full = scalar_integrating_factor(generator, dt)
-    _exponential_update!(sb.stage1, one(T), φ̂, dt_T, sb.nonlinear, domain, ℰφ_full)
+    _exponential_update!(sφ, one(T), φ̂, dt_T, nφ, domain, ℰφ_full)
   end
 
   # ---- stage 2: N̂ at q⁽¹⁾ (t_{n+1}); q⁽²⁾ = ¾ E(Δt/2) û + ¼ E(−Δt/2)(q⁽¹⁾ + Δt N̂) ----
   u, ω = take_velocity!(cache), take_vorticity!(cache)
+  φ = has_scalar ? take_scalar!(cache) : nothing
   to_physical!(u, s, domain.transform_plans, nl)          # nl is spent — the preserving scratch
   vorticity_physical!(ω, s, domain, nl)
-  velocity_rhs!(nl, generator, s, u, ω, domain)
-  if has_scalar
-    φ = take_scalar!(cache)
-    to_physical!(φ, sb.stage1, domain.transform_plans, sb.nonlinear)
-    scalar_rhs!(sb.nonlinear, generator, s, sb.stage1, u, φ, domain; displaced_velocity_current = true)
-  end
+  has_scalar && to_physical!(φ, sφ, domain.transform_plans, nφ)
+  rhs!(nl, nφ, generator, s, sφ, u, ω, φ, domain)
   # The two terms carry DIFFERENT factors, so the combination is two passes: transport the stage
   # term back a half step in place, then accumulate the transported t_n term onto it.
   ℰ_back = velocity_integrating_factor(generator, -dt / 2)
@@ -598,27 +583,24 @@ function step!(::IFSSPRK3, state::ResolvedFields, generator::ResolvedGenerator,
   if has_scalar
     ℰφ_back = scalar_integrating_factor(generator, -dt / 2)
     ℰφ_half = scalar_integrating_factor(generator, dt / 2)
-    _exponential_update!(sb.stage1, one(T), sb.stage1, dt_T, sb.nonlinear, domain, ℰφ_back)
-    _exponential_accumulate!(sb.stage1, T(3 // 4), φ̂, T(1 // 4), domain, ℰφ_half)
+    _exponential_update!(sφ, one(T), sφ, dt_T, nφ, domain, ℰφ_back)
+    _exponential_accumulate!(sφ, T(3 // 4), φ̂, T(1 // 4), domain, ℰφ_half)
   end
 
   # ---- stage 3: N̂ at q⁽²⁾ (the midpoint); û ← ⅓ E(Δt) û + ⅔ E(Δt/2)(q⁽²⁾ + Δt N̂) ----
   u, ω = take_velocity!(cache), take_vorticity!(cache)
+  φ = has_scalar ? take_scalar!(cache) : nothing
   to_physical!(u, s, domain.transform_plans, nl)
   vorticity_physical!(ω, s, domain, nl)
-  velocity_rhs!(nl, generator, s, u, ω, domain)
-  if has_scalar
-    φ = take_scalar!(cache)
-    to_physical!(φ, sb.stage1, domain.transform_plans, sb.nonlinear)
-    scalar_rhs!(sb.nonlinear, generator, s, sb.stage1, u, φ, domain; displaced_velocity_current = true)
-  end
+  has_scalar && to_physical!(φ, sφ, domain.transform_plans, nφ)
+  rhs!(nl, nφ, generator, s, sφ, u, ω, φ, domain)
   # E(Δt) = E(Δt/2)², so the t_n term takes its first half step into nl and the second with q⁽²⁾.
   _exponential_accumulate!(nl, T(1 // 3), û, T(2 // 3) * dt_T, domain, ℰ_half)    # ⅓ E(Δt/2) û + ⅔ Δt N̂
   _exponential_update!(û, one(T), nl, T(2 // 3), s, domain, ℰ_half)               # û ← E(Δt/2)(nl + ⅔ q⁽²⁾)
   if has_scalar
     ℰφ_half = scalar_integrating_factor(generator, dt / 2)
-    _exponential_accumulate!(sb.nonlinear, T(1 // 3), φ̂, T(2 // 3) * dt_T, domain, ℰφ_half)
-    _exponential_update!(φ̂, one(T), sb.nonlinear, T(2 // 3), sb.stage1, domain, ℰφ_half)
+    _exponential_accumulate!(nφ, T(1 // 3), φ̂, T(2 // 3) * dt_T, domain, ℰφ_half)
+    _exponential_update!(φ̂, one(T), nφ, T(2 // 3), sφ, domain, ℰφ_half)
   end
 
   finalize!(generator, state, domain)             # post-step forcing projections (e.g. VarianceRescaling)

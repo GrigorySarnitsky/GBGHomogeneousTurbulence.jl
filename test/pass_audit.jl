@@ -216,8 +216,7 @@ GBGCodingTools.TestHarness.traffic_completeness(HT, OWNED_MODULES;
     :run!        => IN_THE_COMPUTE_AUDIT * ": iterations of `advance!`, priced per iteration there",
     :warmup!     => IN_THE_COMPUTE_AUDIT * ": iterations of `advance!` until stationarity",
     :step!       => IN_THE_COMPUTE_AUDIT * ": the step's stages, the op lists of test/audit_ops.jl",
-    :velocity_rhs! => IN_THE_COMPUTE_AUDIT * ": the velocity assembly, `_velocity_assembly` in test/audit_ops.jl",
-    :scalar_rhs! => IN_THE_COMPUTE_AUDIT * ": the scalar assembly, `_scalar_assembly` in test/audit_ops.jl",
+    :rhs! => IN_THE_COMPUTE_AUDIT * ": the right-hand side's assembly, `_rhs_assembly` in test/audit_ops.jl",
     :vorticity_physical! => IN_THE_COMPUTE_AUDIT * ": the closing deposit's vorticity recovery, `_closing_deposit`",
     :random_solenoidal_velocity_spectral! => "transforms the host draw, and FFT plans reject wrapped storage; " *
                                              "an initial-condition call, outside the iteration the compute audit prices",

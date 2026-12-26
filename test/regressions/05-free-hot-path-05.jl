@@ -1,42 +1,36 @@
-# Witness: `_scalar_flux_divergence!`'s `α` must scale the result, whatever the kernel.
+# Witness: the scalar's right-hand side carries the minus sign of −∇·(uφ), whatever the kernel.
 #
-# `α` is the sign that turns the flux divergence ∇·(uφ) into the advection term −∇·(uφ). The helper
-# once took no kernel as well, and on that branch `α` was accepted and discarded. The branch is gone
-# (decision 130); the claim is held for the dealias kernel and for the unit weight, which cuts nothing.
+# The sign rides the divergence's own pass. A helper that took it as an argument also accepted no
+# kernel, and on that branch the sign was accepted and discarded. The branch went with decision 130 and
+# the helper with decision 133; the claim is held for the dealias kernel and for the unit weight,
+# which cuts nothing.
+#
+# The oracle is analytic: for u = (sin y, 0, 0) and φ = cos x, −∇·(uφ) = sin x sin y.
 
 using Test
 using GBGHomogeneousTurbulence
-using GBGHomogeneousTurbulence.Generator: _scalar_flux_divergence!
-using GBGPeriodicFields: field_data
-using Random
+using GBGHomogeneousTurbulence.Generator: _advective_terms!
+using GBGPeriodicFields: field_data, to_physical!
 
 
-@testset "_scalar_flux_divergence! honours α" begin
-  N = 8
+@testset "the scalar's right-hand side is −∇·(uφ), sign included" begin
+  N = 16
   domain = FixedDomain(grid_points_per_axis = N, side_length = 2π, element_type = Float64,
                        dealiasing = TwoThirds(), array_family = Array)
+  x = [2π * (i - 1) / N for i in 1:N]
+  expected = [sin(x[i]) * sin(x[j]) for i in 1:N, j in 1:N, _ in 1:N]
 
-  # A fixed physical velocity and scalar; the velocity is CONSUMED by the flux, so rebuild it.
-  rng = MersenneTwister(11)
-  u_reference = rand(rng, Float64, N, N, N, 3)
-  φ_values    = rand(rng, Float64, N, N, N)
-
-  φ = new_scalar_field_physical(domain)
-  copyto!(field_data(φ), φ_values)
-
-  function flux_divergence(kernel, α)
-    u = new_vector_field_physical(domain)
-    copyto!(field_data(u), u_reference)
-    scratch = new_vector_field_spectral(domain)
-    out = new_scalar_field_spectral(domain)
-    _scalar_flux_divergence!(out, u, φ, domain, scratch, kernel, α)
-    return copy(field_data(out))
+  for kernel in (domain.dealias, domain.unit_kernel)
+    u, ω, φ = new_vector_field_physical(domain), new_vector_field_physical(domain), new_scalar_field_physical(domain)
+    for k in 1:N, j in 1:N, i in 1:N
+      field_data(u)[i, j, k, 1] = sin(x[j])
+      field_data(ω)[i, j, k, 3] = -cos(x[j])
+      field_data(φ)[i, j, k] = cos(x[i])
+    end
+    N̂_φ = new_scalar_field_spectral(domain)
+    _advective_terms!(new_vector_field_spectral(domain), N̂_φ, u, ω, φ, domain, kernel)
+    result = new_scalar_field_physical(domain)
+    to_physical!(result, N̂_φ, domain.transform_plans)
+    @test maximum(abs, field_data(result) .- expected) < 1e-12
   end
-
-  # `sign_error` is 0 when α = −1 negated the result and 2 when α was ignored entirely.
-  sign_error(kernel) = (plus = flux_divergence(kernel, 1); minus = flux_divergence(kernel, -1);
-                        maximum(abs, minus .+ plus) / maximum(abs, plus))
-
-  @test sign_error(domain.dealias) < 1e-12
-  @test sign_error(domain.unit_kernel) < 1e-12
 end

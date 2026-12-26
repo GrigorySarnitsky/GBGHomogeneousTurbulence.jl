@@ -188,14 +188,14 @@ repl(x) = sprint(show, MIME"text/plain"(), x)
     @test repr(allocate_buffers(IFLowStorageRK3(), domain)) !=
           repr(allocate_buffers(IFLowStorageRK3(), domain; scalar = true))
 
-    # A generator built without a scalar is refused a scalar right-hand side under `PhaseShift`
+    # A generator built without a scalar is refused a scalar right-hand side
     # (the guard fires before any assembly, so the fields' contents do not matter).
     conditions = FlowConditions(0.05, 1.0, NoForcing(), NoForcing())
     velocity_only = ResolvedGenerator(domain, conditions)
-    @test_throws ArgumentError scalar_rhs!(new_scalar_field_spectral(domain), velocity_only,
-                                           scalar_state.velocity_spectral, scalar_state.scalar_spectral,
-                                           new_vector_field_physical(domain), new_scalar_field_physical(domain),
-                                           domain)
+    @test_throws ArgumentError rhs!(new_vector_field_spectral(domain), new_scalar_field_spectral(domain),
+                                    velocity_only, scalar_state.velocity_spectral, scalar_state.scalar_spectral,
+                                    new_vector_field_physical(domain), new_vector_field_physical(domain),
+                                    new_scalar_field_physical(domain), domain)
     @test repr(velocity_only) != repr(ResolvedGenerator(domain, conditions; scalar = true))
 
     # A cache is matched on its tracers' count and on the number of samples its trail keeps: the
