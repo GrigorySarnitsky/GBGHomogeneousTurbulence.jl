@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.2 — 2026-12-27
+
+Documentation only; the code is that of 0.4.1.
+
+- The two-peak mixing example stopped its preparatory run at the first time past `20 * k / ε`, with
+  `k` and `ε` measured at that moment. That favours moments when `k / ε` is low, so the saved flow was
+  not a typical one. The example now fixes the end time about halfway through the run.
+
 ## 0.4.1 — 2026-12-27
 
 Two fixes to steps given by hand. A run whose steps come from the CFL rule is affected only in the
