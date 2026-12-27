@@ -5,8 +5,7 @@
 using HDF5
 using GBGHomogeneousTurbulence
 
-function write_stationary_run(; file_name_write, grid_points_per_axis, element_type,
-                                array_family)
+function write_stationary_run(; file_name_write, grid_points_per_axis, element_type, array_family)
   sim = Simulation(
     grid_points_per_axis = grid_points_per_axis,
     element_type = element_type,
@@ -16,10 +15,14 @@ function write_stationary_run(; file_name_write, grid_points_per_axis, element_t
     field_integration_scheme = IFLowStorageRK4(),
   )
 
+  τ_end = 0.0
   run!(sim) do s
-    k, ε = kinetic_energy_and_dissipation(s.state.velocity_spectral, s.domain,
-                                          s.generator.conditions.viscosity)
-    current_time(s) &lt; 20 * k / ε
+    k, ε = kinetic_energy_and_dissipation(s.state.velocity_spectral, s.domain, s.generator.conditions.viscosity)
+    τ = k / ε
+    if current_time(s) &lt; 10 * τ
+      τ_end = 20 * τ
+    end      
+    current_time(s) &lt; τ_end
   end
   
   h5open(file_name_write, &quot;w&quot;) do file
@@ -44,8 +47,7 @@ function smooth_top_hat(x, L, N)
   return -tanh(L * cos(2π * x / L) / (2π * δ))
 end
 
-function mix_top_hat(; file_name_read, file_name_write, turnovers, snapshots_per_turnover,
-                       array_family)
+function mix_top_hat(; file_name_read, file_name_write, turnovers, snapshots_per_turnover, array_family)
   stationary_sim = h5open(file_name_read, &quot;r&quot;) do file
     read_simulation(file, &quot;stationary&quot;; array_family)
   end
@@ -77,8 +79,8 @@ function mix_top_hat(; file_name_read, file_name_write, turnovers, snapshots_per
     count = 0
     
     run!(sim) do s
-      k_current, ε_current = kinetic_energy_and_dissipation(s.state.velocity_spectral,
-                                                            domain, ν)
+      k_current, ε_current = kinetic_energy_and_dissipation(s.state.velocity_spectral, domain, ν)
+      
       push!(k_t, k_current)
       push!(ε_t, ε_current)
       push!(t,   current_time(s))
@@ -188,4 +190,4 @@ end
   -c:v libx264 -pix_fmt yuv420p -crf 23 -preset slow -movflags +faststart \
   figures/mixing_slabs_192.mp4</code></pre><h2 id="Mixing-on-a-512-grid"><a class="docs-heading-anchor" href="#Mixing-on-a-512-grid">Mixing on a 512³ grid</a><a id="Mixing-on-a-512-grid-1"></a><a class="docs-heading-anchor-permalink" href="#Mixing-on-a-512-grid" title="Permalink"></a></h2><p>Run on a <span>$512^3$</span> grid, the simulation reaches <span>$\mathrm{Re}_\lambda \approx 214$</span> and <span>$L/\eta \approx 1019$</span>. With double precision (<code>element_type = Float64</code>), a GH200 Grace Hopper takes about 6.5 hours to reach the stationary state and another 1.5 hours to simulate the mixing. The video below shows the result.</p><video controls loop muted playsinline width="100%">
   <source src="../../assets/mixing_slabs_512.mp4" type="video/mp4">
-</video></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../../notation/">« Notation</a><a class="docs-footer-nextpage" href="../../api/">Overview »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.19.0 on <span class="colophon-date" title="Sunday 27 December 2026 15:13">Sunday 27 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+</video></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../../notation/">« Notation</a><a class="docs-footer-nextpage" href="../../api/">Overview »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.19.0 on <span class="colophon-date" title="Sunday 27 December 2026 17:09">Sunday 27 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
