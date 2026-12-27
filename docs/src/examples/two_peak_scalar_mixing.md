@@ -29,8 +29,7 @@ using AMDGPU
 using HDF5
 using GBGHomogeneousTurbulence
 
-function write_stationary_run(; file_name_write, grid_points_per_axis, element_type,
-                                array_family)
+function write_stationary_run(; file_name_write, grid_points_per_axis, element_type, array_family)
   sim = Simulation(
     grid_points_per_axis = grid_points_per_axis,
     element_type = element_type,
@@ -40,10 +39,14 @@ function write_stationary_run(; file_name_write, grid_points_per_axis, element_t
     field_integration_scheme = IFLowStorageRK4(),
   )
 
+  τ_end = 0.0
   run!(sim) do s
-    k, ε = kinetic_energy_and_dissipation(s.state.velocity_spectral, s.domain,
-                                          s.generator.conditions.viscosity)
-    current_time(s) < 20 * k / ε
+    k, ε = kinetic_energy_and_dissipation(s.state.velocity_spectral, s.domain, s.generator.conditions.viscosity)
+    τ = k / ε
+    if current_time(s) < 10 * τ
+      τ_end = 20 * τ
+    end      
+    current_time(s) < τ_end
   end
   
   h5open(file_name_write, "w") do file
@@ -78,8 +81,7 @@ function smooth_top_hat(x, L, N)
   return -tanh(L * cos(2π * x / L) / (2π * δ))
 end
 
-function mix_top_hat(; file_name_read, file_name_write, turnovers, snapshots_per_turnover,
-                       array_family)
+function mix_top_hat(; file_name_read, file_name_write, turnovers, snapshots_per_turnover, array_family)
   stationary_sim = h5open(file_name_read, "r") do file
     read_simulation(file, "stationary"; array_family)
   end
@@ -111,8 +113,8 @@ function mix_top_hat(; file_name_read, file_name_write, turnovers, snapshots_per
     count = 0
     
     run!(sim) do s
-      k_current, ε_current = kinetic_energy_and_dissipation(s.state.velocity_spectral,
-                                                            domain, ν)
+      k_current, ε_current = kinetic_energy_and_dissipation(s.state.velocity_spectral, domain, ν)
+      
       push!(k_t, k_current)
       push!(ε_t, ε_current)
       push!(t,   current_time(s))
