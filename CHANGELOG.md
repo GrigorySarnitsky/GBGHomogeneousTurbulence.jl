@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.1 — 2026-12-27
+
+Two fixes to steps given by hand. A run whose steps come from the CFL rule is affected only in the
+last digit of its clock.
+
+- Fixed: after `advance!(sim; dt = T - current_time(sim))` the clock could read a rounding error off
+  `T`, since 0.4.0, and a loop on `current_time(sim) < T` then took one step more. A last step
+  shorter than about half of `T` now ends on it exactly.
+- Fixed: a step many orders of magnitude shorter than the one before it silently ruined the tracers of
+  a multistep particle scheme, and the time derivatives along their trajectories. With such a scheme
+  `advance!` now refuses a step below `sqrt(eps(T))` of the last, `T` being the run's element type:
+  about 3e-4 in Float32 and 1.5e-8 in Float64.
+
 ## 0.4.0 — 2026-12-26
 
 A run takes less memory, most of all under `PhaseShift`, and its steps make fewer passes over the

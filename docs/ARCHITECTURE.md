@@ -3824,6 +3824,25 @@ The log is append-only, and each entry stands on its own. Dates are given as `YY
     `rhs!` may now overwrite every physical field it is given. Every scheme therefore takes all the
     cache's slots before its first stage, whatever the dealiasing, so a read during a step throws.
 
+136. **(2026-12-27, user-directed) The clock's carry waits for a step that rounds, and a step far
+    shorter than the last is refused.** Decision 126 took the carry off every step. A run is ended at
+    ``T`` by hand with a step of `T - current_time(sim)`, which is computed from the reading, and the
+    carry then moved the clock off ``T``: in a million trials with a short last step 14 337 missed. The
+    carry is now left waiting when the addition is exact, and none misses; the accuracy of long runs
+    is the same. A last step longer than about half of ``T`` can still miss, since the subtraction
+    itself rounds. The rule is `GBGCloudPhysics`', which reported the defect.
+
+    A miss matters when the caller then steps over the remainder. The particle schemes of several
+    samples, and `time_derivative!`, divide differences of the velocity by the time between samples,
+    so a step shorter than the last by a factor ``r`` magnifies roundoff ``\epsilon`` to
+    ``\epsilon/r``. A step of ``2\times 10^{-16}`` after steps of 0.01 moved `Float32` tracers by
+    66 000 in a box of side ``2\pi``, and nothing said so. Under a multistep
+    scheme `advance!` now refuses ``r < \sqrt{\epsilon}``, where half of the digits are left. The CFL
+    step never comes near it.
+
+    A target time as an argument of `run!` was considered and not added: a run stopped by
+    `current_time(sim) < T` ends within one step of ``T``, which is all a run needs.
+
 ## References
 
 Works are cited author–year above and given in full here, each with its DOI where the work has one. Four do not,

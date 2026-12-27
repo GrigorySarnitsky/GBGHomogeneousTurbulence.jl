@@ -75,12 +75,23 @@ export Simulation, advance!, run!, warmup!, StationarityCriterion,
 
 
 # `carry` is what rounding added to `time` beyond the sum of the steps taken, subtracted from the next
-# step (compensated summation): the reading stays within an ulp or so of the exact sum
-# however long the run, where a plain sum drifts with every step (decision 126).
+# step whose addition rounds (compensated summation): the reading stays within an ulp or so of the
+# exact sum however long the run, where a plain sum drifts with every step (decisions 126 and 136).
 mutable struct Clock
   time::Float64
   step::Int
   carry::Float64
+end
+
+# The time and the carry after a step Δt; the clock itself is left as it is. A step whose addition is
+# exact is added as it stands and the carry waits: a step of T - time, given to end the run at T, was
+# computed from the reading, and taking the carry off it would move the clock off T.
+function _time_after(clock::Clock, Δt::Float64)
+  t = clock.time + Δt
+  (t - clock.time == Δt && t - Δt == clock.time) && return t, clock.carry
+  increment = Δt - clock.carry
+  t = clock.time + increment
+  return t, (t - clock.time) - increment
 end
 
 
@@ -1168,6 +1179,23 @@ function _startup_bound(sim::Simulation, Δt::Float64)
 end
 
 
+# A multistep particle scheme divides differences of the samples in its trail by the time between
+# them. Each sample carries roundoff of relative size ϵ, and a step shorter than the last by a factor
+# r magnifies it to ϵ / r, without bound and without an error: one step of 2e-16 threw Float32
+# tracers thousands of box sides away. At r = √ϵ half of the digits are left (decision 136). The
+# first step has none before it to be compared with.
+function _check_step_ratio(trail, Δt::Float64)
+  length(trail) > 1 || return nothing
+  previous = trail[0].time - trail[-1].time
+  smallest = sqrt(Float64(eps(eltype(trail[0].value)))) * previous
+  Δt >= smallest ||
+    throw(ArgumentError("the timestep $Δt is too short after the last one, $previous: the particle " *
+                        "scheme divides differences of the sampled velocity by the time between the " *
+                        "samples, and below $smallest their roundoff would spoil the trajectories"))
+  return nothing
+end
+
+
 """
     advance!(sim; dt = nothing)
 
@@ -1181,9 +1209,9 @@ clock's advance.
 # Arguments
 - `sim` — the [`Simulation`](@ref) to advance.
 - `dt = nothing` — a fixed step, or `nothing` for the adaptive one: the smallest of the
-  `Simulation` docstring's bounds and, under `shortened_first_steps`, that setting's. A step that is
-  not positive and finite, or too small to move the clock, is an `ArgumentError`, as is a fixed one
-  under that setting with a multistep scheme.
+  `Simulation` docstring's bounds and, under `shortened_first_steps`, that setting's. An `ArgumentError`
+  refuses a step not positive and finite, too small to move the clock or, with a multistep scheme,
+  below `sqrt(eps(element_type))` of the last or fixed under that setting.
 
 Tracers and fields left at different times are an `ErrorException`, before anything moves.
 A velocity or scalar the step has made non-finite is an error naming the step, after the
@@ -1215,14 +1243,15 @@ function advance!(sim::Simulation; dt = nothing)
   # the field step: a refusal there would leave the fields advanced and the tracers not. Asked here,
   # a run whose last tracer push was never closed, or whose fields were stepped alone, is refused
   # whole, before anything has moved.
-  sim.tracers === nothing || trail_between_iterations(sim.cache)
+  if sim.tracers !== nothing
+    trail = trail_between_iterations(sim.cache)
+    _steps(sim.particle_integration_scheme) > 1 && _check_step_ratio(trail, Δt)
+  end
 
   # Computed once: the clock takes this number, and the new velocity sample is labelled with it, so
   # the trail's newest time IS the clock's reading, bit for bit. A step too small to move the clock
   # is refused here for the same reason as above: the new sample could not be told from the last.
-  increment = Float64(Δt) - sim.clock.carry
-  t_new = sim.clock.time + increment
-  carry = (t_new - sim.clock.time) - increment
+  t_new, carry = _time_after(sim.clock, Δt)
   t_new > sim.clock.time ||
     throw(ArgumentError("the timestep $Δt is too small to advance the clock, which reads " *
                         "$(sim.clock.time)"))
