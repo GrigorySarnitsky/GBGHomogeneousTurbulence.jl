@@ -45,11 +45,19 @@ end
 quiet(f) = with_logger(f, NullLogger())
 
 # The transient of one call, in N³ reals: allocated minus kept, measured on a warmed call.
+# Collection is off during the measured call: a collection runs the finalizers of whatever is dead by
+# then, and the bytes they allocate, or the compiler does for one that is not yet compiled (an FFTW
+# plan's, 0.6 MB), would count as the call's.
 function transient_units(call, shared, N)
   quiet(call); quiet(call)
-  allocated = @allocated quiet(call)
-  result = quiet(call)
-  return (allocated - _retained_bytes(result, shared)) / (8 * N^3)
+  GC.enable(false)
+  measured = try
+    @timed quiet(call)
+  finally
+    GC.enable(true)
+  end
+  measured.compile_time > 0 && error("the measured call compiles, so its bytes include the compiler's; warm it up")
+  return (measured.bytes - _retained_bytes(measured.value, shared)) / (8 * N^3)
 end
 
 
@@ -216,6 +224,7 @@ const FIELD_SCALE_ROWS = Dict(
   Symbol("Simulation/AB(4)") => (3.0, (SEEDING_NOISE_FIELD,)),
   Symbol("Simulation/StochasticOU band 1–4") => (3.0, (SEEDING_NOISE_FIELD,)),
 )
+const FINALIZER_SINK = Ref{Any}()     # where the planted finalizer below puts what it allocates
 const FROZEN_TOLERANCE = 0.3          # N³ reals at the largest size
 below_field_scale(u) = u[end] < 0.05 || u[end - 1] >= 2 * u[end]
 
@@ -286,6 +295,13 @@ below_field_scale(u) = u[end] < 0.05 || u[end - 1] >= 2 * u[end]
     # …and a constant-size allocation, however large at the smallest size, reads below it.
     fixed = [transient_units(() -> (zeros(4096); nothing), (), N) for N in SIZES]
     @test below_field_scale(fixed)
+    # …a finalizer's bytes are not the call's: each dropped object's finalizer allocates 1 MB, and the
+    # call asks for a collection…
+    megabyte(_) = (FINALIZER_SINK[] = zeros(UInt8, 2^20); nothing)
+    dropping() = (foreach(_ -> finalizer(megabyte, Ref(0)), 1:5); GC.gc(); nothing)
+    @test transient_units(dropping, (), SIZES[end]) < 0.01
+    # …and a call that compiles each time is refused, not counted.
+    @test_throws "the measured call compiles" transient_units(() -> Core.eval(@__MODULE__, :((x -> x + 1)(1))), (), SIZES[end])
   end
 
   if PRINT_UNITS
